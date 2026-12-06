@@ -289,6 +289,14 @@ Algunos parámetros avanzados se pueden configurar directamente dentro del archi
 * **`dismissed_update_version`** (`string`, por defecto: `null` o vacío):
   - *Descripción:* Almacena la etiqueta de versión (ej. `v1.2.3`) de una actualización que el usuario ha descartado o ignorado de forma explícita, evitando futuras ventanas emergentes sobre esa versión específica. Puedes limpiar este valor si deseas volver a recibir avisos sobre esa versión.
 
+### Diagnóstico (opcional)
+* **`telemetry_crash_reports`** (`bool`, por defecto: `false`):
+  - *Descripción:* Envía informes de errores al desarrollador de Pairee: en un fallo, el mensaje depurado y la línea de código; en un error interno, solo la línea de código. Los informes esperan como JSON legible en la carpeta de datos (`telemetry/pending`) hasta enviarse. También en Ajustes → Sistema → Diagnóstico.
+* **`telemetry_usage_stats`** (`bool`, por defecto: `false`):
+  - *Descripción:* Envía un aviso anónimo al día (versión, tipo de sistema, método de instalación, idioma, esquema de teclado, distribución de Linux, programa de terminal), sin ningún identificador.
+* **`telemetry_asked`** (`bool`, por defecto: `false`):
+  - *Descripción:* Indica si ya se respondió la pregunta del primer inicio sobre el diagnóstico. `DO_NOT_TRACK=1` o `PAIREE_NO_TELEMETRY=1` en el entorno desactivan el diagnóstico y omiten la pregunta. Consulte `docs/PRIVACY.md` para saber exactamente qué se envía y qué no.
+
 ### Comparar y Sincronizar Carpetas
 * **`compare_mtime_tolerance_secs`** (`entero`, por defecto: `2`):
   - *Descripción:* Diferencia máxima, en segundos, entre las fechas de modificación de dos archivos que comparar y sincronizar carpetas siguen considerando iguales. El valor por defecto de 2 segundos absorbe la granularidad de 2 segundos de las unidades FAT/exFAT; use `0` para exigir coincidencia exacta.

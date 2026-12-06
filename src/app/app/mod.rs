@@ -161,6 +161,12 @@ pub(crate) fn prepare_first_frame(state: &mut AppState, context: &mut AppContext
             .replace(crate::app::state::PopupType::OnboardingKeymap(
                 OnboardingKeymap { cursor_idx: 0 },
             ));
+    } else if crate::telemetry::needs_consent(&context.config.settings) {
+        state
+            .dialogs
+            .replace(crate::app::state::PopupType::TelemetryConsent(
+                crate::app::state::popup::TelemetryConsent::new(),
+            ));
     }
     if let Some(msg) = context.config.take_load_error() {
         state.dialogs.push(crate::app::state::PopupType::error(msg));

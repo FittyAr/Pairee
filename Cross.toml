@@ -1,0 +1,4 @@
+# `cross` builds (release.yml) run cargo in a container: pass through the
+# build-time destination of the opt-in diagnostics (src/telemetry).
+[build.env]
+passthrough = ["PAIREE_TELEMETRY_DSN"]

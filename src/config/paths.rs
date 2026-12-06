@@ -229,6 +229,15 @@ pub fn get_keymaps_dir() -> PathBuf {
     get_config_dir().join("keymaps")
 }
 
+/// Folder of the opt-in diagnostics (`pending/` reports not sent yet and
+/// `state.json`), see `crate::telemetry`.
+/// Linux: ~/.local/share/FittyAr/Pairee/telemetry
+/// macOS: ~/Library/Application Support/FittyAr/Pairee/telemetry
+/// Windows: %APPDATA%\FittyAr\Pairee\telemetry
+pub fn get_telemetry_dir() -> PathBuf {
+    UserDir::Data.path().join("telemetry")
+}
+
 /// Returns the path to the application log file.
 pub fn get_log_file_path() -> PathBuf {
     get_cache_dir().join("app.log")

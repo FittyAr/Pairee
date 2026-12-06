@@ -47,6 +47,7 @@ pub mod shortcuts;
 pub mod sort_modes;
 pub mod sync_dirs;
 pub mod task_list;
+pub mod telemetry_consent;
 pub mod transfer_panel;
 pub mod transfer_prompt;
 pub mod tree_view;

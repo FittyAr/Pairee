@@ -42,9 +42,11 @@ pub fn init_logging(log_file_path: &Path) -> Result<()> {
         .with_target(true)
         .with_level(true);
 
+    // The diagnostics layer only acts on errors, once the user allowed reports.
     let subscriber = tracing_subscriber::registry()
         .with(env_filter)
-        .with(file_layer);
+        .with(file_layer)
+        .with(crate::telemetry::layer());
 
     // Set as global default. Ignore error if already set (e.g. in test suites).
     let _ = subscriber.try_init();

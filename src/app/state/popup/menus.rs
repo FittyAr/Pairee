@@ -104,3 +104,27 @@ pub struct CommandPalette {
 pub struct OnboardingKeymap {
     pub cursor_idx: usize,
 }
+
+/// The one-time question about opt-in diagnostics (`crate::telemetry`).
+#[derive(Debug, Clone)]
+pub struct TelemetryConsent {
+    pub cursor_idx: usize,
+}
+
+impl TelemetryConsent {
+    /// The choices, in display order: `(error reports, usage statistics)`.
+    pub const CHOICES: [(bool, bool); 3] = [(true, true), (true, false), (false, false)];
+
+    /// Starts on "Send nothing": confirming without reading sends nothing.
+    pub fn new() -> Self {
+        Self {
+            cursor_idx: Self::CHOICES.len() - 1,
+        }
+    }
+}
+
+impl Default for TelemetryConsent {
+    fn default() -> Self {
+        Self::new()
+    }
+}

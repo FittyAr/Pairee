@@ -292,6 +292,14 @@ Some advanced parameters can be configured directly inside your `settings.toml` 
 * **`dismissed_update_version`** (`string`, default: `null` / empty):
   - *Description:* Stores the version string (e.g., `v1.2.3`) of an update that was explicitly ignored or dismissed by the user, preventing future notification popups for that specific release. You can clear this value to re-enable checks for that version.
 
+### Diagnostics (opt-in)
+* **`telemetry_crash_reports`** (`bool`, default: `false`):
+  - *Description:* Send error reports to Pairee's developer: for a crash, the scrubbed panic message and the source line; for an internal error, only the source line. Reports wait as readable JSON in the data folder (`telemetry/pending`) until sent. Also in Settings → System → Diagnostics.
+* **`telemetry_usage_stats`** (`bool`, default: `false`):
+  - *Description:* Send one anonymous ping a day (version, system kind, install method, language, keymap preset, Linux distribution, terminal program), with no identifier.
+* **`telemetry_asked`** (`bool`, default: `false`):
+  - *Description:* Whether the first-start question about diagnostics was answered. `DO_NOT_TRACK=1` or `PAIREE_NO_TELEMETRY=1` in the environment turns diagnostics off and skips the question. See `docs/PRIVACY.md` for exactly what is and is not sent.
+
 ### Folder Compare & Synchronize
 * **`compare_mtime_tolerance_secs`** (`integer`, default: `2`):
   - *Description:* Largest difference, in seconds, between the modification times of two files that folder compare and synchronize still treat as equal. The default of 2 seconds absorbs the 2-second time granularity of FAT/exFAT drives; set `0` for an exact match.

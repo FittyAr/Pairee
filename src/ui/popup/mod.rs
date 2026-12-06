@@ -22,6 +22,7 @@ pub mod prompts;
 pub mod screens_menu;
 pub mod shortcuts;
 pub mod sync_dirs;
+pub mod telemetry_consent;
 pub mod update;
 pub mod view;
 pub mod viewer;

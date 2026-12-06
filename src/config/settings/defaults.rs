@@ -104,6 +104,9 @@ impl Default for Settings {
 
             // Update
             auto_update_check: true,
+            telemetry_asked: false,
+            telemetry_crash_reports: false,
+            telemetry_usage_stats: false,
             dismissed_update_version: None,
 
             // Plugins

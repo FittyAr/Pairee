@@ -179,6 +179,9 @@ impl AppConfig {
 
     /// Persists the active configuration back to the disk.
     pub fn save(&self) -> Result<()> {
+        // The diagnostics choices take effect when saved (sending or deleting
+        // pending reports), even if writing the file fails below.
+        crate::telemetry::apply_settings(&self.settings);
         let settings_path = paths::get_config_file_path();
         if self.settings_save_locked() {
             log::warn!(

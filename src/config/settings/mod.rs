@@ -212,6 +212,17 @@ pub struct Settings {
     #[serde(default)]
     pub dismissed_update_version: Option<String>,
 
+    // ── Diagnostics (opt-in, see `crate::telemetry`) ────────────────────────
+    /// The first-start question about diagnostics was answered.
+    #[serde(default)]
+    pub telemetry_asked: bool,
+    /// Send error reports (panics, and where Pairee's own code logged an error).
+    #[serde(default)]
+    pub telemetry_crash_reports: bool,
+    /// Send one anonymous ping a day (version, system kind, language, keymap).
+    #[serde(default)]
+    pub telemetry_usage_stats: bool,
+
     // ── Plugins settings ────────────────────────────────────────────────────
     #[serde(default)]
     pub plugins: std::collections::HashMap<String, PluginConfig>,

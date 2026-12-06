@@ -17,6 +17,7 @@ mod plugin;
 mod run;
 mod shell;
 mod syntax;
+mod telemetry;
 mod terminal;
 mod text_width;
 mod ui;

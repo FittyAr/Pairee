@@ -61,6 +61,14 @@ async fn run_app() -> Result<()> {
         terminal::mouse::disable_from_cli();
     }
 
+    // Opt-in diagnostics: sends reports left by a crash in the previous run
+    // and today's ping, only if the user allowed them (off by default).
+    crate::telemetry::init(&config.settings);
+    crate::telemetry::ping(
+        &config::localization::get_active_language_code(),
+        &config.keybindings.preset,
+    );
+
     // Restore the terminal (raw mode, alternate screen, mouse capture) on panic
     // so the message is readable and the user's shell stays usable.
     terminal::panic_hook::install();

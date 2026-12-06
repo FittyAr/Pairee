@@ -42,8 +42,10 @@ pub fn install() {
         if on_ui {
             restore_terminal();
         }
+        // Saved for sending only if the user allowed error reports.
+        crate::telemetry::record_panic(info);
         let backtrace = std::backtrace::Backtrace::force_capture();
-        tracing::error!("Pairee panicked: {info}\n{backtrace}");
+        tracing::error!(target: crate::telemetry::PANIC_TARGET, "Pairee panicked: {info}\n{backtrace}");
         if on_ui {
             previous(info);
         }

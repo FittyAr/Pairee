@@ -50,6 +50,9 @@ pub fn system() -> Vec<Row> {
         toggle!("feature_ssh", ssh_enabled),
         toggle!("feature_plugins", plugins_enabled),
         toggle!("feature_image_preview", image_preview_enabled),
+        super::title_key("telemetry_section"),
+        toggle!("telemetry_crash_reports", telemetry_crash_reports),
+        toggle!("telemetry_usage_stats", telemetry_usage_stats),
     ]
 }
 

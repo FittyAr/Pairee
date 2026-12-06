@@ -48,6 +48,11 @@ pub fn apply_choice(context: &mut AppContext, state: &mut AppState, preset: Opti
     }
     context.config.settings.onboarding_completed = true;
     state.dialogs.clear();
+    if crate::telemetry::needs_consent(&context.config.settings) {
+        state
+            .dialogs
+            .replace(crate::app::state::popup::TelemetryConsent::new());
+    }
     state.mark_ui_dirty();
 }
 

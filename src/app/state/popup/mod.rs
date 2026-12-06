@@ -56,8 +56,8 @@ pub use git_prompts::{
 };
 pub use menus::{
     ArchiveCommandsMenu, CommandPalette, ContextMenu, DriveSelect, FolderShortcuts, Hotlist, Menu,
-    OnboardingKeymap, ScreensMenu, SortModesDialog, UserMenu, UserMenuItem, YaziSortPopup,
-    YaziViewPopup,
+    OnboardingKeymap, ScreensMenu, SortModesDialog, TelemetryConsent, UserMenu, UserMenuItem,
+    YaziSortPopup, YaziViewPopup,
 };
 pub use messages::{About, ErrorMessage, Help, InfoMessage, InfoPanel};
 pub use multi_rename::{MultiRenameState, RenameField};
@@ -156,6 +156,7 @@ macro_rules! dialog_list {
             ArchiveCommandsMenu(ArchiveCommandsMenu),
             CommandPalette(CommandPalette),
             OnboardingKeymap(OnboardingKeymap),
+            TelemetryConsent(TelemetryConsent),
             Shortcuts(Box<crate::app::shortcuts::state::ShortcutsState>),
             // Lists and tools
             CommandHistoryList(CommandHistoryList),
