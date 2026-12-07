@@ -37,3 +37,21 @@ fn theme_changes_reach_the_next_frame() {
     h.ctx.config.theme = crate::config::theme::Theme::classic_blue();
     assert_eq!(h.cell_style(col, row).bg, Some(Color::Rgb(0, 0xAA, 0xAA)));
 }
+
+/// The status and totals lines under a panel take the panel background
+/// across their whole width, not only behind their text (visible with
+/// `classic_blue`, whose panels are not the terminal background).
+#[test]
+fn panel_footer_rows_are_filled_with_the_panel_colors() {
+    let mut h = Harness::new();
+    h.write("work/left/a.txt", "x");
+    h.ctx.config.theme = crate::config::theme::Theme::classic_blue();
+    h.reread();
+    let tagged = crate::config::localization::t("label_tagged");
+    let (_, status_row) = h.locate(&tagged);
+    let blue = Some(Color::Rgb(0, 0, 0xAA));
+    for row in [status_row, status_row + 1] {
+        // Past the end of the text, near the right edge of the left panel.
+        assert_eq!(h.cell_style(45, row).bg, blue, "row {row}");
+    }
+}

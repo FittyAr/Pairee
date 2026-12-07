@@ -121,7 +121,9 @@ pub fn render_panel(
     if let Some(footer_area) = footer_area {
         let footer_lines = footer_lines(panel, context);
         if !footer_lines.is_empty() {
-            f.render_widget(Paragraph::new(footer_lines), footer_area);
+            // The whole rows take the panel colors, not just their text.
+            let fill = Style::default().fg(theme.panel_fg).bg(theme.panel_bg);
+            f.render_widget(Paragraph::new(footer_lines).style(fill), footer_area);
         }
     }
 }

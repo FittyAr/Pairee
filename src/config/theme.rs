@@ -30,7 +30,7 @@ pub struct Theme {
 }
 
 /// Semantic colors shared by dialogs, status labels and progress bars.
-/// The same defaults serve every built-in theme.
+/// Built-in themes start from the defaults (`classic_blue` brightens two).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiColors {
@@ -168,6 +168,9 @@ impl Default for Theme {
 
 impl Theme {
     /// Generates the classic Norton Commander blue/cyan interface colors.
+    /// Dialogs are dark navy: the semantic `[ui]` colors (cyan titles,
+    /// yellow hotkeys, green / red states) are bright, so a light gray
+    /// dialog background left them almost unreadable.
     pub fn classic_blue() -> Self {
         Self {
             name: "classic_blue".to_string(),
@@ -184,14 +187,19 @@ impl Theme {
             fkey_num_fg: "#FFFFFF".to_string(),
             fkey_text_fg: "#000000".to_string(),
             fkey_bg: "#00AAAA".to_string(),
-            popup_bg: "#AAAAAA".to_string(),
-            popup_fg: "#000000".to_string(),
-            popup_border: "#000000".to_string(),
+            popup_bg: "#000080".to_string(),
+            popup_fg: "#FFFFFF".to_string(),
+            popup_border: "#AAAAAA".to_string(),
             syntax: SyntaxColors::from_list([
                 "#00AAAA", "#55FF55", "#FFFFFF", "#FF55FF", "#FFFF55", "#55FFFF", "#FFFFFF",
                 "#FF5555",
             ]),
-            ui: UiColors::default(),
+            ui: UiColors {
+                // Bright yellow hotkeys also read on the cyan selection bar.
+                warning: "#FFFF55".into(),
+                error: "#FF5555".into(),
+                ..UiColors::default()
+            },
         }
     }
 }

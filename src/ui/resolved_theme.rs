@@ -145,19 +145,75 @@ mod tests {
         for theme in [Theme::default(), Theme::classic_blue()] {
             let ui = ResolvedTheme::new(&theme).ui;
             assert_eq!(
-                [
-                    ui.accent, ui.warning, ui.danger, ui.error, ui.success, ui.muted
-                ],
-                [
-                    Color::Cyan,
-                    Color::Yellow,
-                    Color::Red,
-                    Color::LightRed,
-                    Color::Green,
-                    Color::DarkGray
-                ]
+                [ui.accent, ui.danger, ui.success, ui.muted],
+                [Color::Cyan, Color::Red, Color::Green, Color::DarkGray]
             );
             assert_eq!((ui.badge_fg, ui.alert_bg), (Color::Black, Color::Black));
+        }
+        let slate = ResolvedTheme::default().ui;
+        assert_eq!(
+            (slate.warning, slate.error),
+            (Color::Yellow, Color::LightRed)
+        );
+    }
+
+    /// Relative luminance (WCAG) of `color`; named colors as xterm draws
+    /// them, `Reset` / `Black` as black.
+    fn luminance(color: Color) -> f64 {
+        let (r, g, b) = match color {
+            Color::Rgb(r, g, b) => (r, g, b),
+            Color::White => (0xFF, 0xFF, 0xFF),
+            Color::Gray => (0xE5, 0xE5, 0xE5),
+            Color::DarkGray => (0x7F, 0x7F, 0x7F),
+            Color::Cyan => (0x00, 0xCD, 0xCD),
+            Color::LightCyan => (0x00, 0xFF, 0xFF),
+            Color::Yellow => (0xCD, 0xCD, 0x00),
+            Color::LightYellow => (0xFF, 0xFF, 0x00),
+            Color::Green => (0x00, 0xCD, 0x00),
+            Color::LightGreen => (0x00, 0xFF, 0x00),
+            Color::LightRed => (0xFF, 0x00, 0x00),
+            Color::Red => (0xCD, 0x00, 0x00),
+            Color::Blue => (0x00, 0x00, 0xEE),
+            Color::LightBlue => (0x5C, 0x5C, 0xFF),
+            _ => (0, 0, 0),
+        };
+        let linear = |c: u8| {
+            let c = f64::from(c) / 255.0;
+            if c <= 0.039_28 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    }
+
+    fn contrast(a: Color, b: Color) -> f64 {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    /// Dialog text, titles (`accent`), hotkeys (`warning`) and states must
+    /// read on the dialog background of every built-in theme.
+    #[test]
+    fn dialog_colors_read_on_the_dialog_background() {
+        for theme in [Theme::default(), Theme::classic_blue()] {
+            let t = ResolvedTheme::new(&theme);
+            for (name, color) in [
+                ("popup_fg", t.popup_fg),
+                ("accent", t.ui.accent),
+                ("warning", t.ui.warning),
+                ("error", t.ui.error),
+                ("success", t.ui.success),
+                ("strong", t.ui.strong),
+            ] {
+                let ratio = contrast(color, t.popup_bg);
+                assert!(
+                    ratio >= 4.5,
+                    "{}: {name} on popup_bg is {ratio:.1}:1",
+                    theme.name
+                );
+            }
         }
     }
 
