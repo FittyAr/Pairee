@@ -91,10 +91,36 @@ pub fn flatten_table(table: &toml::Table) -> Dictionary {
 /// Translates a key using the active language translation map.
 /// Falls back to the centralized English translation if the key is not found.
 pub fn t(key: &str) -> String {
+    #[cfg(test)]
+    if let Some(text) = THREAD_LANGUAGE.with_borrow(|language| {
+        let language = language.as_ref()?;
+        Some(lookup(language, english(), key).map_or_else(|| key.to_string(), str::to_owned))
+    }) {
+        return text;
+    }
     let empty = Dictionary::new();
     let guard = CURRENT_TRANSLATIONS.get().and_then(|lock| lock.read().ok());
     let active = guard.as_deref().unwrap_or(&empty);
     lookup(active, english(), key).map_or_else(|| key.to_string(), str::to_owned)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The language [`t`] uses on this test thread instead of the global
+    /// one (other tests may switch that at any time).
+    static THREAD_LANGUAGE: std::cell::RefCell<Option<Dictionary>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` with [`t`] on this thread reading `lang/<code>.toml`.
+#[cfg(test)]
+pub fn with_test_language<R>(code: &str, f: impl FnOnce() -> R) -> R {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("lang/{code}.toml"));
+    let language = read_dictionary(&path, Some(TRANSLATIONS_SECTION)).expect("language file");
+    THREAD_LANGUAGE.set(Some(language));
+    let result = f();
+    THREAD_LANGUAGE.set(None);
+    result
 }
 
 /// Fills each `{}` of `text`, in order, with the next of `args`; a `{}`

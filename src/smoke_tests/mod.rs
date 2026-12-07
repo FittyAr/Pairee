@@ -13,6 +13,7 @@ mod file_clipboard;
 mod file_ops;
 mod find_file;
 mod git_panel;
+mod menu_bar;
 mod mouse;
 mod navigation;
 mod panel_render;

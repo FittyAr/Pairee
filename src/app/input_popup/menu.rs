@@ -71,25 +71,34 @@ pub fn handle(
         KeyCode::Char(c) => {
             let c = c.to_ascii_lowercase();
             // Items of the open drop-down / submenu first.
-            let hit = (sub_item.or(item).is_some())
-                .then(|| {
-                    items
-                        .iter()
-                        .enumerate()
-                        .find(|(_, it)| !it.is_separator && hotkey(&it.label) == Some(c))
-                })
-                .flatten();
-            match hit {
-                Some((_, it)) if it.submenu_idx.is_some() => (menu, item, it.submenu_idx, Some(0)),
-                Some((row, _)) => return run_item(state, context, current_menu, row),
+            let current = sub_item.or(item);
+            let hits = match current {
+                Some(_) => hotkey_rows(&items, c),
+                None => Vec::new(),
+            };
+            match hits.as_slice() {
                 // Then the top menu titles (when no submenu is open).
-                None => match crate::ui::menu::get_menu_titles()
+                [] => match crate::ui::menu::get_menu_titles()
                     .iter()
                     .position(|title| submenu.is_none() && hotkey(title) == Some(c))
                 {
                     Some(top) => (top, Some(0), None, None),
                     None => return Ok(None),
                 },
+                [row] => match items[*row].submenu_idx {
+                    // Its row stays marked, the submenu opens beside it.
+                    Some(sub) => (menu, Some(*row), Some(sub), Some(0)),
+                    None => return run_item(state, context, current_menu, *row),
+                },
+                // A letter several items share (a translation may do that)
+                // only moves to the next of them: Enter runs it.
+                _ => {
+                    let row = next_hit(&hits, current);
+                    match submenu {
+                        Some(_) => (menu, item, submenu, Some(row)),
+                        None => (menu, Some(row), None, None),
+                    }
+                }
             }
         }
         _ => return Ok(None),
@@ -131,6 +140,24 @@ fn step_item(items: &[MenuItemData], current: Option<usize>, up: bool) -> usize 
     row
 }
 
+/// Rows of `items` whose hotkey is `c`.
+fn hotkey_rows(items: &[MenuItemData], c: char) -> Vec<usize> {
+    items
+        .iter()
+        .enumerate()
+        .filter(|(_, it)| !it.is_separator && hotkey(&it.label) == Some(c))
+        .map(|(row, _)| row)
+        .collect()
+}
+
+/// The first of `hits` (ascending rows) after `current`, wrapping around.
+fn next_hit(hits: &[usize], current: Option<usize>) -> usize {
+    hits.iter()
+        .copied()
+        .find(|&row| Some(row) > current)
+        .unwrap_or(hits[0])
+}
+
 fn hotkey(label: &str) -> Option<char> {
     crate::ui::hotkey::parse_hotkey(label).hotkey
 }
@@ -141,5 +168,27 @@ impl Dialog for Menu {
     }
     fn closes_on_outside_click(&self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shared_hotkey_moves_through_its_items() {
+        let items = [
+            MenuItemData::new("&Delete".into(), "F8", false),
+            MenuItemData::separator(),
+            MenuItemData::new("&Wipe".into(), "", false),
+            MenuItemData::new("Re&do".into(), "", false),
+        ];
+        assert_eq!(hotkey_rows(&items, 'd'), [0, 3]);
+        assert_eq!(hotkey_rows(&items, 'w'), [2]);
+        assert!(hotkey_rows(&items, 'x').is_empty());
+        assert_eq!(next_hit(&[0, 3], Some(0)), 3);
+        assert_eq!(next_hit(&[0, 3], Some(2)), 3);
+        assert_eq!(next_hit(&[0, 3], Some(3)), 0, "wraps");
+        assert_eq!(next_hit(&[0, 3], None), 0);
     }
 }

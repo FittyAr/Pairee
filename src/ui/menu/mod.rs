@@ -6,6 +6,9 @@ pub mod panel_submenus;
 pub mod panel_tabs;
 pub mod types;
 
+#[cfg(test)]
+mod hotkey_tests;
+
 pub use types::MenuItemData;
 
 use crate::app::context::AppContext;

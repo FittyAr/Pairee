@@ -17,3 +17,4 @@
 - Self-update: "Checking for updates..." and "Downloading..." no longer freeze until a key is pressed. The result of the check and the download progress now repaint as they arrive.
 - Terminals with the kitty keyboard protocol (kitty, WezTerm, Ghostty, foot, recent Alacritty): capital letters and the symbols typed with Shift (`A`, `_`, `:`, `!`, `~`...) reach the command line, the editor and every text box again, and Caps Lock works.
 - Terminals without the kitty keyboard protocol: the Norton keys redo with `Ctrl+Alt+Y` too, since those terminals send `Alt+Shift+Backspace` as `Alt+Backspace`, and the F-key bar no longer stays on the Shift or Alt row after a capital letter or an `Alt` shortcut.
+- Menu bar (F9): each entry of a menu has its own underlined letter in English and Spanish. The letter of *Redo* opened *Delete*; a letter that a translation still repeats now moves between those entries instead of running the first one.
