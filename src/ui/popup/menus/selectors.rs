@@ -82,19 +82,35 @@ pub fn render_context_menu(
     items: &[String],
     cursor_idx: usize,
 ) {
-    let height_percent = ((items.len() * 10) as u16).clamp(20, 100);
+    let title = t("popup_actions");
     menu_popup(
-        centered_rect_in(
-            50,
-            height_percent,
+        fitted_menu_area(
+            &title,
+            items,
             panel_rect(active_panel, left_rect, right_rect),
         ),
-        t("popup_actions"),
+        title,
         theme.popup_border,
         marked_rows(items, cursor_idx, theme.popup_fg()),
         cursor_idx,
     )
     .render(f, theme);
+}
+
+/// A menu box as big as its rows (and title) need, centered on `within`
+/// and never larger than it (longer lists scroll).
+fn fitted_menu_area(title: &str, items: &[String], within: Rect) -> Rect {
+    use crate::ui::text_width::display_width;
+    let widest = items
+        .iter()
+        .map(|item| display_width(&marked(item, false)))
+        .chain(std::iter::once(display_width(title)))
+        .max()
+        .unwrap_or(0);
+    // The borders around the rows.
+    let width = u16::try_from(widest + 2).unwrap_or(u16::MAX);
+    let height = u16::try_from(items.len() + 2).unwrap_or(u16::MAX);
+    super::super::centered_area(width, height, within)
 }
 
 pub fn render_archive_commands_menu(
@@ -119,4 +135,34 @@ pub fn render_archive_commands_menu(
         )
     }
     .render(f, theme);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The context menu is as big as its entries, not half the panel wide
+    /// and most of it high.
+    #[test]
+    fn the_context_menu_fits_its_entries() {
+        let items: Vec<String> = [
+            "View",
+            "Edit",
+            "Copy",
+            "Move",
+            "Rename",
+            "Delete",
+            "A longer one",
+        ]
+        .map(String::from)
+        .to_vec();
+        let panel = Rect::new(0, 1, 60, 40);
+        let area = fitted_menu_area(" Actions ", &items, panel);
+        let widest = marked("A longer one", false).len() as u16;
+        assert_eq!((area.width, area.height), (widest + 2, 9));
+        assert_eq!(area.x, (60 - area.width) / 2, "centered on the panel");
+        // A list longer than the panel is capped by it (and scrolls).
+        let many: Vec<String> = (0..80).map(|i| i.to_string()).collect();
+        assert_eq!(fitted_menu_area("t", &many, panel).height, 40);
+    }
 }
