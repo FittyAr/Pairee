@@ -89,6 +89,7 @@ pub fn process(state: &mut AppState) {
         subject: next.request.subject.clone(),
         retry: next.request.retry,
         input: TextField::default(),
+        button: Default::default(),
     };
     requests.shown = Some(next);
     state.dialogs.push(prompt);
@@ -110,13 +111,20 @@ fn prompt_open(state: &AppState, id: u64) -> bool {
         .any(|d| matches!(d, crate::app::state::PopupType::CredentialPrompt(p) if p.id == id))
 }
 
-/// Closes the prompt on top and sends its answer (`secret`, or `None` when
-/// cancelled) to the job that asked.
+/// Closes the prompt on top and sends its answer (the typed secret, or the
+/// focused host key button's; `None` when cancelled) to the job that asked.
 pub fn finish_prompt(state: &mut AppState, submit: bool) {
     let Some(prompt) = state.dialogs.pop_as::<CredentialPrompt>() else {
         return;
     };
-    let secret = submit.then(|| crate::credential_prompt::Secret::new(prompt.input.into_text()));
+    let secret = match prompt.kind {
+        _ if !submit => None,
+        credential_prompt::SecretKind::HostKey => prompt
+            .button
+            .answer()
+            .map(credential_prompt::HostKeyAnswer::secret),
+        _ => Some(credential_prompt::Secret::new(prompt.input.into_text())),
+    };
     state.credential_requests.answer(prompt.id, secret);
     state.mark_ui_dirty();
 }

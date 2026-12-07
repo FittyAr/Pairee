@@ -40,8 +40,13 @@ pub struct SshLogin<'a> {
     pub password: Option<&'a str>,
     pub key_path: Option<&'a str>,
     pub timeout: Duration,
-    /// Asks the user for a missing password or key passphrase.
+    /// Asks the user for a missing password or key passphrase, and whether
+    /// to trust a host key `known_hosts` lacks.
     pub ask: Ask<'a>,
+    /// The SHA256 fingerprint of a host key the user accepted for this
+    /// connection only: trusted again without asking (a new session of
+    /// the same connection, see [`SharedSshClient::open_session`]).
+    pub trusted_host_key: Option<&'a str>,
 }
 
 /// Connection identity, readable without locking the client.
@@ -65,20 +70,27 @@ struct SavedLogin {
     password: Option<zeroize::Zeroizing<String>>,
     key_path: Option<String>,
     timeout: Duration,
+    /// See [`SshLogin::trusted_host_key`].
+    trusted_host_key: Option<String>,
 }
 
 impl SavedLogin {
-    /// Keeps the secret the user typed for `request` (the one that logged
-    /// in): a password, or the passphrase of the key it names.
+    /// Keeps the answer the user gave to `request` (the one that logged
+    /// in): a password, the passphrase of the key it names, or the host key
+    /// they trusted.
     fn remember(&mut self, request: &crate::credential_prompt::CredentialRequest, secret: Secret) {
-        use crate::credential_prompt::SecretKind;
+        use crate::credential_prompt::{CredentialRequest, HostKeyAnswer, SecretKind};
         match request.kind {
             SecretKind::Password => self.password = Some(secret),
             SecretKind::Passphrase => {
                 self.key_path = Some(request.subject.clone());
                 self.password = Some(secret);
             }
-            SecretKind::Certificate => {}
+            SecretKind::HostKey if HostKeyAnswer::parse(&secret).is_some() => {
+                let (_, _, fingerprint) = CredentialRequest::host_key_parts(&request.subject);
+                self.trusted_host_key = Some(fingerprint.to_string());
+            }
+            SecretKind::HostKey | SecretKind::Certificate => {}
         }
     }
 }
@@ -114,15 +126,15 @@ impl SharedSshClient {
 
     /// Connects, verifies the host key and authenticates. Blocking calls on
     /// the session time out after `login.timeout` (0 disables the limit).
-    /// A password or key passphrase the user typed at a prompt is kept with
-    /// the login, so the session can be opened again without asking (see
-    /// [`Self::open_session`]).
+    /// A password or key passphrase the user typed at a prompt, and a host
+    /// key they accepted, are kept with the login, so the session can be
+    /// opened again without asking (see [`Self::open_session`]).
     pub fn connect(login: &SshLogin<'_>) -> Result<Self> {
-        let asked = std::sync::Mutex::new(None);
+        let asked = std::sync::Mutex::new(Vec::new());
         let remember = |request: crate::credential_prompt::CredentialRequest| {
             let answer = (login.ask)(request.clone());
             if let Some(secret) = &answer {
-                *asked.lock_safe() = Some((request, secret.clone()));
+                asked.lock_safe().push((request, secret.clone()));
             }
             answer
         };
@@ -139,8 +151,9 @@ impl SharedSshClient {
                 .map(|p| zeroize::Zeroizing::new(p.to_string())),
             key_path: login.key_path.map(str::to_string),
             timeout: login.timeout,
+            trusted_host_key: login.trusted_host_key.map(str::to_string),
         };
-        if let Some((request, secret)) = asked.into_inner().unwrap_or_else(|e| e.into_inner()) {
+        for (request, secret) in asked.into_inner().unwrap_or_else(|e| e.into_inner()) {
             saved.remember(&request, secret);
         }
 
@@ -170,6 +183,7 @@ impl SharedSshClient {
             key_path: saved.key_path.as_deref(),
             timeout: saved.timeout,
             ask: &ask,
+            trusted_host_key: saved.trusted_host_key.as_deref(),
         })
     }
 

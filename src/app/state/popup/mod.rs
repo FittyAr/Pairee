@@ -36,7 +36,7 @@ pub use confirm::{
     ConfirmRetryAsAdmin, ConfirmUndo, ConfirmUninstallPlugin, SaveSetupConfirm,
 };
 pub use connection::{ConnectionField, ConnectionPromptState};
-pub use credential::CredentialPrompt;
+pub use credential::{CredentialPrompt, HostKeyButton};
 use dialog::define_popup_type;
 pub use dialog::{Dialog, DialogKind, DialogScroll, KeyHandler, KeyOutcome};
 pub use editor_find::{EditorSearchPrompt, FindButton, FindKey, FindRow};

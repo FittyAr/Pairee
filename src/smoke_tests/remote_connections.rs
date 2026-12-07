@@ -5,6 +5,7 @@
 
 use crate::app::state::PopupType;
 use crate::app::state::popup::{ConnectionPromptState, CredentialPrompt};
+use crate::config::localization::t;
 use crate::config::settings::{Connection, RemoteKind};
 use crate::credential_prompt::CredentialRequest;
 use crate::fs::remote::tests::served_folder;
@@ -161,4 +162,59 @@ fn escape_cancels_and_a_replaced_prompt_comes_back() {
     wait_for_prompt(&mut h);
     h.keys("Esc");
     assert_eq!(job.join().unwrap(), None);
+}
+
+/// The unknown SSH host key question shows the server, the key type and
+/// the fingerprint. Enter alone rejects (Reject is focused first); the
+/// arrows pick "accept once" or "accept and save", and so does a click.
+#[test]
+fn an_unknown_host_key_is_shown_and_rejected_by_default() {
+    use crate::credential_prompt::HostKeyAnswer;
+    let mut h = Harness::new();
+    let asker = h.state.credential_requests.asker();
+    let ask = |asker: crate::credential_prompt::Asker| {
+        std::thread::spawn(move || {
+            asker
+                .ask(CredentialRequest::host_key(
+                    "srv.example:2222",
+                    "ssh-ed25519",
+                    "SHA256:HKpZ2uqs5STCJLwM6jW4TKd/7QKIv27KAUodHXHh5nU",
+                ))
+                .and_then(|a| HostKeyAnswer::parse(&a))
+        })
+    };
+    let job = ask(asker.clone());
+    wait_for_prompt(&mut h);
+    h.render();
+    h.assert_screen("srv.example:2222");
+    h.assert_screen("ssh-ed25519");
+    h.assert_screen("SHA256:HKpZ2uqs5STCJLwM6jW4TKd/7QKIv27KAUodHXHh5nU");
+    // Typing does nothing; Enter presses the focused Reject.
+    h.text("y");
+    h.keys("Enter");
+    assert_eq!(job.join().unwrap(), None);
+
+    let job = ask(asker.clone());
+    wait_for_prompt(&mut h);
+    h.keys("Left Enter");
+    assert_eq!(job.join().unwrap(), Some(HostKeyAnswer::Save));
+
+    let job = ask(asker.clone());
+    wait_for_prompt(&mut h);
+    h.keys("Left Left Left Enter");
+    assert_eq!(job.join().unwrap(), Some(HostKeyAnswer::Once));
+
+    let job = ask(asker.clone());
+    wait_for_prompt(&mut h);
+    h.keys("Left Esc");
+    assert_eq!(job.join().unwrap(), None);
+
+    // A click presses its button.
+    let job = ask(asker);
+    wait_for_prompt(&mut h);
+    let once = t("credential_prompt_host_key_once");
+    let (column, row) = h.locate(&once);
+    h.click(column + 2, row);
+    assert_eq!(job.join().unwrap(), Some(HostKeyAnswer::Once));
+    assert!(h.state.dialogs.top_as::<CredentialPrompt>().is_none());
 }

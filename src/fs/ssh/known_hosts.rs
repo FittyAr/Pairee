@@ -3,10 +3,14 @@
 //! its own order (ECDSA before Ed25519 before RSA) and a server known only
 //! by its Ed25519 key hands over an ECDSA one, which `known_hosts` then
 //! reports as a mismatch.
+//!
+//! Also the OpenSSH form of a host key's fingerprint and the line that adds
+//! a key the user accepted to `known_hosts`.
 
 use hmac::{Hmac, KeyInit, Mac};
 use sha1::Sha1;
 use ssh2::{HostKeyType, MethodType, Session};
+use std::io::{self, Write};
 use std::path::Path;
 
 /// Puts the host key algorithms `known_hosts` has for `host:port` ahead
@@ -27,15 +31,65 @@ pub(super) fn prefer_known_host_keys(sess: &Session, path: &Path, host: &str, po
     }
 }
 
+/// The name of `host:port` in `known_hosts`: the bare host for port 22,
+/// `[host]:port` for any other.
+pub(super) fn host_name(host: &str, port: u16) -> String {
+    if port == 22 {
+        host.to_string()
+    } else {
+        format!("[{host}]:{port}")
+    }
+}
+
+/// The fingerprint of a host key (its raw blob) as OpenSSH prints it:
+/// `SHA256:` and the unpadded base64 of the key's SHA-256 hash.
+pub(super) fn fingerprint(key: &[u8]) -> String {
+    use base64::Engine as _;
+    use sha2::Digest as _;
+    let hash = sha2::Sha256::digest(key);
+    let b64 = base64::engine::general_purpose::STANDARD_NO_PAD;
+    format!("SHA256:{}", b64.encode(hash.as_slice()))
+}
+
+/// The `known_hosts` line (without its line break) trusting the `key_type`
+/// key `key` (its raw blob) for `host:port`.
+pub(super) fn host_key_line(host: &str, port: u16, key_type: &str, key: &[u8]) -> String {
+    use base64::Engine as _;
+    let b64 = base64::engine::general_purpose::STANDARD;
+    format!("{} {key_type} {}", host_name(host, port), b64.encode(key))
+}
+
+/// Appends `line` to the `known_hosts` file at `path`, creating it (and
+/// its folder) readable by the user only when it does not exist yet. A
+/// file whose last line has no line break gets one first.
+pub(super) fn append_host_key(path: &Path, line: &str) -> io::Result<()> {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        let mut builder = std::fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        builder.create(dir)?;
+    }
+    let unterminated = match std::fs::read(path) {
+        Ok(text) => text.last().is_some_and(|&b| b != b'\n'),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e),
+    };
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).append(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    let start = if unterminated { "\n" } else { "" };
+    file.write_all(format!("{start}{line}\n").as_bytes())?;
+    file.sync_all()
+}
+
 /// Key types (`ssh-ed25519`, `ssh-rsa`...) of the `known_hosts` lines in
 /// `text` that name `host:port`, plain or hashed. `@cert-authority` and
 /// `@revoked` lines are left out.
 pub(super) fn known_key_types(text: &str, host: &str, port: u16) -> Vec<String> {
-    let name = if port == 22 {
-        host.to_string()
-    } else {
-        format!("[{host}]:{port}")
-    };
+    let name = host_name(host, port);
     let mut types = Vec::new();
     for line in text.lines().map(str::trim) {
         if line.is_empty() || line.starts_with('#') || line.starts_with('@') {
@@ -69,7 +123,7 @@ pub(super) fn unknown_key_type(
 }
 
 /// The `known_hosts` name of a host key type.
-fn key_type_name(kind: HostKeyType) -> Option<&'static str> {
+pub(super) fn key_type_name(kind: HostKeyType) -> Option<&'static str> {
     Some(match kind {
         HostKeyType::Rsa => "ssh-rsa",
         HostKeyType::Dss => "ssh-dss",

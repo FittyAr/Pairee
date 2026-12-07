@@ -44,7 +44,7 @@ pub fn open_session(login: &SshLogin<'_>) -> Result<Session> {
     }
     sess.handshake().context(t("error_ssh_handshake_failed"))?;
 
-    verify_host_key(&mut sess, host, port)?;
+    verify_host_key(&mut sess, login)?;
     authenticate(&mut sess, login)?;
 
     Ok(sess)
@@ -55,47 +55,31 @@ pub(super) fn timeout_millis(timeout: Duration) -> u32 {
     u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX)
 }
 
-fn verify_host_key(sess: &mut Session, host: &str, port: u16) -> Result<()> {
-    let known_hosts_path = known_hosts_path();
+/// Checks the server's host key against `known_hosts`. A key the file
+/// does not have is shown to the user (type and SHA256 fingerprint), who
+/// may accept it once or save it in the file; a key that differs from the
+/// one on file is always refused, as are checks that cannot be made.
+fn verify_host_key(sess: &mut Session, login: &SshLogin<'_>) -> Result<()> {
+    let (host, port) = (login.host, login.port);
+    let Some(path) = known_hosts_path() else {
+        log::warn!(
+            "Could not determine a known_hosts file path; SSH host key \
+             verification is impossible for this connection."
+        );
+        anyhow::bail!(host_key_message(
+            "error_ssh_known_hosts_unavailable",
+            host,
+            port
+        ));
+    };
     let mut known_hosts = sess
         .known_hosts()
         .context("Failed to allocate SSH known_hosts handle")?;
-    let kh_loaded = if let Some(ref p) = known_hosts_path {
-        if p.exists() {
-            match known_hosts.read_file(p, ssh2::KnownHostFileKind::OpenSSH) {
-                Ok(_) => true,
-                Err(e) => {
-                    log::warn!(
-                        "Failed to read known_hosts file {:?}: {} — host key \
-                         verification is disabled for this connection; \
-                         the session is vulnerable to MITM.",
-                        p,
-                        e
-                    );
-                    false
-                }
-            }
-        } else {
-            if let Some(parent) = p.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            log::warn!(
-                "known_hosts file {:?} does not exist; SSH host key \
-                 verification is disabled for this connection. Add the \
-                 server's host key to the file to enable verification.",
-                p
-            );
-            false
-        }
-    } else {
-        log::warn!(
-            "Could not determine a known_hosts file path; SSH host key \
-             verification is disabled for this connection."
-        );
-        false
-    };
-
-    if !kh_loaded {
+    // A missing file knows no host yet: the key is asked about.
+    if path.exists()
+        && let Err(e) = known_hosts.read_file(&path, ssh2::KnownHostFileKind::OpenSSH)
+    {
+        log::warn!("Failed to read known_hosts file {path:?}: {e}");
         anyhow::bail!(host_key_message(
             "error_ssh_known_hosts_unavailable",
             host,
@@ -103,19 +87,61 @@ fn verify_host_key(sess: &mut Session, host: &str, port: u16) -> Result<()> {
         ));
     }
 
-    let hostkey = sess
+    let (key, key_type) = sess
         .host_key()
         .ok_or_else(|| anyhow::anyhow!("SSH handshake returned no host key"))?;
-    let (key_bytes, key_type) = hostkey;
-    let result = known_hosts.check_port(host, port, key_bytes);
+    let result = known_hosts.check_port(host, port, key);
     if matches!(result, ssh2::CheckResult::Mismatch)
-        && let Some(path) = known_hosts_path.as_deref()
         && let Some((received, known)) =
-            super::known_hosts::unknown_key_type(path, host, port, key_type)
+            super::known_hosts::unknown_key_type(&path, host, port, key_type)
     {
-        anyhow::bail!(key_type_message(host, port, received, &known, path));
+        anyhow::bail!(key_type_message(host, port, received, &known, &path));
     }
-    host_key_verdict(result, host, port, known_hosts_path.as_deref())
+    let kind = super::known_hosts::key_type_name(key_type);
+    if matches!(result, ssh2::CheckResult::NotFound)
+        && let Some(kind) = kind
+        && trust_new_host_key(login, &path, kind, key)?
+    {
+        return Ok(());
+    }
+    let received = format!(
+        "{} {}",
+        kind.unwrap_or("?"),
+        super::known_hosts::fingerprint(key)
+    );
+    host_key_verdict(result, host, port, Some(&path), &received)
+}
+
+/// A host key `known_hosts` lacks (of type `kind`, raw blob `key`): asks
+/// the user whether to trust it, showing its type and fingerprint, unless
+/// it is the one they accepted earlier for this connection. `true` when
+/// trusted; saving it appends it to the file at `path`.
+pub(super) fn trust_new_host_key(
+    login: &SshLogin<'_>,
+    path: &Path,
+    kind: &str,
+    key: &[u8],
+) -> Result<bool> {
+    use super::known_hosts::{append_host_key, fingerprint, host_key_line};
+    use crate::credential_prompt::HostKeyAnswer;
+    let (host, port) = (login.host, login.port);
+    let fingerprint = fingerprint(key);
+    if login.trusted_host_key == Some(fingerprint.as_str()) {
+        return Ok(true);
+    }
+    let request = CredentialRequest::host_key(&format!("{host}:{port}"), kind, &fingerprint);
+    let answer = (login.ask)(request);
+    match answer.as_deref().and_then(|a| HostKeyAnswer::parse(a)) {
+        None => Ok(false),
+        Some(HostKeyAnswer::Once) => Ok(true),
+        Some(HostKeyAnswer::Save) => {
+            append_host_key(path, &host_key_line(host, port, kind, key)).with_context(|| {
+                t("error_ssh_known_hosts_save").replacen("{}", &path.display().to_string(), 1)
+            })?;
+            log::info!("Added the {kind} host key of {host}:{port} to {path:?}");
+            Ok(true)
+        }
+    }
 }
 
 /// The "known_hosts has only other key types" refusal.
@@ -134,22 +160,29 @@ pub(super) fn key_type_message(
 }
 
 /// Turns a `known_hosts` lookup result into the connect decision: only an
-/// exact match is accepted; unknown, mismatching or failed checks refuse.
+/// exact match is accepted; unknown (and not accepted by the user),
+/// mismatching or failed checks refuse. `received` is the type and
+/// fingerprint of the key the server sent, shown when it changed.
 pub(super) fn host_key_verdict(
     result: ssh2::CheckResult,
     host: &str,
     port: u16,
     known_hosts_path: Option<&Path>,
+    received: &str,
 ) -> Result<()> {
+    let file = known_hosts_path
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
     match result {
         ssh2::CheckResult::Match => Ok(()),
         ssh2::CheckResult::Mismatch => {
-            anyhow::bail!(host_key_message("error_ssh_host_key_mismatch", host, port));
+            anyhow::bail!(
+                host_key_message("error_ssh_host_key_mismatch", host, port)
+                    .replacen("{}", received, 1)
+                    .replacen("{}", &file, 1)
+            );
         }
         ssh2::CheckResult::NotFound => {
-            let file = known_hosts_path
-                .map(|p| p.display().to_string())
-                .unwrap_or_default();
             anyhow::bail!(
                 host_key_message("error_ssh_host_key_unknown", host, port).replacen("{}", &file, 1)
             );
@@ -361,6 +394,7 @@ mod timeout_tests {
             key_path: missing.to_str(),
             timeout: Duration::from_secs(1),
             ask: &ask,
+            trusted_host_key: None,
         };
         let mut session = ssh2::Session::new().unwrap();
         let err = super::authenticate(&mut session, &login).unwrap_err();

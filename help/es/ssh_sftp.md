@@ -37,6 +37,16 @@ Pairee comprueba el certificado del servidor con las autoridades de confianza de
 
 Para una autoridad privada que usan varios servidores, ponga su certificado en un archivo PEM y agregue `ca=<archivo>` a las opciones TLS.
 
+### Claves de host (SFTP)
+Pairee comprueba la clave de host del servidor con `~/.ssh/known_hosts`, el archivo que usa OpenSSH. Cuando el servidor todavía no está en ese archivo (o el archivo no existe), Pairee muestra el servidor (host y puerto), el tipo de clave y su **huella SHA256** en la forma en que la muestra `ssh` (`SHA256:...`), y pregunta:
+* **Aceptar una vez** confía en la clave solo para esta conexión (también para sus terminales y reconexiones); la próxima vez se vuelve a preguntar.
+* **Aceptar y guardar** agrega la clave a `~/.ssh/known_hosts` (`host` para el puerto 22, `[host]:puerto` para los demás; el archivo y la carpeta se crean legibles solo por usted), así que desde entonces se confía en ella, también desde `ssh`.
+* **Rechazar** (seleccionado al principio, también `Esc`) la rechaza y la conexión falla.
+
+Elija con `←` / `→` y confirme con `Intro`. Antes, compare la huella con la que le dio el administrador del servidor (en el servidor: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`).
+
+Un servidor cuya clave está en `known_hosts` pero es **distinta** se rechaza siempre, con un aviso que muestra la huella de la clave nueva: alguien podría estar interceptando la conexión. Solo si el administrador confirma que la clave cambió, quite la línea anterior de `known_hosts` (`ssh-keygen -R host`) y vuelva a conectar.
+
 Botones: **Conectar**, **Guardar** (guarda los campos con su nombre y reemplaza una conexión del mismo nombre), **Eliminar** y **Cancelar**. Conectar no guarda.
 
 ---

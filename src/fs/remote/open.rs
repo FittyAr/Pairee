@@ -29,6 +29,7 @@ pub fn open(
             key_path: conn.key_path.as_deref(),
             timeout,
             ask,
+            trusted_host_key: None,
         })?;
         return Ok((RemoteConn::from(client), start_folder(conn)));
     }

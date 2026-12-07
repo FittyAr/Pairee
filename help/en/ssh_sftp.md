@@ -37,6 +37,16 @@ Pairee checks the server's certificate against the system's trusted authorities,
 
 For a private authority used by several servers, put its certificate in a PEM file and add `ca=<file>` to the TLS options instead.
 
+### Host keys (SFTP)
+Pairee checks the server's host key against `~/.ssh/known_hosts`, the file OpenSSH uses. When the server is not in that file yet (or the file does not exist), Pairee shows the server (host and port), the key type and its **SHA256 fingerprint** in the form `ssh` prints (`SHA256:...`), and asks:
+* **Accept once** trusts the key for this connection only (its terminals and reconnections too); you are asked again next time.
+* **Accept and save** adds the key to `~/.ssh/known_hosts` (`host` for port 22, `[host]:port` for others; the file and folder are created readable only by you), so it is trusted from now on, also by `ssh`.
+* **Reject** (focused first, also `Esc`) refuses it and the connection fails.
+
+Use `←` / `→` to pick and `Enter` to confirm. Compare the fingerprint with the one the server's administrator gave you first (on the server: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`).
+
+A server whose key is in `known_hosts` but **different** is always refused, with a warning that names the new key's fingerprint: someone may be intercepting the connection. Only if the administrator confirms the key changed, remove the old line from `known_hosts` (`ssh-keygen -R host`) and connect again.
+
 Buttons: **Connect**, **Save** (stores the fields under their name, replacing a connection with the same name), **Delete** and **Cancel**. Connecting does not save.
 
 ---

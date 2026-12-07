@@ -190,22 +190,28 @@ fn known_hosts_path_requires_a_home_dir() {
 #[test]
 fn only_matching_host_keys_are_accepted() {
     let kh = Path::new("known_hosts");
-    assert!(host_key_verdict(CheckResult::Match, "example.org", 22, Some(kh)).is_ok());
+    let key = "ssh-ed25519 SHA256:abc";
+    assert!(host_key_verdict(CheckResult::Match, "example.org", 22, Some(kh), key).is_ok());
 
-    let mismatch = host_key_verdict(CheckResult::Mismatch, "example.org", 22, Some(kh))
+    // A changed key is refused with a warning that names the new key and
+    // the file to fix.
+    let mismatch = host_key_verdict(CheckResult::Mismatch, "example.org", 22, Some(kh), key)
         .unwrap_err()
         .to_string();
     assert!(mismatch.contains("example.org:22"), "{mismatch}");
+    assert!(mismatch.contains("CHANGED"), "{mismatch}");
+    assert!(mismatch.contains(key), "{mismatch}");
+    assert!(mismatch.contains("known_hosts"), "{mismatch}");
     assert!(!mismatch.contains("{}"), "{mismatch}");
 
-    let unknown = host_key_verdict(CheckResult::NotFound, "example.org", 2222, Some(kh))
+    let unknown = host_key_verdict(CheckResult::NotFound, "example.org", 2222, Some(kh), key)
         .unwrap_err()
         .to_string();
     assert!(unknown.contains("example.org:2222"), "{unknown}");
     assert!(unknown.contains("known_hosts"), "{unknown}");
     assert_ne!(unknown, mismatch);
 
-    let failure = host_key_verdict(CheckResult::Failure, "example.org", 22, None)
+    let failure = host_key_verdict(CheckResult::Failure, "example.org", 22, None, key)
         .unwrap_err()
         .to_string();
     assert!(failure.contains("example.org:22"), "{failure}");
@@ -309,4 +315,156 @@ fn key_type_message_names_the_types_and_the_file() {
     );
     assert!(msg.contains("known_hosts"), "{msg}");
     assert!(!msg.contains("{}"), "{msg}");
+}
+
+/// An Ed25519 host key made with `ssh-keygen` for these tests (public).
+const TEST_HOST_KEY: &str = "AAAAC3NzaC1lZDI1NTE5AAAAIKTXGJqPSguwGSNtcN9adTZiwcYe1B8Ct3yhVhsJLtxM";
+
+fn test_host_key() -> Vec<u8> {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD
+        .decode(TEST_HOST_KEY)
+        .unwrap()
+}
+
+/// What `ssh-keygen -lf` prints for the key.
+#[test]
+fn host_key_fingerprints_are_in_openssh_form() {
+    assert_eq!(
+        super::known_hosts::fingerprint(&test_host_key()),
+        "SHA256:HKpZ2uqs5STCJLwM6jW4TKd/7QKIv27KAUodHXHh5nU"
+    );
+}
+
+/// Whether libssh2 (as `verify_host_key` uses it) finds `key` for
+/// `host:port` in the known_hosts file at `path`.
+fn check(path: &Path, host: &str, port: u16, key: &[u8]) -> CheckResult {
+    let session = ssh2::Session::new().unwrap();
+    let mut known = session.known_hosts().unwrap();
+    known
+        .read_file(path, ssh2::KnownHostFileKind::OpenSSH)
+        .unwrap();
+    known.check_port(host, port, key)
+}
+
+/// A saved key is found again by libssh2: the bare host for port 22,
+/// `[host]:port` for others; the file and its folder are created private,
+/// and a last line without a line break is not glued to the new one.
+#[test]
+fn saved_host_keys_are_found_in_known_hosts() {
+    use super::known_hosts::{append_host_key, host_key_line};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(".ssh").join("known_hosts");
+    let key = test_host_key();
+    let line = host_key_line("example.org", 22, "ssh-ed25519", &key);
+    assert_eq!(line, format!("example.org ssh-ed25519 {TEST_HOST_KEY}"));
+    append_host_key(&path, &line).unwrap();
+    assert!(matches!(
+        check(&path, "example.org", 22, &key),
+        CheckResult::Match
+    ));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&path), 0o600);
+        assert_eq!(mode(path.parent().unwrap()), 0o700);
+    }
+
+    // Another port, after a line without its line break.
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.trim_end()).unwrap();
+    let line = host_key_line("127.0.0.1", 2222, "ssh-ed25519", &key);
+    assert!(line.starts_with("[127.0.0.1]:2222 ssh-ed25519 "), "{line}");
+    append_host_key(&path, &line).unwrap();
+    assert!(matches!(
+        check(&path, "127.0.0.1", 2222, &key),
+        CheckResult::Match
+    ));
+    assert!(matches!(
+        check(&path, "example.org", 22, &key),
+        CheckResult::Match
+    ));
+    assert_eq!(std::fs::read_to_string(&path).unwrap().lines().count(), 2);
+}
+
+/// What `trust_new_host_key` asks, and what each answer does to the file.
+#[test]
+fn unknown_host_keys_are_asked_about_and_rejected_by_default() {
+    use super::connection::trust_new_host_key;
+    use crate::credential_prompt::{CredentialRequest, HostKeyAnswer, SecretKind};
+    use std::sync::Mutex;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("known_hosts");
+    let key = test_host_key();
+    let asked: Mutex<Vec<CredentialRequest>> = Mutex::new(Vec::new());
+    let answer: Mutex<Option<HostKeyAnswer>> = Mutex::new(None);
+    let ask = |req: CredentialRequest| {
+        asked.lock().unwrap().push(req);
+        answer.lock().unwrap().map(HostKeyAnswer::secret)
+    };
+    let login = super::SshLogin {
+        host: "127.0.0.1",
+        port: 2222,
+        username: "me",
+        password: None,
+        key_path: None,
+        timeout: Duration::from_secs(1),
+        ask: &ask,
+        trusted_host_key: None,
+    };
+    let fingerprint = "SHA256:HKpZ2uqs5STCJLwM6jW4TKd/7QKIv27KAUodHXHh5nU";
+
+    // Refused (Esc, or nobody to ask): not trusted, nothing written.
+    assert!(!trust_new_host_key(&login, &path, "ssh-ed25519", &key).unwrap());
+    let request = asked.lock().unwrap().pop().unwrap();
+    assert_eq!(request.kind, SecretKind::HostKey);
+    assert_eq!(
+        CredentialRequest::host_key_parts(&request.subject),
+        ("127.0.0.1:2222", "ssh-ed25519", fingerprint)
+    );
+    assert!(!path.exists());
+
+    // Once: trusted, nothing written.
+    *answer.lock().unwrap() = Some(HostKeyAnswer::Once);
+    assert!(trust_new_host_key(&login, &path, "ssh-ed25519", &key).unwrap());
+    assert!(!path.exists());
+
+    // The key accepted once for this connection is not asked about again.
+    let trusted = super::SshLogin {
+        trusted_host_key: Some(fingerprint),
+        ..login
+    };
+    asked.lock().unwrap().clear();
+    *answer.lock().unwrap() = None;
+    assert!(trust_new_host_key(&trusted, &path, "ssh-ed25519", &key).unwrap());
+    assert!(asked.lock().unwrap().is_empty());
+
+    // Save: trusted and in known_hosts from now on.
+    *answer.lock().unwrap() = Some(HostKeyAnswer::Save);
+    assert!(trust_new_host_key(&login, &path, "ssh-ed25519", &key).unwrap());
+    assert!(matches!(
+        check(&path, "127.0.0.1", 2222, &key),
+        CheckResult::Match
+    ));
+}
+
+/// A host key the user accepted once is kept with the login, so the
+/// connection's later sessions (terminals, reconnects) trust it without
+/// asking; refusing keeps nothing.
+#[test]
+fn a_host_key_accepted_once_is_remembered_by_the_connection() {
+    use crate::credential_prompt::{CredentialRequest, HostKeyAnswer, Secret};
+    let mut saved = super::SavedLogin {
+        password: None,
+        key_path: None,
+        timeout: Duration::from_secs(1),
+        trusted_host_key: None,
+    };
+    let request = CredentialRequest::host_key("h:22", "ssh-ed25519", "SHA256:abc");
+    saved.remember(&request, Secret::new("no".into()));
+    assert_eq!(saved.trusted_host_key, None);
+    saved.remember(&request, HostKeyAnswer::Once.secret());
+    assert_eq!(saved.trusted_host_key.as_deref(), Some("SHA256:abc"));
+    assert!(saved.password.is_none());
 }

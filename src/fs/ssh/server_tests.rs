@@ -51,6 +51,7 @@ pub(crate) fn client() -> SharedSshClient {
         key_path: None,
         timeout: Duration::from_secs(20),
         ask: &crate::credential_prompt::nobody,
+        trusted_host_key: None,
     })
     .expect("connect to the SFTP test server (is docker compose up?)")
 }

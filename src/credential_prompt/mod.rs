@@ -36,6 +36,40 @@ pub enum SecretKind {
     /// Whether to trust a server certificate the system does not (TLS);
     /// any answer trusts it, `None` refuses.
     Certificate,
+    /// Whether to trust an SSH host key that is not in `known_hosts`: the
+    /// answer is a [`HostKeyAnswer`], `None` refuses.
+    HostKey,
+}
+
+/// How the user trusts an unknown SSH host key (the answer of a
+/// [`SecretKind::HostKey`] request; refusing answers `None`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostKeyAnswer {
+    /// For this connection only (`known_hosts` is left alone).
+    Once,
+    /// Added to `known_hosts`, so it is trusted from now on.
+    Save,
+}
+
+impl HostKeyAnswer {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Once => "once",
+            Self::Save => "save",
+        }
+    }
+
+    /// The answer as it travels back to the job.
+    pub fn secret(self) -> Secret {
+        Secret::new(self.as_str().to_string())
+    }
+
+    /// The answer an asked job got (`None`: not a host key answer).
+    pub fn parse(answer: &str) -> Option<Self> {
+        [Self::Once, Self::Save]
+            .into_iter()
+            .find(|a| a.as_str() == answer)
+    }
 }
 
 /// A request for one secret.
@@ -73,6 +107,24 @@ impl CredentialRequest {
             subject: format!("{server}\n{fingerprint}"),
             retry: false,
         }
+    }
+
+    /// Asks whether to trust the SSH host key of `server` (`host:port`),
+    /// of type `key_type` (`ssh-ed25519`...) with `fingerprint`
+    /// (`SHA256:...`), which `known_hosts` does not have.
+    pub fn host_key(server: &str, key_type: &str, fingerprint: &str) -> Self {
+        Self {
+            kind: SecretKind::HostKey,
+            subject: format!("{server}\n{key_type}\n{fingerprint}"),
+            retry: false,
+        }
+    }
+
+    /// Server, key type and fingerprint of a [`Self::host_key`] request.
+    pub fn host_key_parts(subject: &str) -> (&str, &str, &str) {
+        let mut parts = subject.splitn(3, '\n');
+        let mut next = || parts.next().unwrap_or_default();
+        (next(), next(), next())
     }
 
     pub fn passphrase(key: &std::path::Path) -> Self {
@@ -213,6 +265,21 @@ mod tests {
         assert_eq!(job.join().unwrap(), None);
         drop(inbox);
         assert_eq!(asker.ask(CredentialRequest::password("x")), None);
+    }
+
+    #[test]
+    fn host_key_requests_carry_the_key_and_answers_round_trip() {
+        let request = CredentialRequest::host_key("h:2222", "ssh-ed25519", "SHA256:x/y+z");
+        assert_eq!(request.kind, SecretKind::HostKey);
+        assert_eq!(
+            CredentialRequest::host_key_parts(&request.subject),
+            ("h:2222", "ssh-ed25519", "SHA256:x/y+z")
+        );
+        for answer in [HostKeyAnswer::Once, HostKeyAnswer::Save] {
+            assert_eq!(HostKeyAnswer::parse(&answer.secret()), Some(answer));
+        }
+        assert_eq!(HostKeyAnswer::parse(""), None);
+        assert_eq!(HostKeyAnswer::parse("yes"), None);
     }
 
     #[test]
