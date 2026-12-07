@@ -268,17 +268,23 @@ mod tests {
     /// QA-24: the helper lists with Pairee itself (no `python3`): files,
     /// folders, links (as what they point to) and names that are not
     /// UTF-8 come back as they are; a name with a line break is left out.
+    /// APFS refuses names that are not UTF-8 ("Illegal byte sequence"), so
+    /// on macOS the odd name is a valid UTF-8 one.
     #[cfg(unix)]
     #[test]
     fn the_helpers_listing_round_trips() {
         use std::os::unix::ffi::OsStrExt;
+        #[cfg(not(target_os = "macos"))]
+        const ODD: &[u8] = b"caf\xe9|x";
+        #[cfg(target_os = "macos")]
+        const ODD: &[u8] = "café|x".as_bytes();
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("root-only");
         std::fs::create_dir(&root).unwrap();
         std::fs::write(root.join("secret.txt"), b"abc").unwrap();
         std::fs::create_dir(root.join("sub")).unwrap();
         std::os::unix::fs::symlink(root.join("sub"), root.join("link")).unwrap();
-        std::fs::write(root.join(std::ffi::OsStr::from_bytes(b"caf\xe9|x")), b"").unwrap();
+        std::fs::write(root.join(std::ffi::OsStr::from_bytes(ODD)), b"").unwrap();
         std::fs::write(root.join("two\nlines"), b"").unwrap();
         let output = dir.path().join("listing.txt");
         write_listing(&root, &output).unwrap();
@@ -288,7 +294,7 @@ mod tests {
             .iter()
             .map(|e| (e.path.clone(), e.size, e.is_dir, e.is_symlink))
             .collect();
-        let odd = root.join(std::ffi::OsStr::from_bytes(b"caf\xe9|x"));
+        let odd = root.join(std::ffi::OsStr::from_bytes(ODD));
         let link_size = std::fs::metadata(root.join("sub")).unwrap().len();
         assert_eq!(
             seen,
