@@ -63,7 +63,7 @@ pub fn panel() -> Vec<Row> {
         toggle!("pan_select_folders", select_folders),
         title_key("cfg_title_sorting"),
         toggle!("pan_sort_folders_ext", sort_folder_names_by_extension),
-        toggle!("pan_reverse_sort", sort_reverse),
+        toggle!("pan_reverse_sort", allow_reverse_sort),
         toggle!("pan_sort_letter", show_sort_mode_letter),
         title_key("cfg_title_updates_info"),
         toggle!("pan_auto_refresh", auto_refresh),

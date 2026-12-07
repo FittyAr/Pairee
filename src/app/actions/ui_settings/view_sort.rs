@@ -4,7 +4,7 @@ use crate::app::context::AppContext;
 use crate::app::state::popup::SortModesDialog;
 use crate::app::state::popup::YaziSortPopup;
 use crate::app::state::popup::YaziViewPopup;
-use crate::app::state::{AppState, PanelViewMode, PopupType};
+use crate::app::state::{AppState, PanelState, PanelViewMode, PopupType, SortField};
 use crate::keybindings::Action;
 
 /// Maps a `PanelView*` action to its view mode.
@@ -63,13 +63,24 @@ pub fn cycle_action(state: &mut AppState, action: &Action, context: &AppContext)
     true
 }
 
+/// Sorts `panel` by `field`. With *Allow reverse sort modes* on, choosing
+/// the field it already sorts by reverses the order instead (as in Far).
+fn choose_sort_field(panel: &mut PanelState, field: SortField, allow_reverse: bool) {
+    if allow_reverse && panel.sort_field == field {
+        panel.sort_reverse = !panel.sort_reverse;
+    } else {
+        panel.sort_field = field;
+    }
+}
+
 pub fn handle_view_sort_action(
     state: &mut AppState,
     action: &Action,
     context: &mut AppContext,
 ) -> bool {
-    if let Some(field) = crate::app::state::SortField::for_action(action) {
-        state.get_active_panel_mut().sort_field = field;
+    if let Some(field) = SortField::for_action(action) {
+        let allow_reverse = context.config.settings.allow_reverse_sort;
+        choose_sort_field(state.get_active_panel_mut(), field, allow_reverse);
         state.refresh_panel(
             state.panels.active,
             context.config.settings.show_hidden,
@@ -151,5 +162,34 @@ pub fn handle_view_sort_action(
             true
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn choosing_the_current_sort_again_reverses_only_when_allowed() {
+        let mut panel = PanelState::new(PathBuf::from("/"));
+        panel.sort_field = SortField::Name;
+
+        choose_sort_field(&mut panel, SortField::Name, false);
+        assert!(
+            !panel.sort_reverse,
+            "off: repeating the order changes nothing"
+        );
+
+        choose_sort_field(&mut panel, SortField::Name, true);
+        assert!(panel.sort_reverse);
+        choose_sort_field(&mut panel, SortField::Name, true);
+        assert!(!panel.sort_reverse, "a third time sorts ascending again");
+
+        // Another field is just selected, keeping the direction.
+        panel.sort_reverse = true;
+        choose_sort_field(&mut panel, SortField::Size, true);
+        assert_eq!(panel.sort_field, SortField::Size);
+        assert!(panel.sort_reverse);
     }
 }

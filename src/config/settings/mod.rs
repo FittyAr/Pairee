@@ -91,6 +91,9 @@ pub struct Settings {
     pub highlight_files: bool,
     pub select_folders: bool,
     pub sort_folder_names_by_extension: bool,
+    /// Choosing the sort mode a panel already uses again (`Ctrl+F3`...,
+    /// *Sort by* menu) reverses its order instead of doing nothing.
+    pub allow_reverse_sort: bool,
     pub disable_panel_update_object_count: u32,
     /// Reread panels when their folder changes on disk (watch or poll).
     #[serde(default = "default_true")]

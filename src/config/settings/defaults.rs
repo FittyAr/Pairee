@@ -42,6 +42,7 @@ impl Default for Settings {
             highlight_files: true,
             select_folders: true,
             sort_folder_names_by_extension: false,
+            allow_reverse_sort: false,
             disable_panel_update_object_count: 0,
             auto_refresh: true,
             auto_refresh_poll_secs: default_auto_refresh_poll_secs(),

@@ -156,3 +156,26 @@ fn create_makes_a_file_or_a_folder() {
     assert!(h.root().join("work/left/docs").is_dir());
     assert!(h.root().join("work/left/empty").is_file());
 }
+
+/// Settings › Panel › *Allow reverse sort modes*: choosing the current
+/// sort mode again reverses the list; off, it changes nothing.
+#[test]
+fn repeating_the_sort_mode_reverses_when_allowed() {
+    let files = |h: &Harness| -> Vec<String> {
+        h.names()
+            .into_iter()
+            .filter(|n| n.ends_with(".txt"))
+            .collect()
+    };
+    let mut h = with_files();
+    h.dispatch(Action::SortByName);
+    h.dispatch(Action::SortByName);
+    assert!(!h.state.get_active_panel().sort_reverse);
+    assert_eq!(files(&h), ["a.txt", "b.txt", "c.txt", "d.txt"]);
+
+    h.ctx.config.settings.allow_reverse_sort = true;
+    h.dispatch(Action::SortByName);
+    assert!(h.state.get_active_panel().sort_reverse);
+    assert_eq!(files(&h), ["d.txt", "c.txt", "b.txt", "a.txt"]);
+    h.assert_screen("N▼");
+}
