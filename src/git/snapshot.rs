@@ -15,6 +15,9 @@ pub struct RepoSnapshot {
     /// empty, but the repository is not known to be clean).
     pub status_error: Option<String>,
     pub log: Vec<crate::git::log::CommitInfo>,
+    /// The branch, tag or commit `log` starts from; `None` for HEAD (also
+    /// when the one asked for no longer exists).
+    pub log_ref: Option<String>,
     pub branches: Vec<crate::git::branches::BranchInfo>,
     pub stashes: Vec<crate::git::stash::StashInfo>,
     pub tags: Vec<crate::git::tags::TagInfo>,
@@ -38,9 +41,10 @@ pub fn current_branch(repo: &git2::Repository) -> Option<String> {
     target.strip_prefix("refs/heads/").map(str::to_string)
 }
 
-/// Reads the repository containing `path`, with up to `log_limit` commits.
-/// `None` when `path` is not inside a repository.
-pub fn load(path: &Path, log_limit: usize) -> Option<RepoSnapshot> {
+/// Reads the repository containing `path`, with up to `log_limit` commits
+/// of `log_ref` (HEAD when `None` or when it names nothing). `None` when
+/// `path` is not inside a repository.
+pub fn load(path: &Path, log_limit: usize, log_ref: Option<String>) -> Option<RepoSnapshot> {
     let mut repo = crate::git::repo::find_repo(path)?;
     let (status, status_error) = match crate::git::status::get_status(&repo) {
         Ok(status) => (status, None),
@@ -49,12 +53,20 @@ pub fn load(path: &Path, log_limit: usize) -> Option<RepoSnapshot> {
             (Vec::new(), Some(e.message().to_string()))
         }
     };
+    let (log, log_ref) = match log_ref
+        .as_deref()
+        .and_then(|name| crate::git::log::get_log_from(&repo, Some(name), 0, log_limit))
+    {
+        Some(log) => (log, log_ref),
+        None => (crate::git::log::get_log(&repo, log_limit), None),
+    };
     Some(RepoSnapshot {
         workdir: repo.workdir().unwrap_or(path).to_path_buf(),
         branch: current_branch(&repo),
         status,
         status_error,
-        log: crate::git::log::get_log(&repo, log_limit),
+        log,
+        log_ref,
         branches: crate::git::branches::get_branches(&repo),
         stashes: crate::git::stash::list_stashes(&mut repo).unwrap_or_default(),
         tags: crate::git::tags::list_tags(&repo).unwrap_or_default(),
@@ -62,9 +74,15 @@ pub fn load(path: &Path, log_limit: usize) -> Option<RepoSnapshot> {
     })
 }
 
-/// The `limit` commits after the first `skip` ones (log paging).
-pub fn load_log_page(path: &Path, skip: usize, limit: usize) -> Vec<crate::git::log::CommitInfo> {
+/// The `limit` commits of `log_ref` (HEAD when `None`) after the first
+/// `skip` ones (log paging).
+pub fn load_log_page(
+    path: &Path,
+    log_ref: Option<&str>,
+    skip: usize,
+    limit: usize,
+) -> Vec<crate::git::log::CommitInfo> {
     crate::git::repo::find_repo(path)
-        .map(|repo| crate::git::log::get_log_paged(&repo, skip, limit))
+        .and_then(|repo| crate::git::log::get_log_from(&repo, log_ref, skip, limit))
         .unwrap_or_default()
 }

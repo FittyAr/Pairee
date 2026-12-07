@@ -65,6 +65,13 @@ pub fn handle_branch_tab(
                 open_checkout(state, repo_path, branch.name.clone(), true);
             }
         }
+        // The log of another branch, to look at or cherry-pick from.
+        KeyCode::Char('v' | 'V') => {
+            if let Some(branch) = branch {
+                let log_ref = (!branch.is_current).then(|| branch.name.clone());
+                state.show_git_log_of(repo_path, log_ref);
+            }
+        }
         _ => return false,
     }
     true

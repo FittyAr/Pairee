@@ -112,16 +112,27 @@ pub fn handle_status_tab(
     true
 }
 
-/// Asks to reset the branch to `commit` with `mode`.
-fn confirm_reset(state: &mut AppState, repo_path: &Path, commit: &CommitInfo, mode: ResetMode) {
+/// The question before resetting the branch to `hash_short` with `mode`;
+/// a hard reset also warns that uncommitted changes are lost.
+fn reset_question(hash_short: &str, mode: ResetMode) -> String {
     let mode_key = match mode {
         ResetMode::Soft => "git_reset_mode_soft",
         ResetMode::Mixed => "git_reset_mode_mixed",
         ResetMode::Hard => "git_reset_mode_hard",
     };
-    let msg = t("git_confirm_reset")
-        .replace("{commit}", &commit.hash_short)
+    let mut msg = t("git_confirm_reset")
+        .replace("{commit}", hash_short)
         .replace("{mode}", &t(mode_key));
+    if mode == ResetMode::Hard {
+        msg.push_str("\n\n");
+        msg.push_str(&t("git_confirm_reset_hard_warning"));
+    }
+    msg
+}
+
+/// Asks to reset the branch to `commit` with `mode`.
+fn confirm_reset(state: &mut AppState, repo_path: &Path, commit: &CommitInfo, mode: ResetMode) {
+    let msg = reset_question(&commit.hash_short, mode);
     let action = GitConfirmedAction::ResetCommit(commit.hash_full.clone(), mode);
     open_confirm(state, repo_path, msg, action);
 }
@@ -144,7 +155,15 @@ pub fn handle_log_tab(
     repo_path: &Path,
     log_entries: &[CommitInfo],
     cursor_idx: usize,
+    log_ref: Option<&str>,
 ) -> bool {
+    // `v` goes back from another branch's log to the checked-out one.
+    if matches!(code, KeyCode::Char('v' | 'V')) {
+        if log_ref.is_some() {
+            state.show_git_log_of(repo_path, None);
+        }
+        return true;
+    }
     let Some(commit) = log_entries.get(cursor_idx) else {
         // Every log action needs a commit; still consume the action keys.
         return matches!(
@@ -204,6 +223,24 @@ fn copy_hash(state: &mut AppState, commit: &CommitInfo) {
         Err(e) => {
             let msg = t("clipboard_failed").replace("{}", &e.to_string());
             state.dialogs.push(PopupType::error(msg));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_hard_reset_warns_that_uncommitted_changes_are_lost() {
+        let warning = t("git_confirm_reset_hard_warning");
+        let hard = reset_question("1234abc", ResetMode::Hard);
+        assert!(
+            hard.contains("1234abc") && hard.ends_with(&warning),
+            "{hard}"
+        );
+        for mode in [ResetMode::Soft, ResetMode::Mixed] {
+            assert!(!reset_question("1234abc", mode).contains(&warning));
         }
     }
 }

@@ -53,7 +53,7 @@ Displays all changed, staged, unstaged, and conflicted files in your working dir
   - **`Esc`**: Closes the Git dashboard.
 
 ### 2.2 Log Tab (Historial)
-Displays commit history of the active branch with incremental pagination and continuous scrolling.
+Displays commit history of the active branch with incremental pagination and continuous scrolling. `v` on the Branches or Tags tab shows the history of that branch (local or remote) or tag here instead, with its name in the tab (`Log: feature`), so its commits can be inspected and cherry-picked onto the current branch; `v` on this tab goes back to the current branch. A refresh keeps the branch shown.
 * **Displayed Metadata Columns:**
   - **Commit Hash:** Shortened 7-character identifier.
   - **Date:** Commit timestamp formatted as `YYYY-MM-DD`.
@@ -69,7 +69,8 @@ Displays commit history of the active branch with incremental pagination and con
   - **`y`**: Copies the full 40-character commit SHA to the system clipboard.
   - **`s`**: Soft Reset to the selected commit (keeps working tree and index).
   - **`x`**: Mixed Reset to the selected commit (resets index, keeps working tree).
-  - **`h`**: Hard Reset to the selected commit (discards all changes).
+  - **`h`**: Hard Reset to the selected commit (discards all changes; the confirmation warns that uncommitted changes to tracked files cannot be recovered).
+  - **`v`**: While another branch or tag is shown, goes back to the history of the current branch.
   - **`Esc`**: Closes the Git dashboard.
 
 ### 2.3 Branches Tab (Ramas)
@@ -88,6 +89,7 @@ Lists all local branches and remote-tracking branches with ahead/behind commit c
   - **`b`**: Rebases the current branch onto the selected branch (with confirmation).
   - **`m`**: Merges the selected branch into the current branch (with confirmation).
   - **`R`**: Opens the **Remote Repositories** management dialog.
+  - **`v`**: Shows the history of the selected branch on the Log tab (to cherry-pick from it).
   - **`Esc`**: Closes the Git dashboard.
 
 ### 2.4 Stash Tab (Pila de Stash)
@@ -111,6 +113,7 @@ Lists all repository tags (both lightweight and annotated).
   - **`n`**: Creates a new tag for the HEAD commit (prompts for tag name).
   - **`d` / `Delete`**: Deletes the selected tag (with confirmation).
   - **`u`**: Pushes all repository tags to the remote repository.
+  - **`v`**: Shows the history up to the selected tag on the Log tab.
   - **`Esc`**: Closes the Git dashboard.
 
 ### 2.6 Merges, cherry-picks, reverts and conflicts

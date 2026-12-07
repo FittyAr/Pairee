@@ -328,7 +328,7 @@ fn a_broken_index_is_an_error_not_a_clean_status() {
     let repo = git2::Repository::open(dir.path()).unwrap();
     assert!(get_status(&repo).is_err());
 
-    let snapshot = crate::git::snapshot::load(dir.path(), 10).unwrap();
+    let snapshot = crate::git::snapshot::load(dir.path(), 10, None).unwrap();
     assert!(snapshot.status.is_empty());
     assert!(
         snapshot.status_error.is_some(),

@@ -35,6 +35,7 @@ struct SnapshotResult {
 /// Result of a log-page job.
 struct LogPage {
     repo: PathBuf,
+    log_ref: Option<String>,
     skip: usize,
     commits: Vec<CommitInfo>,
 }
@@ -61,12 +62,12 @@ impl GitPanelLoader {
         self.local.is_running_for(repo_path)
     }
 
-    fn start_snapshot(&mut self, path: &Path, log_limit: usize) {
+    fn start_snapshot(&mut self, path: &Path, log_limit: usize, log_ref: Option<String>) {
         let requested = path.to_path_buf();
         self.loading = Some(requested.clone());
         self.log_page.cancel();
         self.snapshot.start(move |_| SnapshotResult {
-            snapshot: snapshot::load(&requested, log_limit),
+            snapshot: snapshot::load(&requested, log_limit, log_ref),
             requested,
             log_limit,
         });
@@ -87,7 +88,7 @@ impl AppState {
     pub fn open_git_panel_at(&mut self, path: &Path, log_limit: usize) {
         self.dialogs
             .replace(PopupType::GitPanel(GitPanelState::empty(path, 0, 0)));
-        self.git_panel.start_snapshot(path, log_limit);
+        self.git_panel.start_snapshot(path, log_limit, None);
     }
 
     /// Re-reads the repository in the background. The Git panel on top of
@@ -95,20 +96,38 @@ impl AppState {
     /// `active_tab`/`cursor_idx`; otherwise an empty panel replaces the
     /// dialogs.
     pub fn refresh_git_panel(&mut self, repo_path: &Path, active_tab: usize, cursor_idx: usize) {
-        let loaded = match self.dialogs.top_mut() {
+        let (loaded, log_ref) = match self.dialogs.top_mut() {
             Some(PopupType::GitPanel(panel)) if panel.repo_path == repo_path => {
                 panel.active_tab = active_tab;
                 panel.cursor_idx = cursor_idx;
-                panel.log_entries.len()
+                (panel.log_entries.len(), panel.log_ref.clone())
             }
             _ => {
                 let panel = GitPanelState::empty(repo_path, active_tab, cursor_idx);
                 self.dialogs.replace(PopupType::GitPanel(panel));
-                0
+                (0, None)
             }
         };
         self.git_panel
-            .start_snapshot(repo_path, loaded.max(LOG_REFRESH_LIMIT));
+            .start_snapshot(repo_path, loaded.max(LOG_REFRESH_LIMIT), log_ref);
+    }
+
+    /// Switches the Git panel on top to the Log tab showing `log_ref` (a
+    /// branch or tag; the checked-out branch when `None`) and reads it.
+    pub fn show_git_log_of(&mut self, repo_path: &Path, log_ref: Option<String>) {
+        let Some(PopupType::GitPanel(panel)) = self.dialogs.top_mut() else {
+            return;
+        };
+        if panel.repo_path != repo_path {
+            return;
+        }
+        panel.active_tab = 1;
+        panel.cursor_idx = 0;
+        panel.scroll = 0;
+        panel.log_entries.clear();
+        panel.log_ref = log_ref.clone();
+        self.git_panel
+            .start_snapshot(repo_path, LOG_REFRESH_LIMIT, log_ref);
     }
 
     /// Re-reads the Git panel showing `repo_path` wherever it sits in the
@@ -117,9 +136,9 @@ impl AppState {
         let Some(panel) = panel_for(self, repo_path) else {
             return;
         };
-        let loaded = panel.log_entries.len();
+        let (loaded, log_ref) = (panel.log_entries.len(), panel.log_ref.clone());
         self.git_panel
-            .start_snapshot(repo_path, loaded.max(LOG_REFRESH_LIMIT));
+            .start_snapshot(repo_path, loaded.max(LOG_REFRESH_LIMIT), log_ref);
     }
 
     /// Fetches the next log page when the cursor of the Git panel on top is
@@ -138,10 +157,12 @@ impl AppState {
             return;
         }
         let repo = panel.repo_path.clone();
+        let log_ref = panel.log_ref.clone();
         let skip = panel.log_entries.len();
         self.git_panel.log_page.start(move |_| LogPage {
-            commits: snapshot::load_log_page(&repo, skip, LOG_PAGE),
+            commits: snapshot::load_log_page(&repo, log_ref.as_deref(), skip, LOG_PAGE),
             repo,
+            log_ref,
             skip,
         });
     }
@@ -157,6 +178,7 @@ impl AppState {
         if let Some(page) = self.git_panel.log_page.poll() {
             if let Some(panel) = panel_for(self, &page.repo)
                 && panel.log_entries.len() == page.skip
+                && panel.log_ref == page.log_ref
             {
                 panel.log_complete = page.commits.len() < LOG_PAGE;
                 panel.log_entries.extend(page.commits);

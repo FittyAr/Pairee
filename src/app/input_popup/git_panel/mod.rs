@@ -85,7 +85,14 @@ fn tab_action(
     let (repo, cursor) = (&panel.repo_path, panel.cursor_idx);
     match panel.active_tab {
         0 => tabs::handle_status_tab(state, code, repo, &panel.status_entries, cursor),
-        1 => tabs::handle_log_tab(state, code, repo, &panel.log_entries, cursor),
+        1 => tabs::handle_log_tab(
+            state,
+            code,
+            repo,
+            &panel.log_entries,
+            cursor,
+            panel.log_ref.as_deref(),
+        ),
         2 => tabs::handle_branch_tab(
             state,
             code,

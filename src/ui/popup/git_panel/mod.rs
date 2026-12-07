@@ -58,11 +58,14 @@ impl DialogView for GitPanelState {
         f.render_widget(block, area);
 
         // The key help wraps between its entries, so no key is cut off.
-        let hints: Vec<Line> =
-            crate::ui::wrap::wrap_key_hints(&t(tab_keys(panel.active_tab).2), inner.width.into())
-                .into_iter()
-                .map(|hint| Line::from(Span::styled(hint, Style::default().fg(theme.ui.warning))))
-                .collect();
+        let hint_key = match tab_keys(panel.active_tab).2 {
+            "git_hint_log" if panel.log_ref.is_some() => "git_hint_log_other",
+            key => key,
+        };
+        let hints: Vec<Line> = crate::ui::wrap::wrap_key_hints(&t(hint_key), inner.width.into())
+            .into_iter()
+            .map(|hint| Line::from(Span::styled(hint, Style::default().fg(theme.ui.warning))))
+            .collect();
         let chunks = Layout::default()
             .direction(Direction::Vertical)
             .constraints([
@@ -73,7 +76,7 @@ impl DialogView for GitPanelState {
             ])
             .split(inner);
 
-        render_tab_header(f, chunks[0], panel.active_tab, theme);
+        render_tab_header(f, chunks[0], panel, theme);
         f.render_widget(
             crate::ui::popup::kit::separator(
                 inner.width,
@@ -140,7 +143,8 @@ fn operation_label(panel: &GitPanelState) -> Option<String> {
     })
 }
 
-fn render_tab_header(f: &mut Frame, area: Rect, active_tab: usize, theme: &ResolvedTheme) {
+fn render_tab_header(f: &mut Frame, area: Rect, panel: &GitPanelState, theme: &ResolvedTheme) {
+    let active_tab = panel.active_tab;
     let spans: Vec<Span> = TABS
         .iter()
         .enumerate()
@@ -150,7 +154,14 @@ fn render_tab_header(f: &mut Frame, area: Rect, active_tab: usize, theme: &Resol
             } else {
                 Style::default().fg(theme.popup_fg)
             };
-            Span::styled(format!("  [ {} ]  ", t(name)), style)
+            // The Log tab names the branch or tag it shows when that is
+            // not the checked-out one.
+            let label = match (&panel.log_ref, *name) {
+                (Some(log_ref), "git_tab_log") => t("git_tab_log_of")
+                    .replace("{}", &crate::text_width::truncate_to_width(log_ref, 24)),
+                _ => t(name),
+            };
+            Span::styled(format!("  [ {label} ]  "), style)
         })
         .collect();
     // Tab / Shift+Tab walk the tabs.

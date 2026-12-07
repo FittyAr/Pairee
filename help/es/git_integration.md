@@ -53,7 +53,7 @@ Muestra todos los archivos modificados, preparados, desfasados y en conflicto en
   - **`Esc`**: Cierra el panel de Git.
 
 ### 2.2 Pestaña de Historial (Log)
-Muestra el historial de commits de la rama activa con paginación continua y scroll infinito.
+Muestra el historial de commits de la rama activa con paginación continua y scroll infinito. `v` en la pestaña de Ramas o de Etiquetas muestra aquí el historial de esa rama (local o remota) o etiqueta, con su nombre en la pestaña (`Historial: feature`), para revisar sus commits y hacer cherry-pick a la rama actual; `v` en esta pestaña vuelve a la rama actual. Al refrescar se mantiene la rama mostrada.
 * **Columnas de Metadatos:**
   - **Commit Hash:** Identificador hexadecimal corto de 7 caracteres.
   - **Fecha:** Fecha del commit formateada como `AAAA-MM-DD`.
@@ -69,7 +69,8 @@ Muestra el historial de commits de la rama activa con paginación continua y scr
   - **`y`**: Copia el hash SHA completo (40 caracteres) al portapapeles.
   - **`s`**: Reset Soft al commit seleccionado (conserva índice y directorio).
   - **`x`**: Reset Mixed al commit seleccionado (reinicia índice, conserva directorio).
-  - **`h`**: Reset Hard al commit seleccionado (descarta todos los cambios).
+  - **`h`**: Reset Hard al commit seleccionado (descarta todos los cambios; la confirmación avisa que los cambios sin confirmar de los archivos con seguimiento no se pueden recuperar).
+  - **`v`**: Mientras se muestra otra rama o etiqueta, vuelve al historial de la rama actual.
   - **`Esc`**: Cierra el panel de Git.
 
 ### 2.3 Pestaña de Ramas (Branches)
@@ -88,6 +89,7 @@ Lista todas las ramas locales y remotas con contadores de commits ahead/behind.
   - **`b`**: Rebasa (rebase) la rama actual sobre la seleccionada (con confirmación).
   - **`m`**: Fusiona (merge) la rama seleccionada en la rama actual (con confirmación).
   - **`R`**: Abre el diálogo de **Gestión de Repositorios Remotos**.
+  - **`v`**: Muestra el historial de la rama seleccionada en la pestaña de Historial (para hacer cherry-pick desde ella).
   - **`Esc`**: Cierra el panel de Git.
 
 ### 2.4 Pestaña de Stash
@@ -111,6 +113,7 @@ Muestra todas las etiquetas del repositorio (tanto ligeras como anotadas).
   - **`n`**: Crea una nueva etiqueta en el commit HEAD (solicita nombre).
   - **`d` / `Delete`**: Elimina la etiqueta seleccionada (con confirmación).
   - **`u`**: Empuja (push) todas las etiquetas al repositorio remoto.
+  - **`v`**: Muestra el historial hasta la etiqueta seleccionada en la pestaña de Historial.
   - **`Esc`**: Cierra el panel de Git.
 
 ### 2.6 Fusiones, cherry-picks, reversiones y conflictos

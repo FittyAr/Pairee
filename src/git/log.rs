@@ -20,16 +20,36 @@ pub fn get_log(repo: &git2::Repository, limit: usize) -> Vec<CommitInfo> {
 
 /// Reads up to `limit` commits skipping `skip` commits from the HEAD of the active branch.
 pub fn get_log_paged(repo: &git2::Repository, skip: usize, limit: usize) -> Vec<CommitInfo> {
+    get_log_from(repo, None, skip, limit).unwrap_or_default()
+}
+
+/// Reads up to `limit` commits skipping `skip` from `start` (a branch,
+/// remote branch, tag or commit; HEAD when `None`). `None` when `start`
+/// names nothing.
+pub fn get_log_from(
+    repo: &git2::Repository,
+    start: Option<&str>,
+    skip: usize,
+    limit: usize,
+) -> Option<Vec<CommitInfo>> {
     let mut revwalk = match repo.revwalk() {
         Ok(r) => r,
-        Err(_) => return Vec::new(),
+        Err(_) => return Some(Vec::new()),
     };
 
-    if revwalk.push_head().is_err() {
-        return Vec::new();
+    match start {
+        Some(name) => {
+            let commit = repo.revparse_single(name).ok()?.peel_to_commit().ok()?;
+            revwalk.push(commit.id()).ok()?;
+        }
+        None => {
+            if revwalk.push_head().is_err() {
+                return Some(Vec::new());
+            }
+        }
     }
 
-    revwalk
+    let commits = revwalk
         .filter_map(|oid_res| {
             let oid = oid_res.ok()?;
             let commit = repo.find_commit(oid).ok()?;
@@ -62,5 +82,6 @@ pub fn get_log_paged(repo: &git2::Repository, skip: usize, limit: usize) -> Vec<
         })
         .skip(skip)
         .take(limit)
-        .collect()
+        .collect();
+    Some(commits)
 }

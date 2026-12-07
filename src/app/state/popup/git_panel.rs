@@ -19,6 +19,9 @@ pub struct GitPanelState {
     pub operation: Option<crate::git::outcome::PendingOperation>,
     /// The whole history is loaded (no further log pages to fetch).
     pub log_complete: bool,
+    /// The branch or tag the Log tab shows; `None` for the checked-out
+    /// branch (HEAD).
+    pub log_ref: Option<String>,
 }
 
 impl GitPanelState {
@@ -38,6 +41,7 @@ impl GitPanelState {
             current_branch: String::new(),
             operation: None,
             log_complete: false,
+            log_ref: None,
         }
     }
 
@@ -62,6 +66,7 @@ impl GitPanelState {
         self.status_entries = snapshot.status;
         self.status_error = snapshot.status_error;
         self.log_entries = snapshot.log;
+        self.log_ref = snapshot.log_ref;
         self.branch_entries = snapshot.branches;
         self.stash_entries = snapshot.stashes;
         self.tag_entries = snapshot.tags;

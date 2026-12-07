@@ -38,6 +38,11 @@ pub fn handle_tag_tab(
             }
         }
         KeyCode::Char('u' | 'U') => push_tags(state, repo_path),
+        KeyCode::Char('v' | 'V') => {
+            if let Some(tag) = tag {
+                state.show_git_log_of(repo_path, Some(tag.name.clone()));
+            }
+        }
         _ => return false,
     }
     true
