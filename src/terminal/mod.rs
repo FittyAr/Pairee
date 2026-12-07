@@ -2,6 +2,8 @@ pub mod backend;
 pub mod events;
 pub mod key_input;
 pub mod keys;
+// Only Unix terminals need it (Windows gets key events from the console).
+#[cfg(unix)]
 pub mod legacy_f3;
 pub mod mouse;
 pub mod panic_hook;
