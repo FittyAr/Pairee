@@ -53,3 +53,4 @@
 - One-line prompts (quick filter, tab title, file mask...) grow to fit their text, so the Spanish texts are no longer cut ("…vacío para"). In the Copy and Move dialogs a long filter mask is shortened inside its brackets, so the closing `]` of *Use filter [*.bak]* always shows.
 - Compare files: the summary says "1 line added" (and in Spanish "1 línea añadida, 1 eliminada") instead of "1 lines added".
 - Sizes use the same binary units everywhere: the panels, their totals, Ctrl+L, disk usage, duplicates and Compare files now say KiB, MiB and GiB like the viewer and the transfers did (they said KB and MB for the same 1024-based values). Ctrl+L shows one size line instead of separate KB and MB lines, and its total reads "48 B" instead of "0.00 MB".
+- Panel title: in a narrow panel a long Git branch name is shortened ("[git: feature/a-ve…]") so the view mode badge after it is not cut off ("[Comple").

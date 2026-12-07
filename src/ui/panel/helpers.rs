@@ -42,15 +42,8 @@ pub(crate) fn fit_panel_title(panel: &PanelState, settings: &Settings, width: us
         String::new()
     };
 
-    let git_suffix = if settings.git_enabled {
-        if let Some(ref branch) = panel.git_branch {
-            format!(" [git: {}]", branch)
-        } else {
-            String::new()
-        }
-    } else {
-        String::new()
-    };
+    let git_branch = panel.git_branch.as_deref().filter(|_| settings.git_enabled);
+    let git_badge = |name: &str| format!(" [git: {name}]");
 
     let branch = if panel.branch_view {
         format!(" {}", t("panel_branch_view"))
@@ -88,10 +81,22 @@ pub(crate) fn fit_panel_title(panel: &PanelState, settings: &Settings, width: us
         String::new()
     };
 
-    let badges = format!(
-        "{}{}{}{} [{}{}]{} ",
-        remote_suffix, git_suffix, branch, filter, mode_label, sort_letter, loading,
-    );
+    let badges_with = |git: &str| {
+        format!(
+            "{}{}{}{} [{}{}]{} ",
+            remote_suffix, git, branch, filter, mode_label, sort_letter, loading,
+        )
+    };
+    let mut badges = badges_with(&git_branch.map(git_badge).unwrap_or_default());
+    // When even a path cut to "…" leaves no room, a long branch name gives
+    // way too, so the view mode badge after it is not cut off.
+    if let Some(name) = git_branch
+        && display_width(&badges) + 2 > width
+    {
+        let excess = display_width(&badges) + 2 - width;
+        let keep = display_width(name).saturating_sub(excess).max(1);
+        badges = badges_with(&git_badge(&truncate_to_width(name, keep)));
+    }
     let room = width.saturating_sub(display_width(&badges) + 1);
     format!(" {}{}", shorten_left(&panel.path_text(), room), badges)
 }
@@ -291,6 +296,29 @@ mod tests {
         // A title that fits is left alone.
         let wide = fit_panel_title(&panel, &settings, 200);
         assert_eq!(wide, build_panel_title(&panel, &settings));
+    }
+
+    #[test]
+    fn a_long_branch_name_gives_way_to_the_view_mode() {
+        let mut panel = PanelState::new(PathBuf::from("/home/user/projects/repo"));
+        panel.git_branch = Some("feature/a-very-long-branch-name-for-testing".to_string());
+        let settings = Settings {
+            git_enabled: true,
+            ..Default::default()
+        };
+        let mode = format!("[{}", t("panel_mode_full"));
+        let title = fit_panel_title(&panel, &settings, 40);
+        assert_eq!(display_width(&title), 40, "{title}");
+        assert!(title.contains(&mode), "{title}");
+        assert!(title.contains("[git: feature/"), "{title}");
+        assert!(title.contains("…]"), "{title}");
+        // With room, the branch is whole and only the path is cut.
+        let title = fit_panel_title(&panel, &settings, 72);
+        assert!(
+            title.contains("[git: feature/a-very-long-branch-name-for-testing]"),
+            "{title}"
+        );
+        assert!(title.contains(&mode), "{title}");
     }
 
     #[test]
