@@ -6,6 +6,7 @@ use std::path::Path;
 
 mod admin;
 pub mod branch;
+pub(crate) use admin::write_listing;
 mod sort;
 
 pub use sort::{SortField, sort_entries};
@@ -51,8 +52,13 @@ pub fn read_directory_ext(path: &Path, opts: &ListOptions) -> Result<Vec<FileEnt
         Err(_) => {
             let mut entries: Vec<FileEntry> =
                 parent_entry(path, opts.show_dotdot).into_iter().collect();
-            entries
-                .extend(admin::read_directory_as_admin(path).localized("fs_error_read_dir", path)?);
+            let listed =
+                admin::read_directory_as_admin(path).localized("fs_error_read_dir", path)?;
+            entries.extend(
+                listed
+                    .into_iter()
+                    .filter(|e| opts.show_hidden || !is_hidden(&e.name, None)),
+            );
             opts.sort(&mut entries);
             Ok(entries)
         }

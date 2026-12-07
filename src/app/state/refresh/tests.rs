@@ -28,6 +28,7 @@ fn listing(path: &Path, names: &[&str]) -> PanelListing {
         free_space: Some(1),
         attrs: HashMap::new(),
         show_hidden: false,
+        needs_admin_password: false,
     }
 }
 
@@ -212,4 +213,56 @@ fn pathspec_matches_case_insensitively() {
         git_pathspec_for(Path::new("C:/Code/Repo/"), Path::new("c:\\code\\repo\\Src")).as_deref(),
         Some("Src")
     );
+}
+
+/// QA-24: a folder that sudo can read once it has the password is offered
+/// (asked in a dialog, never by sudo out of the blue); an automatic reread
+/// that would need the password keeps what the panel shows, silently.
+#[test]
+fn a_folder_needing_the_sudo_password_is_offered_never_asked_on_its_own() {
+    use crate::app::state::popup::ConfirmRetryAsAdmin;
+    use crate::app::state::{AdminOpKind, PopupType};
+    let dir = PathBuf::from("/data");
+    let locked = dir.join("locked");
+    let mut state = AppState::new(dir.clone(), dir.clone());
+    let id = state.panels.active_tab_id(ActivePanel::Left);
+    let needs_password = |path: &Path| PanelListing {
+        entries: Err("administrator rights are needed".into()),
+        needs_admin_password: true,
+        ..listing(path, &[])
+    };
+    let panel = &mut state.panels.find_tab_mut(id).unwrap().1.panel;
+    panel
+        .listing
+        .start(|_| listing(Path::new("/data"), &["a", "locked"]));
+    state.poll_panel_listings();
+    state.dialogs.clear();
+
+    let panel = &mut state.panels.find_tab_mut(id).unwrap().1.panel;
+    panel.open_path(locked.clone());
+    panel.quiet_listing = false;
+    let failed = needs_password(&locked);
+    panel.listing.start(move |_| failed);
+    state.poll_panel_listings();
+    match state.dialogs.top() {
+        Some(PopupType::ConfirmRetryAsAdmin(ConfirmRetryAsAdmin {
+            paths,
+            op_kind: AdminOpKind::List { tab },
+        })) => {
+            assert_eq!(paths, std::slice::from_ref(&locked));
+            assert_eq!(*tab, id);
+        }
+        other => panic!("expected the offer to read as administrator, got {other:?}"),
+    }
+    state.dialogs.clear();
+
+    let panel = &mut state.panels.find_tab_mut(id).unwrap().1.panel;
+    assert_eq!(panel.current_path, dir, "stays where it was");
+    panel.quiet_listing = true;
+    let failed = needs_password(&dir);
+    panel.listing.start(move |_| failed);
+    state.poll_panel_listings();
+    assert!(state.dialogs.is_empty(), "{:?}", state.dialogs.top());
+    let panel = &state.panels.find_tab(id).unwrap().1.panel;
+    assert_eq!(names(panel), ["a", "locked"]);
 }

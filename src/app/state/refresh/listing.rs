@@ -58,6 +58,9 @@ pub struct PanelListing {
     pub show_hidden: bool,
     /// `path` was listed instead of this unreadable restored folder.
     pub fell_back_from: Option<PathBuf>,
+    /// The folder can be read only as administrator, and sudo needs the
+    /// password first (the panel asks the user).
+    pub needs_admin_password: bool,
 }
 
 /// Executes the request. Blocking: call only from a background job.
@@ -68,6 +71,10 @@ pub fn run(
 ) -> PanelListing {
     let local = req.source.is_local();
     let (path, entries, fell_back_from) = read_with_fallback(req, cancelled, progress);
+    let needs_admin_password = entries
+        .as_ref()
+        .is_err_and(crate::fs::privileges::needs_admin_password);
+    let entries = entries.map_err(|e| e.to_string());
     let entries = entries.map(|entries| {
         let mut entries = apply_masks(
             entries,
@@ -103,6 +110,7 @@ pub fn run(
         attrs,
         show_hidden: req.options.show_hidden,
         fell_back_from,
+        needs_admin_password,
     }
 }
 
@@ -113,7 +121,7 @@ fn read_with_fallback(
     req: &ListingRequest,
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(ListingProgress),
-) -> (PathBuf, Result<Vec<FileEntry>, String>, Option<PathBuf>) {
+) -> (PathBuf, anyhow::Result<Vec<FileEntry>>, Option<PathBuf>) {
     let entries = read_entries(req, &req.path, cancelled, progress);
     if entries.is_ok() || !req.fallback || !req.source.is_local() {
         return (req.path.clone(), entries, None);
@@ -144,10 +152,10 @@ fn read_entries(
     path: &Path,
     cancelled: &dyn Fn() -> bool,
     progress: &dyn Fn(ListingProgress),
-) -> Result<Vec<FileEntry>, String> {
+) -> anyhow::Result<Vec<FileEntry>> {
     let o = &req.options;
     let vfs = req.source.vfs();
-    let entries = if req.branch {
+    if req.branch {
         let ctl = BranchControl {
             cancelled,
             progress,
@@ -155,8 +163,7 @@ fn read_entries(
         read_branch(vfs.as_ref(), path, o, &ctl)
     } else {
         vfs.read_panel(path, o)
-    };
-    entries.map_err(|e| e.to_string())
+    }
 }
 
 /// Fills in what sorting by owner or description needs (left out of a

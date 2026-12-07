@@ -1,17 +1,19 @@
-//! Listing a folder the user cannot read, through an elevated helper
-//! (UAC on Windows, `sudo` elsewhere). The helper runs a static script
-//! that gets the folder as a parameter, never as code.
+//! Listing a folder the user cannot read, through an elevated helper:
+//! on Windows a static PowerShell script run with UAC (it gets the folder
+//! as a parameter, never as code); elsewhere Pairee itself, run with
+//! `sudo` as `--elevated-helper` (nothing else needs to be installed).
 
 use crate::fs::entry::FileEntry;
 use anyhow::Result;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 /// Writes `body` as `name` in a new private temporary folder (0700 on
 /// Unix) and returns both: the elevated helper runs exactly this script.
 /// A fixed script in the shared temp folder could be planted beforehand by
 /// another user and would then run as root / Administrator.
-fn private_script(name: &str, body: &str) -> Result<(tempfile::TempDir, PathBuf)> {
+#[cfg(any(target_os = "windows", test))]
+fn private_script(name: &str, body: &str) -> Result<(tempfile::TempDir, std::path::PathBuf)> {
     let dir = crate::fs::privileges::private_temp_dir("pairee-admin-")?;
     let script = dir.path().join(name);
     std::fs::write(&script, body)
@@ -113,54 +115,44 @@ try {
     Ok(entries)
 }
 
+/// Lists `path` as root: Pairee's own elevated helper writes the entries
+/// to a file of a private folder, through `sudo -n` (cached credentials:
+/// nothing is asked, nothing is written on the terminal). Runs on a
+/// background job, so it never asks for the password: without cached
+/// credentials it fails with
+/// [`NeedsAdminPassword`](crate::fs::privileges::NeedsAdminPassword) and
+/// the panel asks the user.
 #[cfg(not(target_os = "windows"))]
 pub(super) fn read_directory_as_admin(path: &Path) -> Result<Vec<FileEntry>> {
-    use std::os::unix::ffi::OsStrExt;
+    let exe = std::env::current_exe()?;
+    read_with_sudo(&crate::fs::privileges::Sudo::system(), &exe, path)
+}
 
-    // Static script: the folder and the output file arrive as `sys.argv`
-    // and are never parsed as Python source. Names go out as the raw bytes
-    // the filesystem has (`print` would die on a name that is not UTF-8);
-    // a name with a line break cannot be told apart in the output and is
-    // left out.
-    let script_body = r#"import os, sys
-path, out = sys.argv[1], sys.argv[2]
-fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
-with os.fdopen(fd, "wb") as f:
-    for e in os.scandir(path):
-        name = os.fsencode(e.name)
-        if b"\n" in name or b"\r" in name:
-            continue
-        try:
-            st = e.stat(follow_symlinks=False)
-        except OSError:
-            continue
-        is_dir = 1 if e.is_dir(follow_symlinks=False) else 0
-        is_sym = 1 if e.is_symlink() else 0
-        f.write(name + b"|%d|%d|%d|%d\n" % (st.st_size, is_dir, is_sym, int(st.st_mtime)))
-"#;
-    let (private, script) = private_script("ListDirectory.py", script_body)?;
+/// [`read_directory_as_admin`] with `sudo` running `exe` as the helper.
+#[cfg(not(target_os = "windows"))]
+fn read_with_sudo(
+    sudo: &crate::fs::privileges::Sudo,
+    exe: &Path,
+    path: &Path,
+) -> Result<Vec<FileEntry>> {
+    use crate::fs::privileges::{FsOperation, private_temp_dir, write_operations};
+    let private = private_temp_dir("pairee-admin-")?;
     let listing = private.path().join("listing.txt");
+    let ops = [FsOperation::List {
+        path: path.to_path_buf(),
+        output: listing.clone(),
+    }];
+    let ops_file = write_operations(private.path(), &ops)?;
+    crate::fs::privileges::run_helper_with_sudo(sudo, exe, &ops_file, false)?;
+    Ok(parse_listing(path, &std::fs::read(&listing)?))
+}
 
-    // On the user's terminal, TUI suspended: `sudo` asks for its password
-    // there (captured pipes and a null stdin leave it nowhere to ask, and a
-    // prompt under the running TUI would eat the keys). The listing comes
-    // back through a file, as on Windows.
-    let status = crate::fs::privileges::run_sudo(
-        "Requesting administrator privileges to list the folder...",
-        &[
-            std::ffi::OsStr::new("python3"),
-            std::ffi::OsStr::new("-B"),
-            script.as_os_str(),
-            path.as_os_str(),
-            listing.as_os_str(),
-        ],
-    )?;
-    if !(status.success() && listing.exists()) {
-        anyhow::bail!("Failed to read directory as admin via sudo")
-    }
-    let stdout = std::fs::read(&listing)?;
+/// The entries of the helper's listing of `dir`.
+#[cfg(not(target_os = "windows"))]
+fn parse_listing(dir: &Path, listing: &[u8]) -> Vec<FileEntry> {
+    use std::os::unix::ffi::OsStrExt;
     let mut entries = Vec::new();
-    for line in stdout.split(|&b| b == b'\n') {
+    for line in listing.split(|&b| b == b'\n') {
         let Some((name, fields)) = split_line(line, 4) else {
             continue;
         };
@@ -168,7 +160,7 @@ with os.fdopen(fd, "wb") as f:
         let os_name = std::ffi::OsStr::from_bytes(name);
         entries.push(FileEntry {
             name: os_name.to_string_lossy().into_owned(),
-            path: path.join(os_name),
+            path: dir.join(os_name),
             size: number(fields[0]),
             is_dir: fields[1] == b"1",
             is_symlink: fields[2] == b"1",
@@ -176,7 +168,67 @@ with os.fdopen(fd, "wb") as f:
             ..Default::default()
         });
     }
-    Ok(entries)
+    entries
+}
+
+/// The elevated helper's side: writes the entries of `dir` to `output`,
+/// one `name|size|is_dir|is_symlink|mtime` line each, as a local panel
+/// sees them (a link shows what it points to). `output` must not exist
+/// and must not be a link: the helper runs as root. Names go out as the
+/// raw bytes the filesystem has; a name with a line break cannot be told
+/// apart in the output and is left out.
+#[cfg(unix)]
+pub(crate) fn write_listing(dir: &Path, output: &Path) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o644)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(output)?;
+    let mut out = std::io::BufWriter::new(file);
+    for entry in std::fs::read_dir(dir)? {
+        let Ok(entry) = entry else {
+            continue;
+        };
+        let name = entry.file_name();
+        let name = name.as_bytes();
+        if name.contains(&b'\n') || name.contains(&b'\r') {
+            continue;
+        }
+        let Ok(link) = entry.metadata() else {
+            continue;
+        };
+        let is_symlink = link.file_type().is_symlink();
+        let meta = if is_symlink {
+            std::fs::metadata(entry.path()).unwrap_or(link)
+        } else {
+            link
+        };
+        let mtime = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs());
+        out.write_all(name)?;
+        writeln!(
+            out,
+            "|{}|{}|{}|{}",
+            meta.len(),
+            u8::from(meta.is_dir()),
+            u8::from(is_symlink),
+            mtime
+        )?;
+    }
+    out.flush()
+}
+
+/// Windows lists through its own script (see above).
+#[cfg(not(unix))]
+pub(crate) fn write_listing(_dir: &Path, _output: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 #[cfg(test)]
@@ -211,5 +263,76 @@ mod tests {
             let mode = std::fs::metadata(dir.path()).unwrap().permissions().mode();
             assert_eq!(mode & 0o077, 0, "{mode:o}");
         }
+    }
+
+    /// QA-24: the helper lists with Pairee itself (no `python3`): files,
+    /// folders, links (as what they point to) and names that are not
+    /// UTF-8 come back as they are; a name with a line break is left out.
+    #[cfg(unix)]
+    #[test]
+    fn the_helpers_listing_round_trips() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("root-only");
+        std::fs::create_dir(&root).unwrap();
+        std::fs::write(root.join("secret.txt"), b"abc").unwrap();
+        std::fs::create_dir(root.join("sub")).unwrap();
+        std::os::unix::fs::symlink(root.join("sub"), root.join("link")).unwrap();
+        std::fs::write(root.join(std::ffi::OsStr::from_bytes(b"caf\xe9|x")), b"").unwrap();
+        std::fs::write(root.join("two\nlines"), b"").unwrap();
+        let output = dir.path().join("listing.txt");
+        write_listing(&root, &output).unwrap();
+        let mut entries = parse_listing(&root, &std::fs::read(&output).unwrap());
+        entries.sort_by(|a, b| a.path.cmp(&b.path));
+        let seen: Vec<_> = entries
+            .iter()
+            .map(|e| (e.path.clone(), e.size, e.is_dir, e.is_symlink))
+            .collect();
+        let odd = root.join(std::ffi::OsStr::from_bytes(b"caf\xe9|x"));
+        let link_size = std::fs::metadata(root.join("sub")).unwrap().len();
+        assert_eq!(
+            seen,
+            [
+                (odd, 0, false, false),
+                (root.join("link"), link_size, true, true),
+                (root.join("secret.txt"), 3, false, false),
+                (root.join("sub"), link_size, true, false),
+            ]
+        );
+        assert!(entries[2].modified.is_some());
+        // Root never writes through a file (or link) planted beforehand.
+        assert!(write_listing(&root, &output).is_err());
+    }
+
+    /// QA-24: in the background the listing runs through `sudo -n`; when
+    /// sudo needs the password it asks nothing and says so.
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn listing_as_admin_uses_cached_credentials_or_says_it_needs_them() {
+        use crate::fs::privileges::{Sudo, fake, needs_admin_password};
+        let dir = tempfile::tempdir().unwrap();
+        let helper = fake::helper(
+            dir.path(),
+            "printf 'secret.txt|3|0|0|7\\n' > \"$DIR/listing.txt\"",
+        );
+        let target = Path::new("/srv/root-only");
+
+        let sudo = fake::sudo(dir.path(), true);
+        let sudo = Sudo {
+            program: sudo.as_os_str(),
+        };
+        let entries = read_with_sudo(&sudo, &helper, target).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].path, target.join("secret.txt"));
+        assert_eq!(entries[0].size, 3);
+        let calls = fake::calls(dir.path());
+        assert!(calls.iter().all(|c| c.starts_with("-n ")), "{calls:?}");
+
+        let sudo = fake::sudo(dir.path(), false);
+        let sudo = Sudo {
+            program: sudo.as_os_str(),
+        };
+        let err = read_with_sudo(&sudo, &helper, target).unwrap_err();
+        assert!(needs_admin_password(&err), "{err:#}");
     }
 }

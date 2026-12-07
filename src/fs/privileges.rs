@@ -1,15 +1,38 @@
-use anyhow::{Context, Result};
+#[cfg(target_os = "windows")]
+use anyhow::Context;
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub enum FsOperation {
-    Delete { path: PathBuf },
-    MkDir { path: PathBuf },
-    Copy { src: PathBuf, dst: PathBuf },
-    Move { src: PathBuf, dst: PathBuf },
-    Chmod { path: PathBuf, mode: u32 },
+    Delete {
+        path: PathBuf,
+    },
+    MkDir {
+        path: PathBuf,
+    },
+    Copy {
+        src: PathBuf,
+        dst: PathBuf,
+    },
+    Move {
+        src: PathBuf,
+        dst: PathBuf,
+    },
+    Chmod {
+        path: PathBuf,
+        mode: u32,
+    },
+    /// Writes the entries of the folder `path` to `output` (a new file in
+    /// the caller's private folder): see `fs::list::write_listing`. Not
+    /// used on Windows, which lists through a PowerShell script.
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
+    List {
+        path: PathBuf,
+        output: PathBuf,
+    },
 }
 
 #[cfg(target_os = "windows")]
@@ -29,30 +52,174 @@ pub fn is_elevated() -> bool {
     unsafe { geteuid() == 0 }
 }
 
-/// Leaves the TUI, runs `sudo args` on the user's terminal (so it can ask
-/// for the password) and restores the TUI afterwards.
-#[cfg(not(target_os = "windows"))]
-pub(crate) fn run_sudo(
-    message: &str,
-    args: &[&std::ffi::OsStr],
-) -> std::io::Result<std::process::ExitStatus> {
-    use std::process::Stdio;
+/// The error of an elevated step that would have to ask for the sudo
+/// password where no one can type it (a background panel reread): the
+/// caller asks the user first, then authenticates with [`authenticate`].
+#[derive(Debug)]
+#[cfg_attr(target_os = "windows", allow(dead_code))]
+pub struct NeedsAdminPassword;
 
-    let suspended = crate::terminal::suspend::suspend();
-
-    println!("\n{message}");
-
-    let status = Command::new("sudo")
-        .args(args)
-        .stdin(Stdio::inherit())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status();
-
-    if let Ok(suspended) = suspended {
-        let _ = suspended.resume();
+impl std::fmt::Display for NeedsAdminPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&crate::config::localization::t("admin_password_needed"))
     }
-    status
+}
+
+impl std::error::Error for NeedsAdminPassword {}
+
+/// Whether `error` (or its cause) is [`NeedsAdminPassword`].
+pub fn needs_admin_password(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| cause.is::<NeedsAdminPassword>())
+}
+
+/// `sudo` as Pairee runs it. Tests point `program` at a fake.
+#[cfg(not(target_os = "windows"))]
+pub(crate) struct Sudo<'a> {
+    pub program: &'a std::ffi::OsStr,
+}
+
+#[cfg(not(target_os = "windows"))]
+impl Sudo<'static> {
+    /// The system's `sudo`, found on `PATH`.
+    pub(crate) fn system() -> Self {
+        Self {
+            program: std::ffi::OsStr::new("sudo"),
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+impl Sudo<'_> {
+    /// `sudo args`; a missing `sudo` says so in the user's language.
+    fn status(&self, command: &mut Command) -> std::io::Result<std::process::ExitStatus> {
+        command.status().map_err(|e| self.not_started(e))
+    }
+
+    fn not_started(&self, e: std::io::Error) -> std::io::Error {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            std::io::Error::new(
+                e.kind(),
+                crate::config::localization::t("admin_sudo_missing"),
+            )
+        } else {
+            e
+        }
+    }
+
+    /// Whether sudo runs commands without asking for a password: the
+    /// credentials of an earlier prompt are still cached (or the sudoers
+    /// rules need none). Asks nothing and touches no terminal.
+    pub(crate) fn has_credentials(&self) -> std::io::Result<bool> {
+        use std::process::Stdio;
+        let status = self.status(
+            Command::new(self.program)
+                .args(["-n", "true"])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null()),
+        )?;
+        Ok(status.success())
+    }
+
+    /// `sudo -n args`: never asks for a password and never writes on the
+    /// terminal (what the command prints is returned).
+    pub(crate) fn run_quietly(
+        &self,
+        args: &[&std::ffi::OsStr],
+    ) -> std::io::Result<std::process::Output> {
+        use std::process::Stdio;
+        Command::new(self.program)
+            .arg("-n")
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| self.not_started(e))
+    }
+
+    /// Hands the terminal to `sudo sudo_args` (after printing `message`)
+    /// so it can ask for the password, and takes it back afterwards: the
+    /// TUI is repainted in full. Call it from the UI thread only.
+    fn run_on_terminal(
+        &self,
+        message: &str,
+        sudo_args: &[&std::ffi::OsStr],
+    ) -> std::io::Result<std::process::ExitStatus> {
+        use std::io::Write;
+        use std::process::Stdio;
+
+        let _ = std::io::stdout().flush();
+        let suspended = crate::terminal::suspend::suspend()?;
+        let mut stdout = std::io::stdout();
+        let _ = writeln!(stdout, "\n{message}");
+        let _ = stdout.flush();
+        let status = self.status(
+            Command::new(self.program)
+                .args(sudo_args)
+                .stdin(Stdio::inherit())
+                .stdout(Stdio::inherit())
+                .stderr(Stdio::inherit()),
+        );
+        suspended.resume()?;
+        status
+    }
+
+    /// Runs `args` as root: quietly when sudo has cached credentials,
+    /// otherwise on the terminal so sudo can ask for the password (only
+    /// with `prompt`; without it the error is [`NeedsAdminPassword`]).
+    fn run(&self, message: &str, args: &[&std::ffi::OsStr], prompt: bool) -> Result<()> {
+        if self.has_credentials()? {
+            let output = self.run_quietly(args)?;
+            if output.status.success() {
+                return Ok(());
+            }
+            return Err(sudo_failed(&output.stderr));
+        }
+        if !prompt {
+            return Err(NeedsAdminPassword.into());
+        }
+        let status = self.run_on_terminal(message, args)?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(sudo_failed(b""))
+        }
+    }
+}
+
+/// sudo did not run the command (password refused, the user may not use
+/// sudo) or the command failed; `stderr` is what they said.
+#[cfg(not(target_os = "windows"))]
+fn sudo_failed(stderr: &[u8]) -> anyhow::Error {
+    let said = String::from_utf8_lossy(stderr);
+    let said = said.trim();
+    let message = crate::config::localization::t("admin_sudo_failed");
+    if said.is_empty() {
+        anyhow::anyhow!(message)
+    } else {
+        anyhow::anyhow!("{message} {said}")
+    }
+}
+
+/// Asks for the sudo password on the terminal (TUI suspended, then
+/// repainted) so later elevated steps run without asking. `Ok(false)` when
+/// the password was refused or the prompt cancelled; already cached
+/// credentials ask nothing. Call it from the UI thread only.
+#[cfg(not(target_os = "windows"))]
+pub fn authenticate(message: &str) -> std::io::Result<bool> {
+    let sudo = Sudo::system();
+    if sudo.has_credentials()? {
+        return Ok(true);
+    }
+    Ok(sudo
+        .run_on_terminal(message, &[std::ffi::OsStr::new("-v")])?
+        .success())
+}
+
+/// Whether sudo now runs commands without asking (see
+/// [`Sudo::has_credentials`]); `false` when it cannot be run at all.
+#[cfg(not(target_os = "windows"))]
+pub fn has_sudo_credentials() -> bool {
+    Sudo::system().has_credentials().unwrap_or(false)
 }
 
 /// A new temporary folder only the user can enter (0700 on Unix; the
@@ -75,15 +242,48 @@ pub fn run_in_elevated_helper(ops: Vec<FsOperation>) -> Result<()> {
     // local attacker could swap the operations, or plant a link where the
     // helper — running as root — writes its result.
     let private = private_temp_dir("pairee-op-")?;
-    let temp_file_path = private.path().join("ops.json");
-
-    let json_content = serde_json::to_string(&ops)?;
-    std::fs::write(&temp_file_path, json_content)?;
+    let temp_file_path = write_operations(private.path(), &ops)?;
 
     let current_exe = std::env::current_exe()?;
 
     // The folder (with whatever the helper left in it) goes away on drop.
     run_helper_process(&current_exe, &temp_file_path)
+}
+
+/// Writes `ops` as `ops.json` in `dir` (a private folder) for the
+/// elevated helper; returns the file.
+pub(crate) fn write_operations(dir: &Path, ops: &[FsOperation]) -> Result<PathBuf> {
+    let file = dir.join("ops.json");
+    std::fs::write(&file, serde_json::to_string(ops)?)?;
+    Ok(file)
+}
+
+/// Runs the elevated helper (`exe`, that is Pairee itself) on the
+/// operations in `temp_file` through `sudo`: without a prompt when sudo
+/// has cached credentials; otherwise on the terminal when `prompt`, else
+/// failing with [`NeedsAdminPassword`].
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn run_helper_with_sudo(
+    sudo: &Sudo,
+    exe: &Path,
+    temp_file: &Path,
+    prompt: bool,
+) -> Result<()> {
+    let args = [
+        exe.as_os_str(),
+        std::ffi::OsStr::new("--elevated-helper"),
+        temp_file.as_os_str(),
+    ];
+    let message = crate::config::localization::t("admin_sudo_requesting");
+    let ran = sudo.run(&message, &args, prompt);
+    // The helper's own message says best what went wrong; without one,
+    // sudo's does (it did not run the helper).
+    if let Err(e) = &ran
+        && (needs_admin_password(e) || !temp_file.with_extension("res").exists())
+    {
+        return ran;
+    }
+    read_helper_result(temp_file)
 }
 
 /// A PowerShell single-quoted literal of `value`: nothing inside it is
@@ -148,20 +348,7 @@ fn run_helper_process(exe: &Path, temp_file: &Path) -> Result<()> {
 
 #[cfg(not(target_os = "windows"))]
 fn run_helper_process(exe: &Path, temp_file: &Path) -> Result<()> {
-    let status = run_sudo(
-        "Requesting administrator privileges to complete operation...",
-        &[
-            exe.as_os_str(),
-            std::ffi::OsStr::new("--elevated-helper"),
-            temp_file.as_os_str(),
-        ],
-    )
-    .context("Failed to run elevated helper via sudo")?;
-
-    if !status.success() {
-        anyhow::bail!("Failed to run elevated operation via sudo")
-    }
-    read_helper_result(temp_file)
+    run_helper_with_sudo(&Sudo::system(), exe, temp_file, true)
 }
 
 /// Reads (and removes) the `.res` file the elevated helper writes next to
@@ -177,6 +364,62 @@ fn read_helper_result(temp_file: &Path) -> Result<()> {
         Ok(())
     } else {
         anyhow::bail!("Elevated helper error: {}", res_content)
+    }
+}
+
+/// Fake `sudo` and helper programs for tests: shell scripts in a temp
+/// folder, so no test ever runs the real `sudo`.
+#[cfg(all(test, not(target_os = "windows")))]
+pub(crate) mod fake {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+
+    /// The executable shell script `name` in `dir` running `body`.
+    pub fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
+        let path = dir.join(name);
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    /// A `sudo` that appends its arguments to `dir/sudo.log` (one line per
+    /// call) and runs the command after `-n`; with `cached` false, `-n`
+    /// fails as when sudo needs a password.
+    pub fn sudo(dir: &Path, cached: bool) -> PathBuf {
+        let log = dir.join("sudo.log");
+        let body = format!(
+            "echo \"$*\" >> '{}'\n\
+             if [ \"$1\" = -n ]; then\n\
+               {}\n\
+               shift\n\
+             fi\n\
+             exec \"$@\"",
+            log.display(),
+            if cached {
+                ":"
+            } else {
+                "echo 'sudo: a password is required' >&2; exit 1"
+            },
+        );
+        script(dir, "sudo", &body)
+    }
+
+    /// The calls the fake `sudo` in `dir` received.
+    pub fn calls(dir: &Path) -> Vec<String> {
+        std::fs::read_to_string(dir.join("sudo.log"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_string)
+            .collect()
+    }
+
+    /// A fake Pairee: as `--elevated-helper <ops>` it runs `body` (with
+    /// `$OPS` the operations file and `$DIR` its folder) and reports OK.
+    pub fn helper(dir: &Path, body: &str) -> PathBuf {
+        let body = format!(
+            "OPS=\"$2\"; DIR=$(dirname \"$2\")\n{body}\nprintf OK > \"${{OPS%.json}}.res\""
+        );
+        script(dir, "pairee", &body)
     }
 }
 
@@ -227,6 +470,87 @@ mod tests {
         match &parsed[0] {
             FsOperation::MkDir { path } => assert_eq!(path, Path::new("test/dir")),
             _ => panic!("Expected MkDir"),
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    mod sudo {
+        use super::super::*;
+        use crate::config::localization::t;
+
+        fn ops_file(dir: &Path) -> PathBuf {
+            let ops = [FsOperation::MkDir {
+                path: dir.join("x"),
+            }];
+            write_operations(dir, &ops).unwrap()
+        }
+
+        /// QA-24: without cached credentials, an elevation that may not ask
+        /// (a background reread) only checks: nothing is run, no prompt.
+        #[test]
+        fn without_cached_credentials_nothing_is_asked() {
+            let dir = tempfile::tempdir().unwrap();
+            let sudo = fake::sudo(dir.path(), false);
+            let helper = fake::helper(dir.path(), "touch \"$DIR/ran\"");
+            let sudo = Sudo {
+                program: sudo.as_os_str(),
+            };
+            let err =
+                run_helper_with_sudo(&sudo, &helper, &ops_file(dir.path()), false).unwrap_err();
+            assert!(needs_admin_password(&err), "{err:#}");
+            assert_eq!(fake::calls(dir.path()), ["-n true"]);
+            assert!(!dir.path().join("ran").exists());
+        }
+
+        /// QA-24: with cached credentials the helper runs through `sudo -n`,
+        /// without handing the terminal over or asking again.
+        #[test]
+        fn cached_credentials_run_the_helper_without_asking() {
+            let dir = tempfile::tempdir().unwrap();
+            let sudo = fake::sudo(dir.path(), true);
+            let helper = fake::helper(dir.path(), "touch \"$DIR/ran\"");
+            let sudo = Sudo {
+                program: sudo.as_os_str(),
+            };
+            let ops = ops_file(dir.path());
+            run_helper_with_sudo(&sudo, &helper, &ops, true).unwrap();
+            assert!(dir.path().join("ran").exists());
+            let expected = format!(
+                "-n {} --elevated-helper {}",
+                helper.display(),
+                ops.display()
+            );
+            assert_eq!(fake::calls(dir.path()), ["-n true".to_string(), expected]);
+        }
+
+        /// What the helper reports is the error shown.
+        #[test]
+        fn the_helpers_error_is_reported() {
+            let dir = tempfile::tempdir().unwrap();
+            let sudo = fake::sudo(dir.path(), true);
+            let helper = fake::script(
+                dir.path(),
+                "pairee",
+                "printf 'disk on fire' > \"${2%.json}.res\"; exit 1",
+            );
+            let sudo = Sudo {
+                program: sudo.as_os_str(),
+            };
+            let err =
+                run_helper_with_sudo(&sudo, &helper, &ops_file(dir.path()), true).unwrap_err();
+            assert!(format!("{err:#}").contains("disk on fire"), "{err:#}");
+        }
+
+        /// QA-24: a system without sudo says so.
+        #[test]
+        fn a_missing_sudo_says_so() {
+            let dir = tempfile::tempdir().unwrap();
+            let missing = dir.path().join("no-sudo-here");
+            let sudo = Sudo {
+                program: missing.as_os_str(),
+            };
+            let err = sudo.has_credentials().unwrap_err();
+            assert_eq!(err.to_string(), t("admin_sudo_missing"));
         }
     }
 }

@@ -33,6 +33,10 @@ pub fn run_elevated_helper_loop(temp_file_path: &Path) -> Result<()> {
                     move_operation(&src, &dst)
                         .with_context(|| format!("Failed to move {:?} to {:?}", src, dst))?;
                 }
+                FsOperation::List { path, output } => {
+                    crate::fs::list::write_listing(&path, &output)
+                        .with_context(|| format!("Failed to list {:?}", path))?;
+                }
                 FsOperation::Chmod { path, mode } => {
                     set_mode(&path, mode)
                         .with_context(|| format!("Failed to set permissions on {:?}", path))?;

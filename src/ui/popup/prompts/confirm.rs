@@ -130,6 +130,13 @@ impl DialogView for ConfirmRetryAsAdmin {
                 (70, 13),
                 t("prompt_sudo_delete_text").replacen("{}", reason, 1),
             ),
+            AdminOpKind::List { .. } => {
+                let folder = self.paths.first().map(|p| p.to_string_lossy());
+                (
+                    (70, 11),
+                    t("prompt_sudo_list_text").replacen("{}", folder.as_deref().unwrap_or(""), 1),
+                )
+            }
         };
         kit::TextBox {
             size,

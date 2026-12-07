@@ -131,7 +131,11 @@ impl AppState {
                 let show_hidden = listing.show_hidden;
                 settle_restore_check(panel, &listing);
                 if let Some(failure) = apply_listing(panel, listing) {
-                    failed.push((tab.id, failure, show_hidden));
+                    // An automatic reread never asks for a password: the
+                    // panel keeps what it shows.
+                    if !(failure.needs_admin_password && panel.quiet_listing) {
+                        failed.push((tab.id, failure, show_hidden));
+                    }
                 }
                 changed = true;
             }
@@ -144,6 +148,10 @@ impl AppState {
             changed |= panel.restore_check.is_some() && panel.listing.is_running();
         }
         for (id, failure, show_hidden) in failed {
+            if failure.needs_admin_password {
+                self.offer_admin_listing(id, failure.not_entered);
+                continue;
+            }
             match failure.not_entered {
                 Some(path) => self.report_not_entered(&path, &failure.error),
                 None => self.leave_unreadable_archive(id, &failure.error, show_hidden),
@@ -153,6 +161,20 @@ impl AppState {
             self.mark_ui_dirty();
         }
         changed
+    }
+
+    /// Asks whether to read the folder of tab `id` (or `not_entered`, the
+    /// one it could not enter) as administrator: sudo needs the password,
+    /// typed outside the interface.
+    fn offer_admin_listing(&mut self, id: TabId, not_entered: Option<PathBuf>) {
+        let Some((_, tab)) = self.panels.find_tab(id) else {
+            return;
+        };
+        let folder = not_entered.unwrap_or_else(|| tab.panel.current_path.clone());
+        self.dialogs.replace(super::popup::ConfirmRetryAsAdmin {
+            paths: vec![folder],
+            op_kind: super::AdminOpKind::List { tab: id },
+        });
     }
 
     /// Says why `path` (a folder or an archive) could not be opened.
@@ -262,6 +284,8 @@ pub(crate) struct ListingFailure {
     /// The folder that could not be entered; the panel stayed on the one
     /// it showed (`None`: a reread of the shown folder failed).
     pub not_entered: Option<PathBuf>,
+    /// The folder can be read as administrator once sudo has the password.
+    pub needs_admin_password: bool,
 }
 
 /// Installs a finished listing, keeping the cursor and selection stable.
@@ -311,6 +335,7 @@ pub(crate) fn apply_listing(
             return Some(ListingFailure {
                 error,
                 not_entered: Some(listing.path),
+                needs_admin_password: listing.needs_admin_password,
             });
         }
         Ok(entries) => {
@@ -347,6 +372,7 @@ pub(crate) fn apply_listing(
             failure = Some(ListingFailure {
                 error,
                 not_entered: None,
+                needs_admin_password: listing.needs_admin_password,
             });
         }
     }

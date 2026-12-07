@@ -256,6 +256,11 @@ pub enum AdminOpKind {
     Delete {
         reason: String,
     },
+    /// Read the folder (the only path) as administrator in tab `tab`,
+    /// once sudo has the password.
+    List {
+        tab: super::tabs::TabId,
+    },
 }
 
 pub use super::popup::{PopupType, Renderable};
