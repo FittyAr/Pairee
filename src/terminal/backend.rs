@@ -140,6 +140,18 @@ impl TerminalBackend {
 impl Drop for TerminalBackend {
     fn drop(&mut self) {
         let _ = self.restore();
+        // `restore` showed the cursor. ratatui's `Terminal` would show it
+        // again when dropped and, should that fail (the terminal window was
+        // closed), report it with `eprintln!`, which panics on the closed
+        // stderr: it is swapped for one that never touched the terminal
+        // and forgotten (the process is ending).
+        let viewport = ratatui::Viewport::Fixed(ratatui::layout::Rect::default());
+        if let Ok(idle) = Terminal::with_options(
+            CrosstermBackend::new(io::stdout()),
+            ratatui::TerminalOptions { viewport },
+        ) {
+            std::mem::forget(std::mem::replace(&mut self.terminal, idle));
+        }
     }
 }
 

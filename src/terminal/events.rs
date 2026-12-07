@@ -84,16 +84,30 @@ impl InputPump {
                 Ok(true) if child_owns_terminal() => true,
                 Ok(true) => match event::read() {
                     Ok(ev) => self.forward(ev),
-                    Err(_) => true,
+                    Err(e) => self.read_failed(&e),
                 },
                 // Timeout reached, check modifiers then send Tick event
                 Ok(false) => self.tick(),
-                Err(_) => false,
+                Err(e) => {
+                    self.read_failed(&e);
+                    false
+                }
             };
             if !keep_going {
                 break;
             }
         }
+    }
+
+    /// Reading the terminal failed. A closed terminal window quits Pairee
+    /// as `SIGHUP` does (which may not come: the shell sends it). Returns
+    /// whether to keep reading.
+    fn read_failed(&self, err: &std::io::Error) -> bool {
+        if !super::is_terminal_gone(err) {
+            return true;
+        }
+        let _ = self.sender.blocking_send(Event::Terminate);
+        false
     }
 
     /// Forwards one Crossterm event. Returns `false` once the receiver is gone.

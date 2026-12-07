@@ -93,7 +93,13 @@ async fn main_loop(
             }
         }
 
-        // 2. Draw only when dirty / needed (anti-glitch + less TTY load)
+        // 2. Quitting (also on SIGHUP, when the terminal may be gone):
+        // nothing left to paint.
+        if state.should_quit {
+            return Ok(());
+        }
+
+        // 3. Draw only when dirty / needed (anti-glitch + less TTY load)
         if state.needs_redraw() {
             // DEC 2026 synchronized update: present clear+frame atomically when supported.
             let mut stdout = io::stdout();
@@ -105,15 +111,18 @@ async fn main_loop(
                 state.redraw.needs_clear = false;
             }
 
-            paint(&mut terminal_backend.terminal, context, state)?;
+            if let Err(err) = paint(&mut terminal_backend.terminal, context, state) {
+                // The terminal window was closed before SIGHUP arrived:
+                // quit as on SIGHUP, not with an error.
+                if crate::terminal::lost_terminal(&err) {
+                    log::info!("The terminal is gone ({err}); quitting");
+                    return Ok(());
+                }
+                return Err(err);
+            }
 
             let _ = execute!(stdout, EndSynchronizedUpdate);
             state.redraw.dirty = false;
-        }
-
-        // 3. Exit check
-        if state.should_quit {
-            return Ok(());
         }
 
         // 4. Handle input events (or wake early when a background job finished)

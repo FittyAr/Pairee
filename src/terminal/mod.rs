@@ -26,3 +26,57 @@ pub fn cleanup_finished() {
     #[cfg(windows)]
     signals_windows::cleanup_finished();
 }
+
+/// `true` when `err` says the terminal is gone: its window was closed (the
+/// pseudo-terminal answers `EIO` / `ENXIO`) or the other end of a pipe
+/// closed. Pairee then quits as on `SIGHUP`, quietly: it is not a failure.
+pub fn is_terminal_gone(err: &std::io::Error) -> bool {
+    use std::io::ErrorKind;
+    if matches!(
+        err.kind(),
+        ErrorKind::BrokenPipe | ErrorKind::UnexpectedEof | ErrorKind::NotConnected
+    ) {
+        return true;
+    }
+    #[cfg(unix)]
+    {
+        use rustix::io::Errno;
+        let code = err.raw_os_error();
+        code == Some(Errno::IO.raw_os_error()) || code == Some(Errno::NXIO.raw_os_error())
+    }
+    #[cfg(not(unix))]
+    {
+        // ERROR_NO_DATA: "The pipe is being closed."
+        err.raw_os_error() == Some(232)
+    }
+}
+
+/// [`is_terminal_gone`] for any I/O error in the chain of `err`.
+pub fn lost_terminal(err: &anyhow::Error) -> bool {
+    err.chain()
+        .filter_map(|cause| cause.downcast_ref::<std::io::Error>())
+        .any(is_terminal_gone)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io;
+
+    #[test]
+    fn a_closed_terminal_is_told_from_other_errors() {
+        assert!(is_terminal_gone(&io::Error::from(
+            io::ErrorKind::BrokenPipe
+        )));
+        #[cfg(unix)]
+        {
+            assert!(is_terminal_gone(&io::Error::from_raw_os_error(5)), "EIO");
+            let wrapped = anyhow::Error::new(io::Error::from_raw_os_error(5)).context("draw");
+            assert!(lost_terminal(&wrapped));
+        }
+        assert!(!is_terminal_gone(&io::Error::from(
+            io::ErrorKind::PermissionDenied
+        )));
+        assert!(!lost_terminal(&anyhow::anyhow!("config broken")));
+    }
+}

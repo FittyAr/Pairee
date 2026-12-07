@@ -252,6 +252,9 @@ pub fn record_panic(info: &std::panic::PanicHookInfo<'_>) {
     let message = info
         .payload_as_str()
         .unwrap_or("panic with a non-string payload");
+    if is_lost_terminal_panic(message) {
+        return;
+    }
     let (file, line) = info
         .location()
         .map_or(("<unknown>", 0), |l| (l.file(), l.line()));
@@ -259,6 +262,14 @@ pub fn record_panic(info: &std::panic::PanicHookInfo<'_>) {
     if write_pending(&state.pending_dir(), &report).is_ok() {
         state.send(Command::Flush);
     }
+}
+
+/// A `print!` / `eprintln!` that failed because the terminal is gone (its
+/// window was closed while Pairee ran): not a bug of Pairee, so it is
+/// never reported as a crash.
+fn is_lost_terminal_panic(message: &str) -> bool {
+    message.starts_with("failed printing to stdout")
+        || message.starts_with("failed printing to stderr")
 }
 
 fn build_report(
@@ -571,6 +582,17 @@ impl tracing::field::Visit for SiteVisitor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn printing_to_a_closed_terminal_is_not_a_crash() {
+        assert!(is_lost_terminal_panic(
+            "failed printing to stderr: Input/output error (os error 5)"
+        ));
+        assert!(is_lost_terminal_panic(
+            "failed printing to stdout: Broken pipe (os error 32)"
+        ));
+        assert!(!is_lost_terminal_panic("index out of bounds: the len is 0"));
+    }
 
     #[test]
     fn parses_a_dsn() {
