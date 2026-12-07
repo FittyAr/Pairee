@@ -69,6 +69,39 @@ use crate::app::state::AppState;
 use crate::keybindings::Action;
 use crossterm::event::KeyEvent;
 
+/// How often an open task list or drive list is read again.
+pub const LIVE_LIST_PERIOD: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Reads the task list or drive list on top again every
+/// [`LIVE_LIST_PERIOD`], so processes that start or end and drives that
+/// are plugged in or mounted show while it is open. Returns `true` when
+/// there is something to repaint.
+pub fn reread_live_list(state: &mut AppState, now: std::time::Instant) -> bool {
+    use crate::app::state::popup::{DriveSelect, TaskListDialog};
+    let tasks = state.dialogs.top_as::<TaskListDialog>().is_some();
+    let drives = state.dialogs.top_as::<DriveSelect>().is_some();
+    if !tasks && !drives {
+        state.redraw.live_list_read = None;
+        return false;
+    }
+    match state.redraw.live_list_read {
+        Some(at) if now.duration_since(at) >= LIVE_LIST_PERIOD => {}
+        Some(_) => return false,
+        // Just opened: it was read then.
+        None => {
+            state.redraw.live_list_read = Some(now);
+            return false;
+        }
+    }
+    state.redraw.live_list_read = Some(now);
+    if tasks {
+        task_list::reload(state);
+        true
+    } else {
+        drive_select::reread(state, crate::app::sys_helpers::get_system_drives())
+    }
+}
+
 /// Captures keyboard input for active popups.
 pub fn handle_popup_input(
     state: &mut AppState,
@@ -78,4 +111,39 @@ pub fn handle_popup_input(
     // Pick the handler by reference: the popup itself is never cloned here.
     let handler = state.dialogs.top().ok_or(())?.dialog().key_handler();
     handler(state, key, context)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::state::PopupType;
+    use crate::app::state::popup::TaskListDialog;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn an_open_task_list_is_read_again_every_two_seconds() {
+        let mut state = AppState::new(".".into(), ".".into());
+        state
+            .dialogs
+            .replace(PopupType::TaskListDialog(TaskListDialog {
+                tasks: Vec::new(),
+                cursor_idx: 0,
+                filter_query: Default::default(),
+                is_filtering: false,
+            }));
+        let start = Instant::now();
+        assert!(!reread_live_list(&mut state, start), "just opened");
+        let one = start + Duration::from_secs(1);
+        assert!(!reread_live_list(&mut state, one), "not due yet");
+        let two = start + LIVE_LIST_PERIOD;
+        assert!(reread_live_list(&mut state, two), "due");
+        #[cfg(target_os = "linux")]
+        {
+            let tasks = &state.dialogs.top_as::<TaskListDialog>().unwrap().tasks;
+            assert!(tasks.iter().any(|p| p.pid == std::process::id()));
+        }
+        state.dialogs.clear();
+        assert!(!reread_live_list(&mut state, two + LIVE_LIST_PERIOD));
+        assert!(state.redraw.live_list_read.is_none(), "closed: clock reset");
+    }
 }

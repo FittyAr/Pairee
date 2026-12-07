@@ -24,6 +24,7 @@
 - Viewer search (`F7`): `Enter` searches and closes the dialog, so the match (or *Not found* in the status line, now highlighted) can be seen; `F3` / `n` go to the next match and the new `Shift+F3` / `N` to the previous one. `F3` with no search yet opens the search dialog.
 - Editor: files in other encodings (Windows-1252, ISO-8859-x, Shift-JIS, UTF-16...) open in the encoding the viewer detects, the status line names it, and saving writes it back in that encoding (a character it cannot store is reported instead of saved). Before, any file that was not UTF-8 was refused. Binary files are still refused.
 - Editor: leaving with unsaved changes asks *Save*, *Discard* or *Cancel* (`Enter`/`S` saves and closes, `D` discards, `Esc` goes back to the editor) instead of only offering to discard them.
+- Task list (`Ctrl+W`) and drive list (*Commands › Hotplug devices*, `Alt+F1` / `Alt+F2`): while open they are read again every two seconds, keeping the filter and the cursor, so processes that start or end and drives that are plugged in show without reopening them. On Linux the drive list now includes the disks mounted below `/media`, `/run/media` and `/mnt` (USB drives) and mounted network shares; on macOS the volumes in `/Volumes`.
 
 ### Changed
 

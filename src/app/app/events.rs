@@ -85,6 +85,9 @@ pub async fn handle_input_event(
             if context.config.settings.interface_clock {
                 tick_clock(state, crate::ui::clock::text());
             }
+            if crate::app::input_popup::reread_live_list(state, now) {
+                state.mark_ui_dirty();
+            }
             // Dragged files held at a panel's edge keep scrolling it.
             let gesture_now = state.mouse.now();
             if crate::app::mouse::file_drag::autoscroll(state, gesture_now) {

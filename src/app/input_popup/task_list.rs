@@ -144,7 +144,7 @@ fn end_confirmed(state: &mut AppState, question: &ConfirmEndProcess, signal: End
 }
 
 /// Reads the processes again, keeping the filter and the cursor.
-fn reload(state: &mut AppState) {
+pub(super) fn reload(state: &mut AppState) {
     if let Some(TaskListDialog {
         tasks,
         cursor_idx,

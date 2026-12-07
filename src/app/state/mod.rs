@@ -66,6 +66,9 @@ pub struct Redraw {
     pub last_transfer_draw: Option<std::time::Instant>,
     /// The clock text last seen by a tick: a new minute repaints.
     pub clock: String,
+    /// When the open task list or drive list was last read (`None`
+    /// while neither is open).
+    pub live_list_read: Option<std::time::Instant>,
 }
 
 impl Default for Redraw {
@@ -75,6 +78,7 @@ impl Default for Redraw {
             needs_clear: false,
             last_transfer_draw: None,
             clock: String::new(),
+            live_list_read: None,
         }
     }
 }
