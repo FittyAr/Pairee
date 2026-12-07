@@ -54,7 +54,19 @@ pub fn render_popup(
         panels: (left_rect, right_rect),
     };
     let depth = state.dialogs.depth();
+    let asking_secret = matches!(
+        state.dialogs.top(),
+        Some(crate::app::state::PopupType::CredentialPrompt(_))
+    );
     for (level, popup) in state.dialogs.iter().enumerate() {
+        // A password prompt takes the place of the progress note it opens
+        // over ("Connecting to..."): its frame would show around the prompt.
+        if asking_secret
+            && level + 2 == depth
+            && matches!(popup, crate::app::state::PopupType::Info(_))
+        {
+            continue;
+        }
         if level + 1 < depth {
             // Dialogs under the top one stay visible where they were
             // opened, but only the top one takes the mouse.

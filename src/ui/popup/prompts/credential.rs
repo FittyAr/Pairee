@@ -16,20 +16,17 @@ impl DialogView for CredentialPrompt {
             SecretKind::Certificate => return render_certificate(self, f, cx),
             SecretKind::HostKey => return render_host_key(self, f, cx),
         };
-        // The subject goes in first, so the field takes the remaining `{}`.
-        let retry = if self.retry {
-            format!("{}\n", t("credential_prompt_retry"))
-        } else {
-            String::new()
-        };
-        let template = format!(
-            "{retry}{}\n{{}}\n\n{}",
-            t(question).replacen("{}", &self.subject, 1),
-            t("credential_prompt_hint")
+        let template = secret_template(
+            self.retry,
+            &t(question).replacen("{}", &self.subject, 1),
+            usize::from(cx.area.width),
         );
+        // As tall as its lines, so nothing is cut and no blank rows let
+        // the dialog underneath show through.
+        let rows = u16::try_from(template.lines().count() + 2).unwrap_or(u16::MAX);
         let shown = kit::masked(&self.input);
         kit::PromptBox {
-            size: (64, 8),
+            size: (SECRET_WIDTH.min(cx.area.width), rows),
             title: t("credential_prompt_title"),
             border: kit::fg(cx.theme.ui.warning),
             template: &template,
@@ -37,6 +34,33 @@ impl DialogView for CredentialPrompt {
         }
         .render(f, cx.area, cx.theme);
     }
+}
+
+/// Narrowest box of the password / passphrase prompt.
+const SECRET_WIDTH: u16 = 64;
+/// Widest it grows for a long question (a deep key path...), within the
+/// screen; longer lines wrap.
+const SECRET_MAX_WIDTH: usize = 100;
+
+/// The text of the password / passphrase prompt with `{}` where the field
+/// goes: the retry note, the question, the field and the key hint, each
+/// wrapped to fit a box no wider than [`SECRET_MAX_WIDTH`] or the screen
+/// (`screen_width` columns).
+fn secret_template(retry: bool, question: &str, screen_width: usize) -> String {
+    // Borders and a blank column before the right one.
+    let room = screen_width.min(SECRET_MAX_WIDTH).saturating_sub(3);
+    let wrap = |text: &str| crate::ui::wrap::wrap_text(text, room).join("\n");
+    let retry = if retry {
+        format!("{}\n", wrap(&t("credential_prompt_retry")))
+    } else {
+        String::new()
+    };
+    // The subject is already in the question: the `{}` left is the field.
+    format!(
+        "{retry}{}\n{{}}\n\n{}",
+        wrap(question),
+        wrap(&t("credential_prompt_hint"))
+    )
 }
 
 /// The unknown host key question: server, key type, SHA256 fingerprint, a
@@ -130,4 +154,24 @@ fn render_certificate(prompt: &CredentialPrompt, f: &mut Frame, cx: &ViewCtx<'_>
         body_style: cx.theme.popup_fg(),
     }
     .render(f, cx.area, cx.theme);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_question_wraps_within_the_screen() {
+        let question = format!("Passphrase of the key /{}:", "k".repeat(150));
+        let template = secret_template(true, &question, 80);
+        let widest = template
+            .lines()
+            .map(crate::ui::text_width::display_width)
+            .max()
+            .unwrap_or(0);
+        assert!(widest <= 77, "{template}");
+        assert_eq!(template.matches("{}").count(), 1, "one field");
+        let short = secret_template(false, "Password for me@host:", 200);
+        assert_eq!(short.lines().count(), 4, "{short}");
+    }
 }

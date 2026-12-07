@@ -167,3 +167,30 @@ fn plugin_dialogs_paint_what_the_plugin_asked() {
     });
     h.assert_screen("go home");
 }
+
+/// The key passphrase prompt is as big as its text: a long key path wraps
+/// whole instead of being cut at the border, and the "Connecting..." note
+/// it opens over does not show around it.
+#[test]
+fn the_passphrase_prompt_fits_its_text_and_hides_the_note_under_it() {
+    use crate::app::state::popup::CredentialPrompt;
+    let mut h = Harness::new();
+    h.resize(80, 24);
+    let note = t("progress_connecting_remote").replacen("{}", "me@host", 1);
+    h.state.dialogs.replace(PopupType::info(note.clone()));
+    let key = "/tmp/tmp.Qa7973/some/deeply/nested/folder/of/the/qa/session/ssh/id_ed25519";
+    h.state.dialogs.push(CredentialPrompt {
+        id: 1,
+        kind: crate::credential_prompt::SecretKind::Passphrase,
+        subject: key.into(),
+        retry: true,
+        input: Default::default(),
+        button: Default::default(),
+    });
+    let screen = h.screen_text();
+    assert!(screen.contains(key), "{screen}");
+    assert!(screen.contains(&t("credential_prompt_retry")), "{screen}");
+    assert!(screen.contains(&t("credential_prompt_hint")), "{screen}");
+    assert!(!screen.contains(t("prompt_info_title").trim()), "{screen}");
+    assert!(!screen.contains(&note), "{screen}");
+}
