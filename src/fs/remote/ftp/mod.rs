@@ -1,7 +1,9 @@
 //! The FTP / FTPS adapter. Listings use `MLSD` (falling back to `LIST`,
 //! POSIX or DOS style), reads and writes stream on connections of their
-//! own (`REST` resumes, `APPE` appends), times are set with `MFMT` and
-//! modes with `SITE CHMOD` where the server has them. `stat` asks `MLST`
+//! own (`REST` resumes, `APPE` appends), times are set with `MFMT` or
+//! `SITE UTIME` when the server lists them in `FEAT` (others, such as
+//! vsftpd, cannot keep an uploaded file's time) and modes with
+//! `SITE CHMOD` where the server has them. `stat` asks `MLST`
 //! when the server answers it and reads the parent's listing otherwise.
 
 mod cache;
@@ -30,6 +32,42 @@ pub struct FtpVfs {
     mlst: AtomicU8,
     /// The parent listing `stat` reads without `MLST`.
     listings: Arc<StatCache>,
+    /// How the server sets a file's time (from `FEAT`, asked once).
+    time_command: Mutex<Option<TimeCommand>>,
+}
+
+/// The command a server sets a file's modification time with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TimeCommand {
+    /// `MFMT YYYYMMDDhhmmss path` (draft-somers-ftp-mfxx).
+    Mfmt,
+    /// `SITE UTIME path atime mtime ctime UTC` (ProFTPD, Pure-FTPd).
+    SiteUtime,
+    /// The server lists neither: the time cannot be set.
+    Missing,
+}
+
+impl TimeCommand {
+    /// The command `FEAT` lists (`MFMT` first).
+    fn of(features: &suppaftp::types::Features) -> Self {
+        let listed = |name: &str| {
+            features.iter().any(|(feature, value)| {
+                feature.eq_ignore_ascii_case(name)
+                    || (feature.eq_ignore_ascii_case("SITE")
+                        && value.as_deref().is_some_and(|v| {
+                            v.split([' ', ';', ','])
+                                .any(|word| word.eq_ignore_ascii_case(name))
+                        }))
+            })
+        };
+        if listed("MFMT") {
+            Self::Mfmt
+        } else if listed("UTIME") {
+            Self::SiteUtime
+        } else {
+            Self::Missing
+        }
+    }
 }
 
 /// What is known about the server's `MLST`.
@@ -70,6 +108,7 @@ impl FtpVfs {
             control: Mutex::new(Some(conn)),
             mlst: AtomicU8::new(Mlst::Untried as u8),
             listings: Arc::default(),
+            time_command: Mutex::new(None),
         })
     }
 
@@ -104,6 +143,46 @@ impl FtpVfs {
         };
         self.mlst.store(Mlst::Answers as u8, Ordering::Relaxed);
         Ok(ListedFile::try_from(line.as_str()).ok())
+    }
+
+    /// How the server sets a file's time: `FEAT` asked once (a server
+    /// without `FEAT` has neither command).
+    fn time_command(&self) -> io::Result<TimeCommand> {
+        if let Some(known) = *self.time_command.lock_safe() {
+            return Ok(known);
+        }
+        let command = match self.with_conn(|conn| conn.feat()) {
+            Ok(features) => TimeCommand::of(&features),
+            Err(e) if e.kind() == io::ErrorKind::Other => TimeCommand::Missing,
+            Err(e) => return Err(e),
+        };
+        *self.time_command.lock_safe() = Some(command);
+        Ok(command)
+    }
+
+    /// Sets the modification time of `full` to `time`, with the command the
+    /// server lists (`Unsupported` when it has none).
+    fn set_time(&self, full: &str, time: SystemTime) -> io::Result<()> {
+        use suppaftp::Status;
+        let stamp = chrono::DateTime::<chrono::Utc>::from(time)
+            .format("%Y%m%d%H%M%S")
+            .to_string();
+        match self.time_command()? {
+            TimeCommand::Mfmt => self.with_conn(|conn| {
+                conn.custom_command(format!("MFMT {stamp} {full}"), &[Status::File])
+            }),
+            TimeCommand::SiteUtime => self.with_conn(|conn| {
+                conn.custom_command(
+                    format!("SITE UTIME {full} {stamp} {stamp} {stamp} UTC"),
+                    &[Status::CommandOk, Status::File],
+                )
+            }),
+            TimeCommand::Missing => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "the FTP server cannot set modification times (no MFMT or SITE UTIME)",
+            )),
+        }
+        .map(drop)
     }
 
     /// Runs `op` on the control connection; a broken connection is opened
@@ -227,26 +306,22 @@ impl Vfs for FtpVfs {
         crate::fs::vfs::replace_by_moving_aside(self, from, to)
     }
 
-    /// `MFMT` for the time, `SITE CHMOD` for the mode.
+    /// `MFMT` or `SITE UTIME` for the time (whichever `FEAT` lists), `SITE
+    /// CHMOD` for the mode. A time the server cannot set does not keep the
+    /// mode from being set; the error is returned afterwards.
     fn set_metadata(
         &self,
         path: &Path,
         modified: Option<SystemTime>,
         mode: Option<u32>,
     ) -> io::Result<()> {
-        use suppaftp::Status;
         let full = command_path(path)?;
         self.listings.invalidate();
-        if let Some(time) = modified {
-            let stamp = chrono::DateTime::<chrono::Utc>::from(time).format("%Y%m%d%H%M%S");
-            self.with_conn(|conn| {
-                conn.custom_command(format!("MFMT {stamp} {full}"), &[Status::File])
-            })?;
-        }
+        let time = modified.map_or(Ok(()), |time| self.set_time(&full, time));
         if let Some(mode) = mode {
             self.with_conn(|conn| conn.site(format!("CHMOD {:o} {full}", mode & 0o7777)))?;
         }
-        Ok(())
+        time
     }
 
     fn mkdir(&self, path: &Path) -> io::Result<()> {

@@ -71,6 +71,7 @@ The panel title shows the protocol and the server, e.g. `[FTP: user@host]`. An S
 
 * **Navigation:** `Enter` opens folders, `Backspace` / `..` goes up. On SFTP, symbolic links show as what they point to, as on local panels: a link to a folder opens as a folder, a link to a file shows the file's size and date, and a broken link stays a link.
 * **F5 / F6 (Copy / Move):** between a remote panel and a local one, or between two remote panels of any protocol. Transfers run in the background with the transfer panel's progress, conflict questions, retries, verification and resume. A move within one connection is a server-side rename (and can be undone).
+* **Modification times** of uploaded files are kept (with *Preserve timestamps*) where the protocol can set them: always on SFTP; on FTP when the server lists `MFMT` or `SITE UTIME` in `FEAT` (ProFTPD, Pure-FTPd, FileZilla Server...; vsftpd has neither); on WebDAV when the server lets `getlastmodified` be written, or `lastmodified` as Nextcloud and ownCloud take it (Apache `mod_dav` and nginx do not). Elsewhere, and always on S3, an uploaded file gets the time of the upload.
 * **Rename (`Shift+F6`; `F2` in the Standard preset), F7 (Make folder), F8 (Delete):** on the server (delete is not undoable).
 * **F3 / F4:** view, or edit through a temporary local copy that is uploaded when saved (the server copy is checked for changes first).
 * **Ctrl+A (Attributes):** SFTP only.

@@ -4,6 +4,7 @@
 //! folder. Every fixture gets a folder of its own below the server's root.
 
 mod servers;
+mod times;
 
 pub(crate) use servers::{
     Turn, ftps_server, served_folder, test_cert, trust_test_cert, webdavs_server,

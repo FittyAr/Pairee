@@ -1,6 +1,12 @@
 //! The WebDAV adapter (RFC 4918 class 1): `PROPFIND` lists, `GET` reads
 //! (with `Range` for resumed copies), `PUT` writes as a stream, `MKCOL`,
 //! `DELETE` and `MOVE` change the tree. Basic authentication.
+//!
+//! A file's time is set with `PROPPATCH`: `getlastmodified` where the
+//! server lets it be written, else `lastmodified` (seconds, as Nextcloud
+//! and ownCloud take it). Most servers (Apache `mod_dav`, nginx) keep
+//! `getlastmodified` read-only: there an upload gets the time of the
+//! upload.
 
 mod propfind;
 
@@ -28,7 +34,15 @@ pub struct WebDavVfs {
     /// The server URL the paths are below (path without trailing `/`).
     base: Url,
     auth: Option<(String, String)>,
+    /// Which property set a file's time last ([`TIME_UNKNOWN`]...): a
+    /// server that refused both is not asked again for every file.
+    time_property: std::sync::atomic::AtomicU8,
 }
+
+const TIME_UNKNOWN: u8 = 0;
+const TIME_GETLASTMODIFIED: u8 = 1;
+const TIME_LASTMODIFIED: u8 = 2;
+const TIME_NONE: u8 = 3;
 
 impl std::fmt::Debug for WebDavVfs {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -69,7 +83,12 @@ impl WebDavVfs {
             builder = trust.apply(builder)?;
         }
         let client = builder.build().map_err(http::io_error)?;
-        let vfs = Self { client, base, auth };
+        let vfs = Self {
+            client,
+            base,
+            auth,
+            time_property: std::sync::atomic::AtomicU8::new(TIME_UNKNOWN),
+        };
         vfs.stat(Path::new("/")).map_err(|e| match &trust {
             Some(trust) => tls::classify(e, &host, port, Handshake::Direct, trust),
             None => e,
@@ -151,6 +170,31 @@ impl WebDavVfs {
     }
 }
 
+impl WebDavVfs {
+    /// `PROPPATCH` of `path` setting the DAV property `name` to `value`;
+    /// `Ok(false)` when the server refused it.
+    fn set_property(&self, path: &Path, name: &str, value: &str) -> io::Result<bool> {
+        let method = Method::from_bytes(b"PROPPATCH").map_err(io::Error::other)?;
+        let request = self
+            .request(method, self.url(path, false))
+            .header("Content-Type", "application/xml")
+            .body(propfind::proppatch(name, value));
+        match http::send(request, "PROPPATCH") {
+            Ok(response) => Ok(propfind::all_succeeded(&http::text(response)?)),
+            // Not allowed or not implemented: refused, not failed.
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::PermissionDenied | io::ErrorKind::Other
+                ) =>
+            {
+                Ok(false)
+            }
+            Err(e) => Err(e),
+        }
+    }
+}
+
 /// The adapter path of `href` below the server path `base`: an absolute
 /// URL or a path, parsed first and percent-decoded after (decoding first
 /// would let an encoded `?` or `#` in a name cut it short, and the URL
@@ -226,6 +270,47 @@ impl Vfs for WebDavVfs {
 
     fn replace(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.move_to(from, to, true)
+    }
+
+    /// The time through `PROPPATCH` (see the module notes); WebDAV has no
+    /// modes. `Unsupported` when the server takes neither property.
+    fn set_metadata(
+        &self,
+        path: &Path,
+        modified: Option<std::time::SystemTime>,
+        _mode: Option<u32>,
+    ) -> io::Result<()> {
+        let Some(time) = modified else {
+            return Ok(());
+        };
+        use std::sync::atomic::Ordering::Relaxed;
+        let utc = chrono::DateTime::<chrono::Utc>::from(time);
+        let known = self.time_property.load(Relaxed);
+        let tries = [
+            (
+                TIME_GETLASTMODIFIED,
+                "getlastmodified",
+                utc.format("%a, %d %b %Y %H:%M:%S GMT").to_string(),
+            ),
+            (
+                TIME_LASTMODIFIED,
+                "lastmodified",
+                utc.timestamp().to_string(),
+            ),
+        ];
+        for (which, name, value) in tries {
+            if (known == TIME_UNKNOWN || known == which) && self.set_property(path, name, &value)? {
+                self.time_property.store(which, Relaxed);
+                return Ok(());
+            }
+        }
+        if known == TIME_UNKNOWN {
+            self.time_property.store(TIME_NONE, Relaxed);
+        }
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "the WebDAV server does not let file times be set",
+        ))
     }
 
     fn mkdir(&self, path: &Path) -> io::Result<()> {
