@@ -15,3 +15,4 @@
 ### Fixed
 
 - Self-update: "Checking for updates..." and "Downloading..." no longer freeze until a key is pressed. The result of the check and the download progress now repaint as they arrive.
+- Terminals with the kitty keyboard protocol (kitty, WezTerm, Ghostty, foot, recent Alacritty): capital letters and the symbols typed with Shift (`A`, `_`, `:`, `!`, `~`...) reach the command line, the editor and every text box again, and Caps Lock works.

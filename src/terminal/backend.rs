@@ -3,7 +3,7 @@ use crossterm::{
     cursor::{Hide, Show},
     event::{
         DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
-        KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+        PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
     },
     execute,
     terminal::{
@@ -33,10 +33,7 @@ pub(crate) fn keyboard_enhancement_from_query(supports: io::Result<bool>) -> boo
 fn push_keyboard_enhancement(stdout: &mut Stdout) -> bool {
     execute!(
         stdout,
-        PushKeyboardEnhancementFlags(
-            KeyboardEnhancementFlags::REPORT_EVENT_TYPES
-                | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
-        ),
+        PushKeyboardEnhancementFlags(super::key_input::KEYBOARD_FLAGS),
     )
     .is_ok()
 }

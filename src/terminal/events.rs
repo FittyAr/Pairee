@@ -113,7 +113,7 @@ impl InputPump {
                 }
                 return true;
             }
-            CrossEvent::Key(key) => Event::Key(key),
+            CrossEvent::Key(key) => Event::Key(super::key_input::normalize(key)),
             CrossEvent::Mouse(mouse) => Event::Mouse(mouse),
             CrossEvent::Resize(w, h) => Event::Resize(w, h),
             CrossEvent::Paste(text) => Event::Paste(text),
@@ -162,4 +162,34 @@ fn held_modifiers() -> Option<KeyModifiers> {
 #[cfg(target_os = "linux")]
 fn held_modifiers() -> Option<KeyModifiers> {
     super::x11_poll::get_x11_modifiers()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::text_input::TextField;
+    use crossterm::event::KeyCode;
+
+    #[test]
+    fn shifted_keys_reach_the_text_boxes_as_typed() {
+        let (sender, mut receiver) = mpsc::channel(16);
+        let mut pump = InputPump {
+            sender,
+            last_modifiers: KeyModifiers::empty(),
+            has_focus: true,
+        };
+        // A kitty-protocol terminal: Shift+h without the alternate key
+        // (`CSI 104;2u`), then Shift+i and Shift+1 with it (`CSI 105:73;2u`,
+        // `CSI 49:33;2u`), as crossterm decodes them.
+        let shift = KeyModifiers::SHIFT;
+        let none = KeyModifiers::NONE;
+        for (c, modifiers) in [('h', shift), ('I', none), ('!', none), ('a', none)] {
+            assert!(pump.forward(CrossEvent::Key(KeyEvent::new(KeyCode::Char(c), modifiers))));
+        }
+        let mut field = TextField::default();
+        while let Ok(Event::Key(key)) = receiver.try_recv() {
+            assert!(field.handle_key(&key).consumed(), "{key:?}");
+        }
+        assert_eq!(field.text(), "HI!a");
+    }
 }
