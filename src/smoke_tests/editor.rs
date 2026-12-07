@@ -1,7 +1,7 @@
 //! Built-in editor (F4): UTF-8 typing, selection with copy / paste, undo /
 //! redo, save, save as, CRLF line endings, reopening.
 
-use crate::app::state::popup::ConfirmDiscardEditorChanges;
+use crate::app::state::popup::ConfirmCloseEditor;
 use crate::app::state::{PopupType, Screen};
 use crate::test_harness::Harness;
 
@@ -68,8 +68,10 @@ fn edit_save_save_as_and_reopen_keep_crlf() {
     }
 }
 
+/// Leaving with changes asks: `Esc` goes back to the editor, `d`
+/// discards, `Enter` (or `s`) saves and closes.
 #[test]
-fn quitting_with_changes_asks_to_discard() {
+fn quitting_with_changes_offers_save_discard_and_cancel() {
     let mut h = Harness::new();
     h.write("work/left/notes.txt", "keep\n");
     h.reread().focus("notes.txt").keys("@edit");
@@ -77,13 +79,33 @@ fn quitting_with_changes_asks_to_discard() {
     h.keys("Esc");
     assert!(matches!(
         h.state.dialogs.top(),
-        Some(PopupType::ConfirmDiscardEditorChanges(
-            ConfirmDiscardEditorChanges
-        ))
+        Some(PopupType::ConfirmCloseEditor(ConfirmCloseEditor))
     ));
-    h.keys("Enter");
+    h.assert_screen("[Enter/S] Save");
+    h.keys("Esc");
+    assert!(!in_panels(&h), "Esc goes back to the editor");
+    h.keys("Esc d");
     assert!(in_panels(&h), "{}", h.screen_text());
     assert_eq!(h.read("work/left/notes.txt"), b"keep\n");
+
+    h.reread().focus("notes.txt").keys("@edit");
+    h.text("saved ");
+    h.keys("Esc Enter");
+    assert!(in_panels(&h), "{}", h.screen_text());
+    assert_eq!(h.read("work/left/notes.txt"), b"saved keep\n");
+}
+
+/// A Windows-1252 file opens (it used to be refused as "not UTF-8"),
+/// names its encoding and is saved back in it.
+#[test]
+fn a_legacy_encoding_file_is_edited_in_its_encoding() {
+    let mut h = Harness::new();
+    h.write("work/left/latin1.txt", b"caf\xe9 se\xf1or\n");
+    h.reread().focus("latin1.txt").keys("@edit");
+    assert_eq!(editor_lines(&h)[0], "café señor");
+    h.assert_screen("windows-1252");
+    h.keys("End").text(" ñ").keys("F2");
+    assert_eq!(h.read("work/left/latin1.txt"), b"caf\xe9 se\xf1or \xf1\n");
 }
 
 #[test]

@@ -7,7 +7,7 @@
 
 use super::document::LoadError;
 use super::{EditorOptions, EditorState};
-use crate::app::state::popup::{ConfirmDiscardEditorChanges, EditorConfirmOverwrite};
+use crate::app::state::popup::{ConfirmCloseEditor, EditorConfirmOverwrite};
 use crate::app::state::{AppState, PopupType, Screen};
 use crate::config::localization::t;
 use crate::config::settings::Settings;
@@ -41,7 +41,7 @@ pub fn load_error_message(err: &LoadError) -> String {
         LoadError::TooLarge(bytes) => {
             t("editor_error_too_large").replacen("{}", &(bytes / (1024 * 1024)).to_string(), 1)
         }
-        LoadError::NotUtf8 => t("editor_error_not_utf8"),
+        LoadError::NotText => t("editor_error_not_text"),
     }
 }
 
@@ -77,7 +77,7 @@ impl AppState {
         };
         if matches!(self.screens.get(index), Some(Screen::Editor(ed)) if ed.has_unsaved_changes()) {
             self.switch_screen(index);
-            self.dialogs.replace(ConfirmDiscardEditorChanges);
+            self.dialogs.replace(ConfirmCloseEditor);
             return false;
         }
         self.close_screen(id);
@@ -253,7 +253,7 @@ mod tests {
         assert_eq!(state.screens.len(), 2);
         assert!(matches!(
             state.dialogs.top(),
-            Some(PopupType::ConfirmDiscardEditorChanges(_))
+            Some(PopupType::ConfirmCloseEditor(_))
         ));
         assert!(save_active_editor(&mut state, None, false));
         assert!(state.may_quit());
@@ -262,10 +262,10 @@ mod tests {
     }
 
     #[test]
-    fn non_utf8_file_is_not_opened() {
+    fn binary_file_is_not_opened() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("b.bin");
-        std::fs::write(&path, [0xc3, 0x28]).unwrap();
+        std::fs::write(&path, [0x00, 0x01, 0x02, 0xff, 0x00, 0x80, 0x07, 0x00]).unwrap();
         let mut state = AppState::new(PathBuf::from("."), PathBuf::from("."));
         open_in_editor(&mut state, path, &Settings::default());
         assert!(state.active_editor_mut().is_none());

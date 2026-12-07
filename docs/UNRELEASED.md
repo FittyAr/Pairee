@@ -22,6 +22,8 @@
 - Git panel: `v` on a branch (local or remote) or a tag shows its history on the Log tab, named in the tab (`Log: feature`), so commits of another branch can be looked at and cherry-picked (`c`) onto the current one; `v` on the Log tab goes back to the current branch. A hard reset (`h`) now warns that uncommitted changes to tracked files are lost for good.
 - Locked tabs: closing one (*Close tab*, `Ctrl+Alt+W` in Norton, or a middle click on it) asks first, naming the tab; a tab that is not locked still closes at once.
 - Viewer search (`F7`): `Enter` searches and closes the dialog, so the match (or *Not found* in the status line, now highlighted) can be seen; `F3` / `n` go to the next match and the new `Shift+F3` / `N` to the previous one. `F3` with no search yet opens the search dialog.
+- Editor: files in other encodings (Windows-1252, ISO-8859-x, Shift-JIS, UTF-16...) open in the encoding the viewer detects, the status line names it, and saving writes it back in that encoding (a character it cannot store is reported instead of saved). Before, any file that was not UTF-8 was refused. Binary files are still refused.
+- Editor: leaving with unsaved changes asks *Save*, *Discard* or *Cancel* (`Enter`/`S` saves and closes, `D` discards, `Esc` goes back to the editor) instead of only offering to discard them.
 
 ### Changed
 

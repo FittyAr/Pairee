@@ -6,7 +6,7 @@ pub use widget::{EditorView, render_editor_widget};
 
 use super::centered_rect_in;
 use crate::app::state::popup::{
-    ConfirmDiscardEditorChanges, EditorConfirmOverwrite, EditorSaveAsPrompt,
+    ConfirmCloseEditor, ConfirmDiscardEditorChanges, EditorConfirmOverwrite, EditorSaveAsPrompt,
 };
 use crate::config::localization::t;
 use crate::ui::popup::kit;
@@ -39,6 +39,20 @@ impl DialogView for EditorConfirmOverwrite {
             body_style: theme.popup_fg(),
         }
         .render_wrapped(f, cx.area, theme);
+    }
+}
+
+impl DialogView for ConfirmCloseEditor {
+    fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
+        let theme = cx.theme;
+        kit::TextBox {
+            size: (56, 7),
+            title: t("editor_close_title"),
+            border: kit::fg(theme.ui.warning),
+            body: t("editor_close_prompt").into(),
+            body_style: theme.popup_fg(),
+        }
+        .render(f, cx.area, theme);
     }
 }
 

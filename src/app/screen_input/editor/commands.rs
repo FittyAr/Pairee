@@ -5,9 +5,9 @@
 use super::{Edit, clipboard, edit_result, search};
 use crate::app::context::AppContext;
 use crate::app::editor::open::{reload_active_editor, save_active_editor};
-use crate::app::state::popup::ConfirmDiscardEditorChanges;
 use crate::app::state::popup::ConfirmReload;
 use crate::app::state::popup::EditorSaveAsPrompt;
+use crate::app::state::popup::{ConfirmCloseEditor, ConfirmDiscardEditorChanges};
 use crate::app::state::{AppState, PopupType};
 use crate::app::text_input::TextField;
 use crate::keybindings::screens::EditorAction;
@@ -73,13 +73,7 @@ pub(super) fn run(
             ed.selection = None;
             ed.show_matches = false;
         }
-        E::Quit if ed.has_unsaved_changes() => {
-            state
-                .dialogs
-                .replace(PopupType::ConfirmDiscardEditorChanges(
-                    ConfirmDiscardEditorChanges,
-                ))
-        }
+        E::Quit if ed.has_unsaved_changes() => state.dialogs.replace(ConfirmCloseEditor),
         E::Quit => state.close_current_screen(),
         E::Copy
         | E::Cut

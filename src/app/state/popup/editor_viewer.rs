@@ -30,6 +30,11 @@ pub struct EditorSaveAsPrompt {
     pub input: TextField,
 }
 
+/// Closing an editor with unsaved changes: save them, discard them or go
+/// back to the editor.
+#[derive(Debug, Clone)]
+pub struct ConfirmCloseEditor;
+
 /// Saving would overwrite a file changed on disk or an existing target.
 #[derive(Debug, Clone)]
 pub struct EditorConfirmOverwrite {

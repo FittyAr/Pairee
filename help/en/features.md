@@ -126,8 +126,10 @@ Press `Shift+F6` (or **Files → Multi-Rename**) to rename every selected item (
 * **Find and replace** (`F7` / `Ctrl+F`, `Ctrl+F7` / `Ctrl+H`): case sensitive, whole words, regular expressions (with `$1` groups in the replacement), backward search and wrap around. `F3` / `Shift+F7` find the next match, `Alt+F7` / `Shift+F3` the previous one; **Replace** goes match by match and **All** replaces every match as one undo step. The matches on screen are highlighted, and earlier patterns come back with `Ctrl+Up` / `Ctrl+Down`.
 * **Syntax highlighting** for the languages of Sublime Text's default grammars (Rust, C/C++, Python, JavaScript, HTML, Markdown, JSON, YAML, shell and many more), in the theme's colors. Only the lines on screen are processed, so large files stay fast; it can be turned off, and files above a size limit open without it.
 * Selection with `Shift` + movement keys or the mouse, vertical block selection with `Alt+Shift` + arrows (or `Ctrl+B` block mode and `Shift` + arrows, for Windows Terminal), and copy / cut / paste (`Ctrl+C` / `Ctrl+X` / `Ctrl+V`) through the system clipboard, with an internal clipboard when none is available.
-* Keeps line endings (LF/CRLF), the final newline and the UTF-8 BOM; honors the tab size, tab expansion, auto indent and line number settings.
+* Keeps line endings (LF/CRLF), the final newline and the byte-order mark; honors the tab size, tab expansion, auto indent and line number settings.
+* Files in other encodings (Windows-1252, ISO-8859-x, Shift-JIS, UTF-16...) are edited in the encoding the viewer detects, which the status line names, and saved back in it. A file is refused only when it is binary or its encoding would not save it back byte for byte; a character the encoding cannot store is not saved (the error names it) instead of being written as something else.
 * Warns about or locks read-only files, and asks before overwriting a file that another program changed.
+* Leaving the editor with unsaved changes asks what to do: `Enter` (or `S`) saves and closes, `D` discards the changes, `Esc` goes back to the editor.
 
 ---
 

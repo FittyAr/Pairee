@@ -177,6 +177,11 @@ fn editor_block<'a>(ed: &EditorState, theme: &ResolvedTheme) -> Block<'a> {
 fn status_text(ed: &EditorState) -> String {
     let current_line = ed.current_line();
     let mut flags = ed.format.line_ending.label().to_string();
+    // A file kept in another encoding says which.
+    if ed.format.encoding != encoding_rs::UTF_8 {
+        flags.push_str(" | ");
+        flags.push_str(ed.format.encoding.name());
+    }
     if let Some(cache) = ed.syntax.borrow().as_ref() {
         flags.push_str(" | ");
         flags.push_str(cache.language());

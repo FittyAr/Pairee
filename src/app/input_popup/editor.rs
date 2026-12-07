@@ -1,19 +1,19 @@
-//! Popups of the built-in editor: find / replace, "save as" and overwrite
-//! confirmation.
+//! Popups of the built-in editor: find / replace, "save as", overwrite
+//! confirmation and the question before closing with unsaved changes.
 
 use crate::app::context::AppContext;
 use crate::app::editor::open::{resolve_save_as_path, save_active_editor};
 use crate::app::editor::remote::{force_upload, save_remote_as};
 use crate::app::form::{FieldKey, confirm_answer, field_key};
 use crate::app::screen_input::editor::{editor_page_height, report_search};
-use crate::app::state::popup::EditorConfirmOverwrite;
 use crate::app::state::popup::EditorSaveAsPrompt;
+use crate::app::state::popup::{ConfirmCloseEditor, EditorConfirmOverwrite};
 use crate::app::state::popup::{Dialog, EditorSearchPrompt, FindButton, FindKey, KeyHandler};
 use crate::app::state::{AppState, PopupType};
 use crate::app::text_input::TextField;
 use crate::config::localization::t;
 use crate::keybindings::Action;
-use crossterm::event::KeyEvent;
+use crossterm::event::{KeyCode, KeyEvent};
 
 pub fn handle(
     state: &mut AppState,
@@ -61,7 +61,37 @@ pub fn handle(
             }
             Ok(None)
         }
+        Some(PopupType::ConfirmCloseEditor(_)) => {
+            close_editor_answer(state, key.code);
+            Ok(None)
+        }
         _ => Err(()),
+    }
+}
+
+/// The answer to "save changes before closing?": `Enter` / `s` saves and
+/// closes, `d` closes without saving, `Esc` / `c` goes back to the editor.
+fn close_editor_answer(state: &mut AppState, code: KeyCode) {
+    match code {
+        KeyCode::Enter | KeyCode::Char('s' | 'S' | 'g' | 'G') => {
+            state.dialogs.clear();
+            // A failed save (or a question about overwriting) keeps the
+            // editor open with the reason; a remote copy stays open until
+            // its upload is done.
+            if save_active_editor(state, None, false)
+                && state
+                    .active_editor_mut()
+                    .is_some_and(|ed| !ed.has_unsaved_changes())
+            {
+                state.close_current_screen();
+            }
+        }
+        KeyCode::Char('d' | 'D') => {
+            state.dialogs.clear();
+            state.close_current_screen();
+        }
+        KeyCode::Esc | KeyCode::Char('c' | 'C') => state.dialogs.clear(),
+        _ => {}
     }
 }
 
@@ -143,6 +173,12 @@ impl Dialog for EditorSaveAsPrompt {
 }
 
 impl Dialog for EditorConfirmOverwrite {
+    fn key_handler(&self) -> KeyHandler {
+        handle
+    }
+}
+
+impl Dialog for ConfirmCloseEditor {
     fn key_handler(&self) -> KeyHandler {
         handle
     }

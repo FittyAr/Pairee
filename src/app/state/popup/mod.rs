@@ -42,7 +42,8 @@ use dialog::define_popup_type;
 pub use dialog::{Dialog, DialogKind, DialogScroll, KeyHandler, KeyOutcome};
 pub use editor_find::{EditorSearchPrompt, FindButton, FindKey, FindRow};
 pub use editor_viewer::{
-    EditorConfirmOverwrite, EditorSaveAsPrompt, ViewerEncoding, ViewerSearchPrompt,
+    ConfirmCloseEditor, EditorConfirmOverwrite, EditorSaveAsPrompt, ViewerEncoding,
+    ViewerSearchPrompt,
 };
 pub use file_ops::{CopyMovePromptState, TransferEndpoints, TransferPromptOp, split_multiple};
 pub use filters::{
@@ -143,6 +144,7 @@ macro_rules! dialog_list {
             EditorSearchPrompt(Box<EditorSearchPrompt>),
             EditorSaveAsPrompt(EditorSaveAsPrompt),
             EditorConfirmOverwrite(EditorConfirmOverwrite),
+            ConfirmCloseEditor(ConfirmCloseEditor),
             ViewerSearchPrompt(ViewerSearchPrompt),
             ViewerEncoding(ViewerEncoding),
             // Menus and pickers
