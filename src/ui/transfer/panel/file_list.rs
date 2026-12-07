@@ -107,7 +107,7 @@ fn file_row(
         let f = &res.failed_files[i];
         let cells = [
             t("transfer_row_fail"),
-            f.src.to_string_lossy().into_owned(),
+            f.refused_path().to_string_lossy().into_owned(),
             "-".to_string(),
             f.error.clone(),
         ];

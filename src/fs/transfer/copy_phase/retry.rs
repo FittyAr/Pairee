@@ -21,6 +21,8 @@ pub struct TransferOutcome {
     pub last_error: String,
     /// The last failure was the system refusing permission.
     pub denied: bool,
+    /// The kind of the last failure, when it was an I/O error.
+    pub kind: Option<std::io::ErrorKind>,
     pub retries: u32,
     pub src_hash: Option<String>,
     pub dst_hash: Option<String>,
@@ -65,6 +67,14 @@ fn is_permanent(error: &anyhow::Error) -> bool {
         })
 }
 
+/// The kind of the first I/O error in `error`'s chain.
+fn io_kind(error: &anyhow::Error) -> Option<std::io::ErrorKind> {
+    error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<std::io::Error>())
+        .map(std::io::Error::kind)
+}
+
 /// Runs `attempt` until it succeeds or the job's retries are used up;
 /// `abandon` cleans up after the last failure or a cancellation. `Err` only
 /// when the job is cancelled.
@@ -104,6 +114,7 @@ where
                 outcome.retries += 1;
                 outcome.last_error = e.to_string();
                 outcome.denied = crate::fs::is_permission_denied(&e);
+                outcome.kind = io_kind(&e);
                 if is_permanent(&e) {
                     break;
                 }

@@ -131,10 +131,7 @@ impl<'a> CopyJob<'a> {
         let start = Instant::now();
         let transfer = self.transfer(&src, &dst).await?;
         if !transfer.success {
-            // A local source that opens was read fine: the destination
-            // refused the file.
-            let at_destination =
-                transfer.denied && self.fs.local && std::fs::File::open(&src).is_ok();
+            let at_destination = self.destination_failed(&src, &transfer);
             return self.fail(FailedFile {
                 denied: transfer.denied,
                 at_destination,
@@ -192,9 +189,14 @@ impl<'a> CopyJob<'a> {
         match self.fs.dst.stat(&dst) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Some(dst)),
             // A server that timed out (or refused the lookup) may still
-            // hold a file there: never overwrite it unasked.
+            // hold a file there: never overwrite it unasked. The error is
+            // about the destination (a file where a folder of its path
+            // should be...), so it names the destination.
             Err(e) => {
-                self.fail(failure(src, &dst, e.to_string(), 0))?;
+                self.fail(FailedFile {
+                    at_destination: true,
+                    ..failure(src, &dst, e.to_string(), 0)
+                })?;
                 return Ok(None);
             }
             Ok(_) => {}
@@ -227,6 +229,31 @@ impl<'a> CopyJob<'a> {
             return Ok(None);
         }
         Ok(Some(dst))
+    }
+
+    /// Whether a failed transfer of `src` failed at its destination:
+    /// errors only writing can give (a file where a folder of the path
+    /// should be, a full or read-only volume...), or a refusal or a missing
+    /// path while the local source still opens (it was read fine).
+    fn destination_failed(&self, src: &Path, transfer: &TransferOutcome) -> bool {
+        use std::io::ErrorKind as K;
+        match transfer.kind {
+            Some(
+                K::NotADirectory
+                | K::IsADirectory
+                | K::AlreadyExists
+                | K::DirectoryNotEmpty
+                | K::ReadOnlyFilesystem
+                | K::StorageFull
+                | K::QuotaExceeded
+                | K::FileTooLarge
+                | K::InvalidFilename,
+            ) => true,
+            _ if transfer.denied || transfer.kind == Some(K::NotFound) => {
+                self.fs.local && std::fs::File::open(src).is_ok()
+            }
+            _ => false,
+        }
     }
 
     /// `dst` is the file `src` itself.

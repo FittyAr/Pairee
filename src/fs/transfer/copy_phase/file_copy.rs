@@ -76,6 +76,7 @@ fn copy_link(src: &Path, dst: &Path, options: &TransferOptions) -> TransferOutco
         }
         Err(e) => {
             outcome.denied = e.kind() == io::ErrorKind::PermissionDenied;
+            outcome.kind = Some(e.kind());
             outcome.last_error = t("transfer_link_failed").replacen("{}", &e.to_string(), 1);
         }
     }

@@ -388,6 +388,50 @@ async fn a_stream_copy_never_replaces_a_folder() {
     );
 }
 
+/// A destination below a file ("Not a directory") or with a folder where
+/// the file goes fails at the destination: the failure names the
+/// destination, not the source that was read fine.
+#[tokio::test]
+async fn destination_errors_name_the_destination() {
+    for endpoints in [Endpoints::local(), stream_endpoints()] {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("a.txt");
+        std::fs::write(&src, b"a").unwrap();
+        let file = dir.path().join("conf.txt");
+        std::fs::write(&file, b"not a folder").unwrap();
+        let below_a_file = file.join("sub");
+        let results = run_with(
+            endpoints.clone(),
+            TransferOperation::Copy,
+            std::slice::from_ref(&src),
+            &below_a_file,
+            TransferOptions::default(),
+        )
+        .await;
+        let failed = &results.failed_files[0];
+        assert!(failed.at_destination, "{failed:?}");
+        assert_eq!(failed.refused_path(), failed.dst);
+        assert!(failed.dst.starts_with(&below_a_file), "{failed:?}");
+
+        let out = dir.path().join("out");
+        std::fs::create_dir_all(out.join("a.txt")).unwrap();
+        let options = TransferOptions {
+            conflict_resolution: "overwrite".into(),
+            ..TransferOptions::default()
+        };
+        let results = run_with(
+            endpoints,
+            TransferOperation::Copy,
+            std::slice::from_ref(&src),
+            &out,
+            options,
+        )
+        .await;
+        let failed = &results.failed_files[0];
+        assert_eq!(failed.refused_path(), out.join("a.txt"), "{failed:?}");
+    }
+}
+
 /// QA-04: copied folders keep the modification time of their source
 /// folders, locally and through the adapters; a folder that was already at
 /// the destination keeps its own.
