@@ -99,8 +99,13 @@ async fn main_loop(
             return Ok(());
         }
 
-        // 3. Draw only when dirty / needed (anti-glitch + less TTY load)
-        if state.needs_redraw() {
+        // 3. Draw only when dirty / needed (anti-glitch + less TTY load),
+        // never while a child (sudo, a command) owns the terminal. Taking
+        // it back leaves an empty screen: everything is painted again.
+        if crate::terminal::suspend::take_repaint() {
+            state.redraw.needs_clear = true;
+        }
+        if state.needs_redraw() && !crate::terminal::suspend::child_owns_terminal() {
             // DEC 2026 synchronized update: present clear+frame atomically when supported.
             let mut stdout = io::stdout();
             let _ = stdout.queue(BeginSynchronizedUpdate);
