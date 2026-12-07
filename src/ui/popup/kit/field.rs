@@ -9,7 +9,9 @@ use ratatui::{
 };
 
 /// Spans for a [`TextField`]: the text in `style`, and when `focused` the
-/// grapheme under the cursor (or a trailing space) in `cursor`.
+/// grapheme under the cursor (or a trailing space) in `cursor`. A selected
+/// field shows its whole text in `cursor` (inverted, like a selection)
+/// and no block after it: typing replaces the text rather than adds to it.
 fn field_spans(
     field: &TextField,
     style: Style,
@@ -18,6 +20,13 @@ fn field_spans(
 ) -> Vec<Span<'static>> {
     if !focused {
         return vec![Span::styled(field.text().to_string(), style)];
+    }
+    if field.is_selected() {
+        return vec![
+            Span::styled(field.text().to_string(), cursor),
+            Span::styled(" ", style),
+            Span::styled("", style),
+        ];
     }
     let (before, at, after) = split_at_cursor(field.text(), field.cursor());
     let at = if at.is_empty() { " " } else { at };
@@ -36,6 +45,9 @@ pub fn masked(field: &TextField) -> TextField {
     let before = text[..field.cursor()].graphemes(true).count();
     let mut shown = TextField::new("*".repeat(text.graphemes(true).count()));
     shown.set_cursor(before);
+    if field.is_selected() {
+        shown.select_all();
+    }
     shown
 }
 
@@ -195,6 +207,25 @@ mod tests {
         assert_eq!(text(&spans), "abc ");
         let spans = field_spans(&field, Style::default(), Style::default(), false);
         assert_eq!(text(&spans), "abc");
+    }
+
+    #[test]
+    fn a_selection_is_drawn_inverted_without_a_block_after_it() {
+        use ratatui::style::Color;
+        let style = Style::default().fg(Color::Black);
+        let cursor = Style::default().fg(Color::Red);
+        let mut field = TextField::prefilled("abc");
+        let spans = field_spans(&field, style, cursor, true);
+        assert_eq!((spans[0].content.as_ref(), spans[0].style), ("abc", cursor));
+        assert!(spans[1..].iter().all(|s| s.style == style), "{spans:?}");
+        assert_eq!(text(&spans), "abc ");
+        let spans = field_spans(&field, style, cursor, false);
+        assert_eq!(spans, [Span::styled("abc", style)], "unfocused: plain");
+        assert!(masked(&field).is_selected());
+        field.move_end();
+        let spans = field_spans(&field, style, cursor, true);
+        assert_eq!((spans[0].content.as_ref(), spans[0].style), ("abc", style));
+        assert_eq!((spans[1].content.as_ref(), spans[1].style), (" ", cursor));
     }
 
     fn view_text(field: &TextField, width: usize) -> String {

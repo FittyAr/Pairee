@@ -1,5 +1,6 @@
 use crate::app::state::popup::CreateLinkPrompt;
 use crate::app::state::{AppState, LinkKind, PopupType};
+use crate::app::text_input::TextField;
 use crate::config::localization::t;
 use std::path::Path;
 
@@ -10,7 +11,7 @@ pub fn handle(state: &mut AppState) -> bool {
     {
         state.dialogs.replace(CreateLinkPrompt {
             src: entry.path.clone(),
-            dest_input: entry.name.as_str().into(),
+            dest_input: TextField::prefilled(entry.name.as_str()),
             kind: LinkKind::Symbolic,
         });
     }

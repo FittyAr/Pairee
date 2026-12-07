@@ -217,3 +217,27 @@ their own, shown at their bottom line. The file associations editor:
 | `E` / `e` / `Enter` | Edit the highlighted rule. |
 | `T` / `t` | Mark the rule's open command as a terminal program, or not. |
 | `D` / `d` / `Delete` | Delete the highlighted rule. |
+
+Text fields (names, paths, masks, searches...) edit the same way in every
+dialog:
+
+| Key | Action |
+| :--- | :--- |
+| `←` / `→`, `Home` / `End` | Move the cursor. |
+| `Backspace` / `Delete` | Delete the character before / under the cursor. |
+| `Ctrl+A` | Select the whole text. |
+| `Ctrl+U` / `Ctrl+K` | Delete from the cursor to the start / to the end. |
+| `Ctrl+W` | Delete the previous word, back to a space (as in a shell). |
+| `Ctrl+Backspace` | Delete the previous word or path component. |
+| `Alt+D` / `Ctrl+Delete` | Delete the next word or path component. |
+| `Ctrl+V` | Paste. |
+
+A proposed value (the destination of Copy and Move, the name of a new
+archive or link, *Save as*, the text to find in the editor) opens selected:
+the first character typed replaces it, and with a selection `Backspace` or
+any deleting key removes it all; an arrow, `Home` or `End` keeps it and
+moves the cursor. A dialog's own keys come first: `Ctrl+A` switches to
+amend in the commit message and `Ctrl+U` includes untracked files in the
+stash name. Terminals without the kitty keyboard protocol send
+`Ctrl+Backspace` as `Ctrl+H`; use `Ctrl+W` there. On the command line under
+the panels, `Ctrl` letters stay the panels' shortcuts.

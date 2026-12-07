@@ -222,3 +222,28 @@ asociaciones de archivos:
 | `E` / `e` / `Enter` | Editar la regla marcada. |
 | `T` / `t` | Marcar el comando de apertura de la regla como programa de terminal, o no. |
 | `D` / `d` / `Supr` | Borrar la regla marcada. |
+
+Los campos de texto (nombres, rutas, máscaras, búsquedas...) se editan igual
+en todos los diálogos:
+
+| Tecla | Acción |
+| :--- | :--- |
+| `←` / `→`, `Inicio` / `Fin` | Mover el cursor. |
+| `Retroceso` / `Supr` | Borrar el carácter anterior / bajo el cursor. |
+| `Ctrl+A` | Seleccionar todo el texto. |
+| `Ctrl+U` / `Ctrl+K` | Borrar desde el cursor hasta el principio / hasta el final. |
+| `Ctrl+W` | Borrar la palabra anterior, hasta un espacio (como en una shell). |
+| `Ctrl+Retroceso` | Borrar la palabra o el componente de ruta anterior. |
+| `Alt+D` / `Ctrl+Supr` | Borrar la palabra o el componente de ruta siguiente. |
+| `Ctrl+V` | Pegar. |
+
+Un valor propuesto (el destino de Copiar y Mover, el nombre de un archivo
+comprimido o de un enlace nuevo, *Guardar como*, el texto a buscar en el
+editor) se abre seleccionado: el primer carácter que se escribe lo
+reemplaza, y con una selección `Retroceso` o cualquier tecla de borrado lo
+quita entero; una flecha, `Inicio` o `Fin` lo conserva y mueve el cursor.
+Las teclas propias de un diálogo van primero: `Ctrl+A` pasa a enmendar en
+el mensaje de commit y `Ctrl+U` incluye los archivos sin seguimiento en el
+nombre del stash. Las terminales sin el protocolo de teclado de kitty envían
+`Ctrl+Retroceso` como `Ctrl+H`; ahí usa `Ctrl+W`. En la línea de comandos
+bajo los paneles, las letras con `Ctrl` siguen siendo atajos de los paneles.

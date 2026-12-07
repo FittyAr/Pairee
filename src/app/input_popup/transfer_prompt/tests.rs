@@ -50,6 +50,8 @@ fn rows_wrap_and_buttons_cycle() {
 #[test]
 fn input_row_edits_text_and_other_rows_toggle() {
     let mut state = open(TransferPromptOp::Copy);
+    // End keeps the proposed destination and edits after it.
+    press(&mut state, KeyCode::End).unwrap();
     press(&mut state, KeyCode::Char('/')).unwrap();
     press(&mut state, KeyCode::Char('x')).unwrap();
     press(&mut state, KeyCode::Left).unwrap();
@@ -60,6 +62,17 @@ fn input_row_edits_text_and_other_rows_toggle() {
     assert_eq!(prompt(&state).already_existing, 1);
     press(&mut state, KeyCode::Char('q')).unwrap();
     assert_eq!(prompt(&state).input.text(), "dstx");
+}
+
+/// The proposed destination is selected: the first character typed
+/// replaces it instead of being added to it.
+#[test]
+fn typing_replaces_the_proposed_destination() {
+    let mut state = open(TransferPromptOp::Copy);
+    assert!(prompt(&state).input.is_selected());
+    press(&mut state, KeyCode::Char('/')).unwrap();
+    press(&mut state, KeyCode::Char('b')).unwrap();
+    assert_eq!(prompt(&state).input.text(), "/b");
 }
 
 #[test]

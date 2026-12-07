@@ -89,7 +89,7 @@ impl CopyMovePromptState {
         Self {
             op,
             endpoints: None,
-            input: TextField::new(input),
+            input: TextField::prefilled(input),
             src_paths,
             dest_dir,
             cursor_idx: 0,

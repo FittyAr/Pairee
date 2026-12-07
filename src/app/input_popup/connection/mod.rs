@@ -76,8 +76,11 @@ pub fn handle(
         KeyCode::BackTab => prompt.cursor_idx = wrap_prev(row, Prompt::ROW_COUNT),
         KeyCode::Enter => actions::handle_enter(state, context),
         KeyCode::Esc => state.dialogs.clear(),
-        // Only digits go into the port.
-        KeyCode::Char(c) if row == ConnectionField::Port.row() && !c.is_ascii_digit() => {}
+        // Only digits go into the port (editing chords such as Ctrl+U still work).
+        KeyCode::Char(c)
+            if row == ConnectionField::Port.row()
+                && !c.is_ascii_digit()
+                && !TextField::is_command_key(&key) => {}
         _ => match prompt.text_field_at(row) {
             Some(field) => {
                 if !field.handle_key(&key).consumed() {

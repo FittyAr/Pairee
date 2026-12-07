@@ -9,6 +9,7 @@ use crate::app::state::popup::ConfirmDiscardEditorChanges;
 use crate::app::state::popup::ConfirmReload;
 use crate::app::state::popup::EditorSaveAsPrompt;
 use crate::app::state::{AppState, PopupType};
+use crate::app::text_input::TextField;
 use crate::keybindings::screens::EditorAction;
 
 /// Runs `command` on the active editor.
@@ -44,9 +45,9 @@ pub(super) fn run(
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            state
-                .dialogs
-                .replace(EditorSaveAsPrompt { input: name.into() });
+            state.dialogs.replace(EditorSaveAsPrompt {
+                input: TextField::prefilled(name),
+            });
         }
         E::Save => {
             save_active_editor(state, None, false);

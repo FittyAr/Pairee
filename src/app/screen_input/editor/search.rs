@@ -29,7 +29,7 @@ pub(super) fn open_dialog(state: &mut AppState, replace: bool) {
         TextField::new(text)
     });
     let prompt = EditorSearchPrompt {
-        query: TextField::new(query),
+        query: TextField::prefilled(query),
         replacement,
         options: last.map(|s| s.options).unwrap_or_default(),
         cursor_idx: 0,
