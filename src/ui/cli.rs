@@ -38,12 +38,44 @@ pub fn render_cli(f: &mut Frame, area: Rect, state: &AppState, context: &AppCont
         text_style.add_modifier(Modifier::REVERSED),
         editing,
     ));
+    let used: usize = spans.iter().map(|s| display_width(&s.content)).sum();
+    if !editing && let Some(hint) = commands_hint(context) {
+        // Right-aligned, only where it fits after the prompt.
+        let room = width.saturating_sub(used);
+        let hint_width = display_width(&hint);
+        if room >= hint_width + 2 {
+            spans.push(Span::raw(" ".repeat(room - hint_width)));
+            spans.push(Span::styled(hint, Style::default().fg(theme.ui.muted)));
+        }
+    }
     let paragraph = Paragraph::new(Line::from(spans)).style(Style::default().bg(theme.cli_bg));
     f.render_widget(paragraph, area);
     crate::ui::hit::register(
         area,
         crate::ui::hit::HitTarget::Action(crate::keybindings::Action::FocusCli),
     );
+}
+
+/// In presets whose letters are commands (Neovim, yazi) the idle command
+/// line says how to reach it, the command palette and the key list, with
+/// the keys of the keymap (`! command line · : palette · g ? keys`).
+fn commands_hint(context: &AppContext) -> Option<String> {
+    use crate::keybindings::Action;
+    use crate::keybindings::options::TypingMode;
+    let resolver = &context.resolver;
+    if resolver.options().typing != TypingMode::Commands {
+        return None;
+    }
+    let key = |action| resolver.key_for_action(action);
+    let cli = key(Action::FocusCli)?;
+    let palette = key(Action::CommandPalette)?;
+    let keys = key(Action::WhichKey)?;
+    Some(
+        t("cli_commands_hint")
+            .replace("{cli}", cli)
+            .replace("{palette}", palette)
+            .replace("{keys}", keys),
+    )
 }
 
 /// Screens and clipboard indicators, the active folder and the shell sign.

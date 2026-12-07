@@ -76,7 +76,9 @@ Changes are saved at once and work immediately. The **command palette**
 - **Letters** do what your old program did with them: in Norton they type
   into the command line, in Standard they jump to the file whose name starts
   with them, and in Neovim and yazi they are commands (a letter without a
-  command does nothing; `!`, `;` or `:` open the command line).
+  command does nothing; `!`, `;` or `:` open the command line). There the
+  empty command line names, at its right, the keys of the command line, the
+  command palette and the shortcuts list (Neovim: `!`, `:`, `Space ?`).
 - **Quick search** (Norton): `Alt` + a letter searches by name; keep typing,
   `↑`/`↓` move between matches, `Esc` closes.
 - **Contexts**: the panels, the editor, the viewer and the lists in dialogs

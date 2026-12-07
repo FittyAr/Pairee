@@ -76,7 +76,9 @@ su tecla.
 - **Las letras** hacen lo que hacían en tu programa: en Norton escriben en la
   línea de comandos, en Estándar saltan al archivo cuyo nombre empieza así, y
   en Neovim y yazi son comandos (una letra sin comando no hace nada; `!`, `;`
-  o `:` abren la línea de comandos).
+  o `:` abren la línea de comandos). Ahí la línea de comandos vacía muestra,
+  a su derecha, las teclas de la línea de comandos, la paleta de comandos y
+  la lista de atajos (Neovim: `!`, `:`, `Espacio ?`).
 - **Búsqueda rápida** (Norton): `Alt` y una letra busca por nombre; sigue
   escribiendo, `↑`/`↓` pasan de una coincidencia a otra, `Esc` cierra.
 - **Contextos**: los paneles, el editor, el visor y las listas de los diálogos

@@ -4,6 +4,7 @@
 
 ### Improved
 
+- Neovim and yazi presets: the empty command line names, at its right, the keys that open the command line, the command palette and the shortcuts list (Neovim: `! command line · : palette · Space ? keys`), and the Neovim description in the first-run preset chooser mentions `:` and `!`.
 - Clock (Settings › Interface): with the menu bar hidden it is shown over the top-right corner of the panels, as in Far, instead of only while a menu is open. It shows hours and minutes and now moves on by itself; before, the time (with seconds) changed only when something else repainted the screen.
 - File information (`Ctrl+L` in Norton, `K` in Neovim, `i` in yazi): the key that opens the window closes it again, and its last line names that key with `Enter` / `Esc`.
 - Quick filter: the panel title shows it while it is on (`[quick: rep]`), and `Esc` in its prompt now clears it, also a filter kept earlier with `Enter`, instead of bringing back the previous one. It still dims the entries it does not match and lists its matches first, as the help now describes.

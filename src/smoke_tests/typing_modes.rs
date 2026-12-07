@@ -53,3 +53,33 @@ fn commands_mode_ignores_unbound_letters_until_the_line_is_focused() {
     h.text("x");
     assert!(h.state.cli.field.is_empty());
 }
+
+/// Where letters are commands (Neovim, yazi), the idle command line says
+/// which keys open it, the command palette and the key list; Norton's
+/// command line, which takes the letters, does not need it.
+#[test]
+fn the_idle_command_line_names_its_keys_where_letters_are_commands() {
+    let hint = |cli: &str, palette: &str, keys: &str| {
+        crate::config::localization::t("cli_commands_hint")
+            .replace("{cli}", cli)
+            .replace("{palette}", palette)
+            .replace("{keys}", keys)
+    };
+    let mut h = Harness::builder().keymap("neovim").size(140, 30).build();
+    h.reread();
+    let keys = h
+        .ctx
+        .resolver
+        .key_for_action(crate::keybindings::Action::WhichKey)
+        .unwrap()
+        .to_string();
+    let neovim = hint("!", ":", &keys);
+    h.assert_screen(neovim.trim_end());
+    // Typing on the line hides it.
+    h.keys("!");
+    h.assert_no_screen(neovim.trim_end());
+
+    let mut h = Harness::builder().keymap("norton").size(140, 30).build();
+    h.reread();
+    h.assert_no_screen(" palette ");
+}
