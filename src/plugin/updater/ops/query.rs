@@ -21,7 +21,13 @@ pub async fn list_installed(
     let lock = try_read_lockfile()?;
     let mut report = Report::default();
     report.line("Installed Plugins:");
-    if lock.plugins.is_empty() {
+    let plugins_dir = crate::config::paths::get_config_dir().join("plugins");
+    let by_hand: Vec<(String, std::path::PathBuf)> =
+        crate::plugin::load_options::plugin_folders(&plugins_dir)
+            .into_iter()
+            .filter(|(name, _)| !lock.plugins.contains_key(name))
+            .collect();
+    if lock.plugins.is_empty() && by_hand.is_empty() {
         report.line("  (none)");
         return Ok(report);
     }
@@ -55,6 +61,23 @@ pub async fn list_installed(
         report.line(format!(
             "  - {name} v{}{pin_str}{trusted_str}{disabled_str}{blocked_str}{update_str}",
             info.version
+        ));
+    }
+    // Copied into the plugins folder by hand: loaded, but not from the
+    // registry (never updated) and not in plugins.lock.
+    for (name, dir) in by_hand {
+        let version = crate::plugin::loader::PluginManifest::read_from_dir(&dir)
+            .map_or_else(|| "?".to_string(), |m| m.version);
+        let trusted_str = match plugins.get(&name) {
+            Some(p) if p.trusted => " [TRUSTED]",
+            _ => " [UNTRUSTED]",
+        };
+        let disabled_str = match plugins.get(&name) {
+            Some(p) if !p.enabled => " [DISABLED]",
+            _ => "",
+        };
+        report.line(format!(
+            "  - {name} v{version} [BY HAND, not in plugins.lock]{trusted_str}{disabled_str}"
         ));
     }
     Ok(report)

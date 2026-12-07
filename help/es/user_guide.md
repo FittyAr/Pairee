@@ -151,6 +151,7 @@ La ventana emergente presenta dos pestañas principales entre las que puedes cam
 Muestra una lista con todos los plugins que se han cargado y están instalados localmente.
 
 ##### Indicadores de Estado (Badges):
+* **`[M]` (Copiado a mano):** La carpeta del plugin se copió a mano en la carpeta de plugins (como indica la sección "Probar tu complemento localmente" de la guía de plugins), así que no está en `plugins.lock`. Se carga como cualquier otro plugin, empieza como no confiable (aislado) hasta que le dé confianza con `t`, y se puede activar, desactivar y desinstalar; no tiene origen en el registro, así que no se puede anclar y nunca se actualiza (`p` y `u` lo explican). Pairee no lo agrega a `plugins.lock`: ese archivo sólo lista lo que Pairee instaló y verificó con hashes, y `pairee plugin verify` sigue informando esas carpetas como nunca verificadas.
 * **`[P]` (Pinned):** El plugin está anclado a su versión actual. No se actualizará de manera automática al ejecutar actualizaciones globales.
 * **`[T]` (Trusted):** El plugin tiene permisos de ejecución extendidos ("Modo de Confianza"). Los plugins que no muestran esta etiqueta se ejecutan en modo estrictamente restringido (sandbox), sin acceso a la red ni a comandos arbitrarios del sistema operativo.
 * **`[-]` (Desactivado):** El plugin está instalado pero no se carga; no se ejecuta nada de su código ni de sus hooks.
@@ -166,7 +167,7 @@ Los cambios de confianza, activación y Modo Seguro se guardan y se aplican al i
 * **`p` / `P`:** Ancla (Pin) o desancla la versión actual del plugin en `plugins.lock`.
 * **`u`:** Actualiza el plugin seleccionado a la versión más reciente en segundo plano. Recibirás una notificación en la parte superior cuando finalice.
 * **`U`:** Actualiza todos los plugins instalados (que no estén anclados) de forma masiva en segundo plano.
-* **`Del` / `d` / `D`:** Desinstala por completo el plugin seleccionado y lo elimina de tu disco.
+* **`Del` / `d` / `D`:** Desinstala por completo el plugin seleccionado y lo elimina de tu disco. Si la carpeta del plugin es un enlace (una copia en desarrollo enlazada en la carpeta de plugins), sólo se borra el enlace.
 
 ---
 

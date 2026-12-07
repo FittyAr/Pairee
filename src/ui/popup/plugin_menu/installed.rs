@@ -55,9 +55,10 @@ pub fn render_installed(f: &mut Frame, pane: &Pane, menu: &PluginMenuState) {
     render_details(f, pane, detail_lines);
 }
 
-/// `name vX [P][T|U][off][▲]` row: pinned, trusted/untrusted, disabled,
-/// update available.
+/// `name vX [M][P][T|U][off][▲]` row: copied by hand, pinned,
+/// trusted/untrusted, disabled, update available.
 fn plugin_item(pane: &Pane, plugin: &InstalledPlugin, selected: bool) -> ListItem<'static> {
+    let manual_badge = if plugin.manual { " [M]" } else { "" };
     let pin_badge = if plugin.pinned { " [P]" } else { "" };
     let off_badge = if plugin.enabled { "" } else { " [-]" };
     let trust_badge = if plugin.trusted { " [T]" } else { " [U]" };
@@ -68,8 +69,14 @@ fn plugin_item(pane: &Pane, plugin: &InstalledPlugin, selected: bool) -> ListIte
     };
     ListItem::new(Line::from(vec![Span::styled(
         format!(
-            "  {} v{}{}{}{}{}",
-            plugin.name, plugin.version, pin_badge, trust_badge, off_badge, update_badge
+            "  {} v{}{}{}{}{}{}",
+            plugin.name,
+            plugin.version,
+            manual_badge,
+            pin_badge,
+            trust_badge,
+            off_badge,
+            update_badge
         ),
         row_style(pane, selected),
     )]))
@@ -132,6 +139,15 @@ fn plugin_details(pane: &Pane, plugin: &InstalledPlugin) -> Vec<Line<'static>> {
         field_line(pane, "plugin_detail_version", plugin.version.clone()),
         field_line(
             pane,
+            "plugin_detail_source",
+            pick(
+                plugin.manual,
+                "plugin_detail_source_manual",
+                "plugin_detail_source_lock",
+            ),
+        ),
+        field_line(
+            pane,
             "plugin_detail_trust",
             pick(
                 plugin.trusted,
@@ -192,6 +208,11 @@ fn plugin_details(pane: &Pane, plugin: &InstalledPlugin) -> Vec<Line<'static>> {
                 ),
             ])
         }
+        None if plugin.manual => field_line(
+            pane,
+            "plugin_detail_update_status",
+            t("plugin_detail_update_manual"),
+        ),
         None => field_line(
             pane,
             "plugin_detail_update_status",

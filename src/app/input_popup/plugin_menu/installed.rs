@@ -55,14 +55,24 @@ pub fn uninstall(state: &mut AppState, context: &mut AppContext, name: &str) {
     }
 }
 
+/// Keys of the Installed tab; returns a message to show over the manager.
 pub fn handle_installed(
     key: KeyEvent,
     context: &mut AppContext,
     cursor_idx: &mut usize,
     installed: &mut Vec<crate::plugin::installed::InstalledPlugin>,
-) {
+) -> Option<PopupType> {
     if list_key(ListKeys::ARROWS_VIM, key.code, cursor_idx, installed.len()) == ListKey::Moved {
-        return;
+        return None;
+    }
+    // A plugin copied by hand has no lockfile entry and no registry source.
+    let manual = installed.get(*cursor_idx).filter(|p| p.manual);
+    if let (Some(plugin), KeyCode::Char('p' | 'P' | 'u')) = (manual, key.code) {
+        return Some(PopupType::info(t("plugin_manual_no_registry").replacen(
+            "{}",
+            &plugin.name,
+            1,
+        )));
     }
     match key.code {
         KeyCode::Char('t') | KeyCode::Char('T') => {
@@ -123,6 +133,7 @@ pub fn handle_installed(
         }
         _ => {}
     }
+    None
 }
 
 /// The uninstall key (`d` / `D` / Del) asks [`ConfirmUninstallPlugin`] for

@@ -691,7 +691,7 @@ En el Gestor de Complementos (pestaña Instalados) `c` o Enter abre los ajustes 
 ## 14. Probar tu Complemento Localmente
 
 1. **Coloca la carpeta de tu complemento** bajo `~/.config/FittyAr/Pairee/plugins/<nombre>.pairee/`; el `name` del manifiesto debe ser `<nombre>`.
-2. **Regístralo** en `config.toml` (hace falta para `trusted = true`; un complemento sin registrar carga como no confiable).
+2. **Dale confianza si la necesita**: carga como no confiable (aislado). Aparece en la pestaña *Instalados* del Administrador de Plugins marcado `[M]` (copiado a mano), donde `t` le da confianza y `e` lo activa o desactiva; `trusted = true` bajo `[plugins.<nombre>]` en `config.toml` hace lo mismo. No se agrega a `plugins.lock`, así que nunca se actualiza desde el registro.
 3. Ejecuta Pairee y revisa los registros en `~/.cache/FittyAr/Pairee/app.log` para ver los eventos de ejecución. Los errores de Lua indican el archivo y la línea de donde vienen: `<nombre>/main.lua:12:`, o `<nombre>/lib/util.lua:3:` para un módulo cargado con `require`.
 
 ---

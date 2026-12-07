@@ -10,24 +10,14 @@ use crate::plugin::updater::report::Report;
 use crate::plugin::updater::trust::RegistryTrust;
 
 /// The `.pairee` folders of the plugins directory that the lockfile does
-/// not list.
+/// not list (the plugins Pairee loads without having installed them).
 fn unlocked_folders(lock: &crate::plugin::updater::types::PluginsLock) -> Vec<String> {
     let plugins_dir = crate::config::paths::get_config_dir().join("plugins");
-    let Ok(entries) = std::fs::read_dir(plugins_dir) else {
-        return Vec::new();
-    };
-    let mut folders: Vec<String> = entries
-        .filter_map(std::result::Result::ok)
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|folder| {
-            folder
-                .strip_suffix(".pairee")
-                .is_some_and(|name| !lock.plugins.contains_key(name))
-        })
-        .collect();
-    folders.sort();
-    folders
+    crate::plugin::load_options::plugin_folders(&plugins_dir)
+        .into_iter()
+        .filter(|(name, _)| !lock.plugins.contains_key(name))
+        .map(|(name, _)| format!("{name}.pairee"))
+        .collect()
 }
 
 /// Updates `name`, or every non-pinned plugin with a newer registry
@@ -106,18 +96,28 @@ pub async fn update(name: Option<&str>, trust: &RegistryTrust) -> anyhow::Result
 
 /// Uninstalls `name`: its folder, its lockfile entry, its data folder and
 /// its `config.toml` entries (a leftover `trusted = true` would silently
-/// trust a different plugin installed under that name later).
+/// trust a different plugin installed under that name later). A plugin
+/// copied into the plugins folder by hand (not in the lockfile) is removed
+/// the same way; when its folder is a link, only the link goes.
 pub fn remove(name: &str) -> anyhow::Result<Report> {
     validate_identifier("name", name)?;
     let mut lock = try_read_lockfile()?;
-    if lock.plugins.remove(name).is_none() {
+    let plugins_dir = crate::config::paths::get_installed_plugin_dir(name);
+    let locked = lock.plugins.remove(name).is_some();
+    let is_link = plugins_dir
+        .symlink_metadata()
+        .is_ok_and(|m| m.file_type().is_symlink());
+    if !locked && !plugins_dir.is_dir() {
         anyhow::bail!("Plugin '{}' is not installed", name);
     }
-    let plugins_dir = crate::config::paths::get_installed_plugin_dir(name);
-    if plugins_dir.exists() {
-        std::fs::remove_dir_all(plugins_dir)?;
+    if is_link {
+        remove_link(&plugins_dir)?;
+    } else if plugins_dir.exists() {
+        std::fs::remove_dir_all(&plugins_dir)?;
     }
-    write_lockfile(&lock)?;
+    if locked {
+        write_lockfile(&lock)?;
+    }
     let mut report = Report::default();
     for data_dir in [
         crate::config::paths::get_plugin_data_dir(name),
@@ -135,6 +135,13 @@ pub fn remove(name: &str) -> anyhow::Result<Report> {
     }
     report.line(format!("Removed plugin '{name}'."));
     Ok(report)
+}
+
+/// Removes the link `path` (to a folder) itself, never what it points to.
+fn remove_link(path: &std::path::Path) -> std::io::Result<()> {
+    // A link to a folder is removed as a file on Unix and as a folder on
+    // Windows (directory symbolic links and junctions).
+    std::fs::remove_file(path).or_else(|_| std::fs::remove_dir(path))
 }
 
 pub fn pin(name: &str, pinned: bool) -> anyhow::Result<Report> {
@@ -218,5 +225,76 @@ pub async fn verify(trust: &RegistryTrust) -> anyhow::Result<Report> {
         Ok(report)
     } else {
         anyhow::bail!("{report}\nIntegrity verification failed for one or more plugins.")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hand_copied(name: &str) -> std::path::PathBuf {
+        let dir = crate::config::paths::get_installed_plugin_dir(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("main.lua"), "return {}").unwrap();
+        dir
+    }
+
+    /// A plugin copied by hand (not in the lockfile) uninstalls like an
+    /// installed one: folder, data and trust go, the lockfile stays as it was.
+    #[test]
+    fn a_plugin_copied_by_hand_can_be_uninstalled() {
+        let root = tempfile::tempdir().unwrap();
+        let _redirect = crate::config::paths::test_root::redirect(root.path());
+        let dir = hand_copied("by-hand");
+        let data = crate::config::paths::get_plugin_data_dir("by-hand");
+        std::fs::create_dir_all(&data).unwrap();
+        let mut config = crate::config::AppConfig::default();
+        crate::plugin::manager::toggles::flip(
+            &mut config,
+            "by-hand",
+            crate::plugin::manager::toggles::PluginToggle::Trust,
+        );
+        remove("by-hand").unwrap();
+        assert!(!dir.exists() && !data.exists());
+        let saved = crate::config::AppConfig::load_or_create().unwrap();
+        assert!(
+            !saved.settings.plugins.contains_key("by-hand"),
+            "trust forgotten"
+        );
+        assert!(
+            !crate::config::paths::get_config_dir()
+                .join("plugins.lock")
+                .exists(),
+            "no lockfile written for it"
+        );
+        assert!(remove("by-hand").is_err(), "gone now");
+        assert!(remove("never-there").is_err());
+    }
+
+    /// A plugin folder that is a link (a development copy linked into the
+    /// plugins folder) loses only the link: the sources stay.
+    #[cfg(unix)]
+    #[test]
+    fn uninstalling_a_linked_plugin_keeps_its_sources() {
+        let root = tempfile::tempdir().unwrap();
+        let _redirect = crate::config::paths::test_root::redirect(root.path());
+        let sources = root.path().join("dev").join("linked");
+        std::fs::create_dir_all(&sources).unwrap();
+        std::fs::write(sources.join("main.lua"), "return {}").unwrap();
+        let link = crate::config::paths::get_installed_plugin_dir("linked");
+        std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(&sources, &link).unwrap();
+        remove("linked").unwrap();
+        assert!(link.symlink_metadata().is_err(), "the link is gone");
+        assert!(sources.join("main.lua").exists(), "the sources are kept");
+    }
+
+    #[test]
+    fn verify_lists_plugins_copied_by_hand() {
+        let root = tempfile::tempdir().unwrap();
+        let _redirect = crate::config::paths::test_root::redirect(root.path());
+        hand_copied("by-hand");
+        let lock = crate::plugin::updater::types::PluginsLock::default();
+        assert_eq!(unlocked_folders(&lock), ["by-hand.pairee"]);
     }
 }

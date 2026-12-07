@@ -79,7 +79,17 @@ pub fn handle(
         return Err(());
     };
     match menu.active_tab {
-        0 => installed::handle_installed(key, context, &mut menu.cursor_idx, &mut menu.installed),
+        0 => {
+            let message = installed::handle_installed(
+                key,
+                context,
+                &mut menu.cursor_idx,
+                &mut menu.installed,
+            );
+            if let Some(message) = message {
+                state.dialogs.push(message);
+            }
+        }
         1 => search::handle_search(
             key,
             installed::registry_trust(context),

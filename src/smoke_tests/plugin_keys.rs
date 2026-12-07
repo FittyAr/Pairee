@@ -118,3 +118,41 @@ fn plugin_notifications_honour_their_level() {
         h.assert_screen(&format!("Demo: {level} text"));
     }
 }
+
+/// A plugin copied into the plugins folder by hand shows in the Plugin
+/// Manager marked `[M]`, untrusted; it can be trusted and uninstalled, and
+/// pin / update explain why they do not apply to it.
+#[test]
+fn plugins_copied_by_hand_show_in_the_manager() {
+    use crate::app::state::popup::{InfoMessage, PluginMenuState};
+    let mut h = Harness::new();
+    let dir = crate::config::paths::get_installed_plugin_dir("by-hand");
+    std::fs::create_dir_all(&dir).expect("plugin dir");
+    std::fs::write(
+        dir.join("manifest.toml"),
+        "name = \"by-hand\"\nversion = \"0.3.0\"\n",
+    )
+    .expect("manifest");
+    let installed = crate::app::input_popup::plugin_menu::reload_installed_plugins(&h.ctx, &None);
+    h.state.dialogs.replace(PluginMenuState {
+        installed,
+        ..Default::default()
+    });
+    h.assert_screen("by-hand v0.3.0 [M] [U]");
+    h.assert_screen("Copied into the plugins folder by hand");
+
+    h.keys("t");
+    assert!(h.ctx.config.settings.plugins["by-hand"].trusted);
+    h.assert_screen("by-hand v0.3.0 [M] [T]");
+
+    h.keys("p");
+    let shown = h.state.dialogs.top_as::<InfoMessage>().map(|m| m.0.clone());
+    assert!(shown.is_some_and(|m| m.contains("by hand")));
+    h.keys("Esc");
+
+    h.keys("d Enter");
+    assert!(!dir.exists());
+    let menu = h.state.dialogs.top_as::<PluginMenuState>().expect("open");
+    assert!(menu.installed.is_empty());
+    assert!(!h.ctx.config.settings.plugins.contains_key("by-hand"));
+}

@@ -117,6 +117,30 @@ pub struct PlannedPlugin {
     pub options: PluginLoadOptions,
 }
 
+/// Every plugin folder under `plugins_dir` (a folder, or a link to one,
+/// named `<name>.pairee`) as `(name, folder)`, sorted by name: what Pairee
+/// loads, whether it is in `plugins.lock` or was copied there by hand.
+pub fn plugin_folders(plugins_dir: &Path) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = std::fs::read_dir(plugins_dir) else {
+        return Vec::new();
+    };
+    let mut folders: Vec<(String, PathBuf)> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .filter_map(|dir| {
+            let name = dir
+                .file_name()?
+                .to_str()?
+                .strip_suffix(".pairee")?
+                .to_string();
+            Some((name, dir))
+        })
+        .collect();
+    folders.sort();
+    folders
+}
+
 /// The enabled plugins under `plugins_dir` (folders named `<name>.pairee`),
 /// with the options `config` gives them. Empty when plugins are off.
 pub fn load_plan(config: &AppConfig, plugins_dir: &Path) -> Vec<PlannedPlugin> {
@@ -124,27 +148,19 @@ pub fn load_plan(config: &AppConfig, plugins_dir: &Path) -> Vec<PlannedPlugin> {
         return Vec::new();
     }
     let secure_mode = effective_secure_mode(config);
-    let Ok(entries) = std::fs::read_dir(plugins_dir) else {
-        return Vec::new();
-    };
-    let mut plan: Vec<PlannedPlugin> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.is_dir())
-        .filter_map(|dir| {
-            let folder = dir.file_name()?.to_str()?.to_string();
-            let name = folder.strip_suffix(".pairee")?;
-            if !is_enabled(&config.settings, name) {
+    plugin_folders(plugins_dir)
+        .into_iter()
+        .filter_map(|(name, dir)| {
+            if !is_enabled(&config.settings, &name) {
                 tracing::info!("Plugin {name} is disabled; not loading it");
                 return None;
             }
-            let mut options = PluginLoadOptions::from_settings(name, &config.settings, secure_mode);
+            let mut options =
+                PluginLoadOptions::from_settings(&name, &config.settings, secure_mode);
             options.host = HostSnapshot::of(config);
             Some(PlannedPlugin { dir, options })
         })
-        .collect();
-    plan.sort_by(|a, b| a.options.name.cmp(&b.options.name));
-    plan
+        .collect()
 }
 
 #[cfg(test)]

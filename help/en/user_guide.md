@@ -151,6 +151,7 @@ The popup modal consists of two main tabs, which you can cycle through by pressi
 Lists all plugins currently loaded and active in your local Pairee setup.
 
 ##### Status Badges:
+* **`[M]` (Copied by hand):** The plugin folder was copied into the plugins folder by hand (as the plugin guide's "Testing your plugin locally" describes), so it is not in `plugins.lock`. It loads like any other plugin, starts untrusted (sandboxed) until you trust it with `t`, and can be enabled, disabled and uninstalled; it has no registry source, so it cannot be pinned and is never updated (`p` and `u` say so). Pairee does not add it to `plugins.lock`: that file only lists what Pairee installed and hashed, and `pairee plugin verify` keeps reporting such folders as never verified.
 * **`[P]` (Pinned):** The plugin version is pinned. It will not be automatically updated when running global batch updates.
 * **`[T]` (Trusted):** The plugin has been granted extended system permissions ("Trust Mode"). Untagged plugins run inside a strict sandbox without network or raw terminal command execution access.
 * **`[-]` (Disabled):** The plugin is installed but not loaded; none of its code or hooks run.
@@ -166,7 +167,7 @@ Trust, enable and Secure Mode changes are saved and applied at once: Pairee relo
 * **`p` / `P`:** Toggle version pinning in `plugins.lock`.
 * **`u`:** Update the selected plugin to the latest version in the background. A notification toast will display at the top once complete.
 * **`U`:** Update all unpinned plugins in a batch background operation.
-* **`Del` / `d` / `D`:** Uninstall and permanently delete the selected plugin from your storage.
+* **`Del` / `d` / `D`:** Uninstall and permanently delete the selected plugin from your storage. For a plugin folder that is a link (a development copy linked into the plugins folder), only the link is removed.
 
 ---
 

@@ -682,7 +682,7 @@ In the Plugin Manager (Installed tab) `c` or Enter opens the plugin's settings (
 ## 14. Testing Your Plugin Locally
 
 1. **Place your plugin** folder under `~/.config/FittyAr/Pairee/plugins/<name>.pairee/`; the manifest `name` must be `<name>`.
-2. **Register it** in `config.toml` (needed for `trusted = true`; an unregistered plugin loads untrusted).
+2. **Trust it if it needs to**: it loads untrusted (sandboxed). It shows in the Plugin Manager's *Installed* tab marked `[M]` (copied by hand), where `t` trusts it and `e` enables or disables it; `trusted = true` under `[plugins.<name>]` in `config.toml` does the same. It is not added to `plugins.lock`, so it is never updated from the registry.
 3. Run Pairee and check the logs in `~/.cache/FittyAr/Pairee/app.log` for execution events. Lua errors there name the file and line they come from: `<name>/main.lua:12:`, or `<name>/lib/util.lua:3:` for a module loaded with `require`.
 
 ---
