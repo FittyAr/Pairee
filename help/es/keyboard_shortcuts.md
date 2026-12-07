@@ -59,7 +59,11 @@ que no tienen tecla y los de tus plugins. Marcas delante de cada fila:
 
 Los cambios se guardan al instante y funcionan enseguida. La **paleta de
 comandos** (`Ctrl+Shift+P`, `Ctrl+Alt+P`, `:` en Neovim) lista cada acción con
-su tecla.
+su tecla. Al escribir se filtra por nombre o id: cada palabra escrita debe
+aparecer, primero donde empieza una palabra (`elim` → *Eliminar*), después
+dentro de una palabra y después letra por letra al comienzo de las palabras
+(`crp` → *Copiar ruta al portapapeles*); letras sueltas repartidas por palabras sin relación no
+cuentan.
 
 ---
 

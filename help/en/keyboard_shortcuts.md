@@ -60,6 +60,10 @@ that have no key and those of your plugins. Marks before a row:
 
 Changes are saved at once and work immediately. The **command palette**
 (`Ctrl+Shift+P`, `Ctrl+Alt+P`, `:` in Neovim) lists every action with its key.
+Typing filters it by name or id: every word you type must be found, first
+where a word starts (`del` → *Delete*), then inside a word, then letter by
+letter at word starts (`cpth` → *Copy path*); letters scattered through
+unrelated words do not match.
 
 ---
 
