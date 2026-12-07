@@ -220,7 +220,7 @@ pub fn changes_attributes(f: &Fixture) {
     let path = f.root.join("a.txt");
     let change = |readonly| crate::fs::attrs::AttrChange {
         mode: None,
-        readonly,
+        readonly: Some(readonly),
     };
     let result = f.vfs.set_attributes(&path, change(true));
     if !f.vfs.capabilities().attributes {

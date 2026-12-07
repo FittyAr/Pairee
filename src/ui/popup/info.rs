@@ -38,7 +38,9 @@ impl DialogView for InfoPanel {
 impl DialogView for FileAttributesDialog {
     fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
         let (theme, size) = (cx.theme, cx.area);
-        let FileAttributesDialog { attrs, mode_input } = self;
+        let FileAttributesDialog {
+            attrs, mode_input, ..
+        } = self;
         {
             let area = centered_rect_in(65, 45, size);
             f.render_widget(Clear, area);

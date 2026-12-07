@@ -38,6 +38,7 @@ fn show(state: &mut AppState, source: PanelSource, read: io::Result<FileAttrs>) 
     let popup = match read {
         Ok(attrs) => PopupType::FileAttributesDialog(FileAttributesDialog {
             mode_input: format!("{:o}", attrs.mode & 0o7777),
+            readonly_was: attrs.readonly,
             attrs: FileAttrsSnapshot {
                 source,
                 path: attrs.path,

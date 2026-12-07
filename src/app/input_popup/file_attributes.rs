@@ -16,8 +16,11 @@ pub fn handle(
     key: KeyEvent,
     context: &mut AppContext,
 ) -> Result<Option<Action>, ()> {
-    let Some(FileAttributesDialog { attrs, mode_input }) =
-        state.dialogs.top_mut_as::<FileAttributesDialog>()
+    let Some(FileAttributesDialog {
+        attrs,
+        mode_input,
+        readonly_was,
+    }) = state.dialogs.top_mut_as::<FileAttributesDialog>()
     else {
         return Err(());
     };
@@ -35,7 +38,7 @@ pub fn handle(
         KeyCode::Enter => {
             let change = AttrChange {
                 mode: u32::from_str_radix(mode_input, 8).ok(),
-                readonly: attrs.readonly,
+                readonly: (attrs.readonly != *readonly_was).then_some(attrs.readonly),
             };
             let path = attrs.path.clone();
             let source = attrs.source.clone();

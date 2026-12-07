@@ -19,3 +19,4 @@
 - Terminals without the kitty keyboard protocol: the Norton keys redo with `Ctrl+Alt+Y` too, since those terminals send `Alt+Shift+Backspace` as `Alt+Backspace`, and the F-key bar no longer stays on the Shift or Alt row after a capital letter or an `Alt` shortcut.
 - Menu bar (F9): each entry of a menu has its own underlined letter in English and Spanish. The letter of *Redo* opened *Delete*; a letter that a translation still repeats now moves between those entries instead of running the first one.
 - Menu bar (F9): the drop-downs are as wide as their longest entry, so shortcuts such as `Ctrl+F12` and `Ctrl+Alt+R` are no longer cut (a cut `Ctrl+F12` read as `Ctrl+F1`), and a drop-down at the right edge moves left to fit.
+- File attributes (Ctrl+A): saving no longer makes the file writable by everyone (`600` became `622`, `644` became `666`). The typed mode is applied exactly, and the read-only flag changes the mode only when it is toggled.

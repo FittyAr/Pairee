@@ -80,6 +80,9 @@ pub struct TreeView {
 pub struct FileAttributesDialog {
     pub attrs: FileAttrsSnapshot,
     pub mode_input: String,
+    /// The read-only flag when the dialog opened: saving changes the flag
+    /// only when the user toggled it.
+    pub readonly_was: bool,
 }
 
 /// The transfer panel has the keys (it is painted by `ui::transfer`).
