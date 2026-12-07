@@ -144,6 +144,26 @@ fn newer_release(release: CachedRelease, current: &str) -> Option<UpdateInfo> {
 
 pub struct UpdateChecker;
 
+/// The latest release, straight from the GitHub API.
+async fn fetch_latest() -> Result<GhRelease> {
+    let client = super::http::client(CHECK_TIMEOUT)?;
+    let response = client
+        .get(GITHUB_API_LATEST)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .context("failed to reach GitHub API")?;
+
+    if !response.status().is_success() {
+        anyhow::bail!("GitHub API returned status {}", response.status());
+    }
+
+    let body = super::http::read_limited(response, MAX_API_BYTES, |_, _| {})
+        .await
+        .context("failed to read the GitHub API response")?;
+    serde_json::from_slice(&body).context("failed to parse GitHub release JSON")
+}
+
 impl UpdateChecker {
     /// Performs a version check (respects 1-hour cache).
     /// Returns `Some(UpdateInfo)` when a newer version is available, `None` otherwise.
@@ -155,26 +175,17 @@ impl UpdateChecker {
             return Ok(newer_release(cached, current));
         }
 
-        let client = super::http::client(CHECK_TIMEOUT)?;
-        let response = client
-            .get(GITHUB_API_LATEST)
-            .header("Accept", "application/vnd.github+json")
-            .send()
-            .await
-            .context("failed to reach GitHub API")?;
-
-        if !response.status().is_success() {
-            anyhow::bail!("GitHub API returned status {}", response.status());
-        }
-
-        let body = super::http::read_limited(response, MAX_API_BYTES, |_, _| {})
-            .await
-            .context("failed to read the GitHub API response")?;
-        let release: GhRelease =
-            serde_json::from_slice(&body).context("failed to parse GitHub release JSON")?;
+        let release = fetch_latest().await?;
         let cached = CachedRelease::from(release);
         save_cache(&cached);
         Ok(newer_release(cached, current))
+    }
+
+    /// The latest published release, newer or not (no cache).
+    #[cfg(test)]
+    pub async fn latest_release() -> Result<UpdateInfo> {
+        let release = fetch_latest().await?;
+        newer_release(CachedRelease::from(release), "0.0.0").context("release has no version")
     }
 
     /// Forgets the cached release, so the next check asks GitHub.
@@ -183,24 +194,27 @@ impl UpdateChecker {
     }
 
     /// Spawn a background task that checks for updates and sends the result
-    /// over the provided oneshot channel.
-    pub fn check_in_background(tx: tokio::sync::oneshot::Sender<Option<UpdateInfo>>) {
-        tokio::spawn(async move { deliver(tx, Self::check().await) });
+    /// over the provided oneshot channel, then wakes the event loop.
+    pub fn check_in_background(tx: CheckSender) {
+        tokio::spawn(async move {
+            deliver(tx, Self::check().await);
+            crate::app::jobs::wake_event_loop();
+        });
     }
 }
 
-/// Sends the outcome of a check. A failed check drops `tx` without sending,
-/// so the receiver tells "check failed" apart from "no update".
-fn deliver(
-    tx: tokio::sync::oneshot::Sender<Option<UpdateInfo>>,
-    result: Result<Option<UpdateInfo>>,
-) {
-    match result {
-        Ok(info) => {
-            let _ = tx.send(info);
-        }
-        Err(e) => log::debug!("Update check failed: {}", e),
-    }
+/// Outcome of a check: the newer release, if any, or why the check failed.
+pub type CheckOutcome = Result<Option<UpdateInfo>, String>;
+/// Sending half of a background check.
+pub type CheckSender = tokio::sync::oneshot::Sender<CheckOutcome>;
+
+/// Sends the outcome of a check, a failure with its whole error chain.
+fn deliver(tx: CheckSender, result: Result<Option<UpdateInfo>>) {
+    let outcome = result.map_err(|e| {
+        log::debug!("Update check failed: {e:#}");
+        format!("{e:#}")
+    });
+    let _ = tx.send(outcome);
 }
 
 /// Extract a short summary from the release body markdown.
@@ -222,14 +236,19 @@ mod tests {
 
     #[test]
     fn a_failed_check_is_not_reported_as_no_update() {
-        use tokio::sync::oneshot::error::TryRecvError;
         let (tx, mut rx) = tokio::sync::oneshot::channel();
-        deliver(tx, Err(anyhow::anyhow!("offline")));
-        assert_eq!(rx.try_recv().unwrap_err(), TryRecvError::Closed);
+        deliver(
+            tx,
+            Err(anyhow::anyhow!("offline").context("failed to reach GitHub API")),
+        );
+        assert_eq!(
+            rx.try_recv().unwrap().unwrap_err(),
+            "failed to reach GitHub API: offline"
+        );
 
         let (tx, mut rx) = tokio::sync::oneshot::channel();
         deliver(tx, Ok(None));
-        assert!(rx.try_recv().unwrap().is_none());
+        assert!(rx.try_recv().unwrap().unwrap().is_none());
     }
 
     #[test]

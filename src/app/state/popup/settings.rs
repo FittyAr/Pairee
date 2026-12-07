@@ -26,7 +26,7 @@ pub struct FilesHighlightingDialog {
 pub struct UpdateAvailable {
     pub info: crate::update::UpdateInfo,
     pub cursor_idx: usize,
-    pub install_progress: Option<f32>,
+    pub install_progress: Option<crate::update::UpdateProgress>,
     pub error: Option<String>,
     pub scroll_y: usize,
 }

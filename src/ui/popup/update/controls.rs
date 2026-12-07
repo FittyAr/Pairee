@@ -1,4 +1,5 @@
 use crate::config::localization::t;
+use crate::update::UpdateProgress;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -11,7 +12,7 @@ pub fn render_controls(
     f: &mut Frame,
     layout: &[Rect],
     cursor_idx: usize,
-    install_progress: Option<&f32>,
+    install_progress: Option<&UpdateProgress>,
     error: Option<&String>,
     theme: &crate::ui::resolved_theme::ResolvedTheme,
 ) {
@@ -71,13 +72,11 @@ pub fn render_controls(
     if let Some(progress) = install_progress {
         let gauge_area = layout[5];
         if gauge_area.height > 0 {
-            let label =
-                t("update_downloading").replacen("{}", &format!("{:.0}", progress * 100.0), 1);
             let gauge = Gauge::default()
                 .block(Block::default().borders(Borders::NONE))
                 .gauge_style(Style::default().fg(theme.ui.accent).bg(theme.ui.muted))
-                .ratio((*progress as f64).clamp(0.0, 1.0))
-                .label(label);
+                .ratio(progress.ratio())
+                .label(progress_label(progress));
             f.render_widget(gauge, gauge_area);
         }
     }
@@ -98,5 +97,46 @@ pub fn render_controls(
                 err_area,
             );
         }
+    }
+}
+
+/// "Downloading... 42% (12.3 of 29.0 MB)", or the phase after the download.
+pub(super) fn progress_label(progress: &UpdateProgress) -> String {
+    let mb = |bytes: u64| bytes as f64 / 1_048_576.0;
+    match *progress {
+        UpdateProgress::Downloading { received, total: 0 } => {
+            t("update_downloading").replacen("{}", &format!("{:.1} MB", mb(received)), 1)
+        }
+        UpdateProgress::Downloading { received, total } => {
+            let detail = format!(
+                "{:.0}% ({:.1} / {:.1} MB)",
+                progress.ratio() * 100.0,
+                mb(received),
+                mb(total)
+            );
+            t("update_downloading").replacen("{}", &detail, 1)
+        }
+        UpdateProgress::Verifying => t("update_verifying"),
+        UpdateProgress::Installing => t("update_installing"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_label_follows_the_update_phase() {
+        let at = |received, total| UpdateProgress::Downloading { received, total };
+        assert!(progress_label(&at(3 * 1_048_576, 12 * 1_048_576)).contains("25% (3.0 / 12.0 MB)"));
+        assert!(progress_label(&at(1_048_576 / 2, 0)).contains("0.5 MB"));
+        assert_eq!(
+            progress_label(&UpdateProgress::Verifying),
+            t("update_verifying")
+        );
+        assert_eq!(
+            progress_label(&UpdateProgress::Installing),
+            t("update_installing")
+        );
     }
 }

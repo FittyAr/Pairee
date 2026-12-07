@@ -5,9 +5,9 @@ use crate::app::state::{AppState, PopupType};
 use crate::config::localization::t;
 use crate::keybindings::Action;
 use crate::ui::scrollbar::ScrollTargetId;
-use crate::update::{UpdateStatus, detect::detect_install_method, installer};
+use crate::update::{UpdateProgress, UpdateStatus, detect::detect_install_method, installer};
 use crossterm::event::{KeyCode, KeyEvent};
-use tokio::sync::mpsc;
+use tokio::sync::watch;
 
 /// Handle keyboard input for the UpdateAvailable popup.
 /// Returns Ok(None) if consumed, Ok(Some(action)) to bubble up, Err(()) to ignore.
@@ -23,7 +23,9 @@ pub fn handle(
             install_progress,
             ..
         })) => {
-            // Block navigation while installing, but allow Esc or 'q' to close the popup
+            // Block navigation while installing, but allow Esc or 'q' to
+            // close the popup: the update goes on, and reopening it (the
+            // update badge or "Check for updates") shows where it is.
             if install_progress.is_some() {
                 if key.code == KeyCode::Esc || key.code == KeyCode::Char('q') {
                     state.dialogs.clear();
@@ -124,16 +126,20 @@ fn start_self_update(
     info: crate::update::UpdateInfo,
     method: crate::update::detect::InstallMethod,
 ) {
-    let (progress_tx, progress_rx) = mpsc::channel::<f32>(64);
+    if state.update.installing() {
+        return;
+    }
+    let first = UpdateProgress::Downloading {
+        received: 0,
+        total: 0,
+    };
+    let (progress_tx, progress_rx) = watch::channel(first);
     state.update.progress_rx = Some(progress_rx);
+    state.update.progress = Some(first);
     state.update.status = UpdateStatus::Downloading(0.0);
-
-    // Set the progress marker in popup
-    if let Some(UpdateAvailable {
-        install_progress, ..
-    }) = state.dialogs.top_mut_as::<UpdateAvailable>()
-    {
-        *install_progress = Some(0.0);
+    if let Some(dialog) = state.dialogs.top_mut_as::<UpdateAvailable>() {
+        dialog.install_progress = Some(first);
+        dialog.error = None;
     }
 
     let (install_tx, install_rx) = tokio::sync::oneshot::channel();
@@ -141,7 +147,9 @@ fn start_self_update(
 
     tokio::spawn(async move {
         let result = installer::perform_update(&info, &method, progress_tx).await;
-        let _ = install_tx.send(result.map_err(|e| e.to_string()));
+        // `{:#}`: the cause too ("download failed: …: timed out").
+        let _ = install_tx.send(result.map_err(|e| format!("{e:#}")));
+        crate::app::jobs::wake_event_loop();
     });
 }
 

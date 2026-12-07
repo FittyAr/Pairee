@@ -13,12 +13,12 @@ mod windows;
 use windows as platform;
 
 use anyhow::{Context as _, Result};
-use tokio::sync::mpsc;
+use tokio::sync::watch;
 
 use super::detect::InstallMethod;
 use super::downloader;
-use crate::update::UpdateInfo;
 use crate::update::checker::ReleaseAsset;
+use crate::update::{UpdateInfo, UpdateProgress};
 
 pub use cleanup::remove_stale_files;
 
@@ -36,12 +36,13 @@ pub enum InstallResult {
 
 /// Download and apply an update.
 ///
-/// Progress (0.0–1.0) is sent over `progress_tx` during the download phase.
-/// After download, the appropriate installer is invoked.
+/// Each phase is published on `progress` (the download chunk by chunk),
+/// waking the event loop so the dialog repaints. The verification and the
+/// install are blocking work and run off the async runtime.
 pub async fn perform_update(
     info: &UpdateInfo,
     method: &InstallMethod,
-    progress_tx: mpsc::Sender<f32>,
+    progress: watch::Sender<UpdateProgress>,
 ) -> Result<InstallResult> {
     if method.is_managed() {
         // Nothing to do on this side — the UI has already shown the command.
@@ -49,29 +50,83 @@ pub async fn perform_update(
     }
     tokio::task::spawn_blocking(remove_stale_files);
 
+    let report = |phase| {
+        progress.send_replace(phase);
+        crate::app::jobs::wake_event_loop();
+    };
+    #[cfg_attr(not(target_os = "windows"), allow(unused_variables))]
+    let (asset, data) = download_verified(info, method, report).await?;
+
+    report(UpdateProgress::Installing);
+    #[cfg(target_os = "windows")]
+    let install = {
+        let (name, installer) = (asset.name.clone(), uses_installer(method));
+        move || platform::install(&data, &name, installer)
+    };
+    #[cfg(not(target_os = "windows"))]
+    let install = move || platform::install(&data);
+    blocking(install).await
+}
+
+/// Downloads the asset that updates an install made through `method` into
+/// memory and verifies its SHA-256 and minisign signature, reporting the
+/// download and then [`UpdateProgress::Verifying`]. Both side files are
+/// mandatory: without them the update is refused (fail closed).
+async fn download_verified<'a>(
+    info: &'a UpdateInfo,
+    method: &InstallMethod,
+    report: impl Fn(UpdateProgress),
+) -> Result<(&'a ReleaseAsset, Vec<u8>)> {
     let asset = update_asset(info, method)?;
-    // Checksum and signature are mandatory: fail closed without them.
     let sha_asset = find_asset(info, &format!("{}.sha256", asset.name), "checksum")?;
     let sig_asset = find_asset(info, &format!("{}.minisig", asset.name), "signature")?;
 
-    // --- Download into memory and verify ---
+    report(UpdateProgress::Downloading {
+        received: 0,
+        total: asset.size,
+    });
     // Install/extract strictly from the verified buffer, so nothing on disk
     // can be swapped between verification and use.
-    let data = downloader::download_bytes(&asset.browser_download_url, Some(progress_tx))
-        .await
-        .context("download failed")?;
+    let mut last_report = None::<std::time::Instant>;
+    let data = downloader::download_bytes(
+        &asset.browser_download_url,
+        asset.size,
+        |received, total| {
+            // A repaint per chunk is wasted work: about ten a second is smooth.
+            if last_report.is_none_or(|t| t.elapsed() >= PROGRESS_INTERVAL) || received == total {
+                last_report = Some(std::time::Instant::now());
+                report(UpdateProgress::Downloading { received, total });
+            }
+        },
+    )
+    .await
+    .context("download failed")?;
     let sha_text = download_text(sha_asset).await?;
-    let expected = downloader::parse_sha256_file(&sha_text)?;
-    downloader::verify_sha256_bytes(&data, &expected).context("SHA-256 verification failed")?;
     let sig_text = download_text(sig_asset).await?;
-    super::signature::verify_release_asset(&data, &sig_text, &asset.name)
-        .context("signature verification failed")?;
 
-    #[cfg(target_os = "windows")]
-    let installed = platform::install(&data, &asset.name, uses_installer(method));
-    #[cfg(not(target_os = "windows"))]
-    let installed = platform::install(&data);
-    installed
+    report(UpdateProgress::Verifying);
+    let name = asset.name.clone();
+    let data = blocking(move || {
+        let expected = downloader::parse_sha256_file(&sha_text)?;
+        downloader::verify_sha256_bytes(&data, &expected).context("SHA-256 verification failed")?;
+        super::signature::verify_release_asset(&data, &sig_text, &name)
+            .context("signature verification failed")?;
+        Ok(data)
+    })
+    .await?;
+    Ok((asset, data))
+}
+
+/// Shortest pause between two download progress reports.
+const PROGRESS_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// Runs `work` on the blocking pool; a panic there becomes an error.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .context("the update task stopped unexpectedly")?
 }
 
 /// An Inno Setup install updates through the new installer; every other
@@ -111,7 +166,7 @@ fn missing(info: &UpdateInfo, name: &str, what: &str) -> anyhow::Error {
 
 /// Download a small UTF-8 side file (checksum / signature).
 async fn download_text(asset: &ReleaseAsset) -> Result<String> {
-    let bytes = downloader::download_bytes(&asset.browser_download_url, None)
+    let bytes = downloader::download_bytes(&asset.browser_download_url, asset.size, |_, _| {})
         .await
         .with_context(|| format!("failed to download {}", asset.name))?;
     String::from_utf8(bytes).with_context(|| format!("{} is not valid UTF-8", asset.name))
@@ -136,6 +191,32 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    /// The whole download path against the latest published release: the
+    /// asset for this build, its checksum and its signature, with progress
+    /// that reaches the full size. Installs nothing. Needs the network:
+    /// `cargo test --lib real_release -- --ignored`.
+    #[tokio::test]
+    #[ignore = "downloads the latest release from GitHub"]
+    async fn the_real_release_downloads_and_verifies() {
+        let info = crate::update::checker::UpdateChecker::latest_release()
+            .await
+            .expect("latest release");
+        let seen = std::sync::Mutex::new(Vec::new());
+        let (asset, data) = download_verified(&info, &InstallMethod::Unknown, |p| {
+            seen.lock().unwrap().push(p)
+        })
+        .await
+        .expect("download and verify");
+        assert_eq!(data.len() as u64, asset.size);
+        let seen = seen.into_inner().unwrap();
+        assert_eq!(seen.last(), Some(&UpdateProgress::Verifying));
+        assert!(seen.contains(&UpdateProgress::Downloading {
+            received: asset.size,
+            total: asset.size
+        }));
+        eprintln!("{} {}: {} reports", info.tag, asset.name, seen.len());
     }
 
     #[test]

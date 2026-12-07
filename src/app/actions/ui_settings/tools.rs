@@ -173,7 +173,8 @@ fn check_for_updates(state: &mut AppState) {
             .replace(PopupType::UpdateAvailable(UpdateAvailable {
                 info,
                 cursor_idx: 0,
-                install_progress: None,
+                // A running update shows its progress, not a second "Update now".
+                install_progress: state.update.progress.filter(|_| state.update.installing()),
                 error: None,
                 scroll_y: 0,
             }));

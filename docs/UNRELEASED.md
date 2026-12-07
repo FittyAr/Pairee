@@ -4,6 +4,8 @@
 
 ### Improved
 
+- Self-update: the dialog shows each phase of the update (download in MB with a percentage even when the server sends no size, then checksum and signature verification, then install), and a failed check says why. Closing the dialog while an update runs no longer hides it: the update badge or "Check for updates" reopens it with its progress.
+
 ### Changed
 
 ### Deprecated
@@ -11,3 +13,5 @@
 ### Removed
 
 ### Fixed
+
+- Self-update: "Checking for updates..." and "Downloading..." no longer freeze until a key is pressed. The result of the check and the download progress now repaint as they arrive.

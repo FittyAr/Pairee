@@ -3,7 +3,6 @@ use crate::fs::transfer::hash::{hash_reader, to_hex};
 use crate::fs::transfer::options::HashAlgorithm;
 use anyhow::{Context as _, Result};
 use std::time::Duration;
-use tokio::sync::mpsc;
 
 /// Only release assets published under this prefix are ever downloaded.
 pub use super::assets::RELEASE_DOWNLOAD_PREFIX;
@@ -38,12 +37,18 @@ pub fn validate_release_url(url: &str) -> Result<()> {
 }
 
 /// Download a release asset from `url` into memory.
-/// Sends progress updates (0.0 – 1.0) via `progress_tx` (may be None).
+/// `on_progress(received, total)` runs after every chunk. `total` is the
+/// declared length, else `size_hint` (the size the release lists; 0 when
+/// unknown), so progress shows even without a `Content-Length`.
 ///
 /// The bytes are returned instead of written to disk so the caller can verify
 /// the checksum and extract/install from the very same buffer (no window in
 /// which a file on disk could be swapped between verification and use).
-pub async fn download_bytes(url: &str, progress_tx: Option<mpsc::Sender<f32>>) -> Result<Vec<u8>> {
+pub async fn download_bytes(
+    url: &str,
+    size_hint: u64,
+    mut on_progress: impl FnMut(u64, u64),
+) -> Result<Vec<u8>> {
     validate_release_url(url)?;
 
     let client = super::http::streaming_client(CONNECT_TIMEOUT, IDLE_TIMEOUT)?;
@@ -57,21 +62,12 @@ pub async fn download_bytes(url: &str, progress_tx: Option<mpsc::Sender<f32>>) -
         anyhow::bail!("download returned status {}", response.status());
     }
 
-    let data = super::http::read_limited(response, MAX_ASSET_BYTES as usize, |got, total| {
-        if total > 0
-            && let Some(tx) = &progress_tx
-        {
-            let _ = tx.try_send(got as f32 / total as f32);
-        }
+    super::http::read_limited(response, MAX_ASSET_BYTES as usize, |got, total| {
+        let total = if total > 0 { total } else { size_hint };
+        on_progress(got as u64, total);
     })
     .await
-    .context("release asset download failed")?;
-
-    if let Some(tx) = &progress_tx {
-        let _ = tx.try_send(1.0);
-    }
-
-    Ok(data)
+    .context("release asset download failed")
 }
 
 /// SHA-256 of an in-memory buffer as lowercase hex.

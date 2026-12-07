@@ -10,7 +10,7 @@ use crate::config::AppConfig;
 use crate::config::localization::t;
 use crate::terminal::Event;
 use crate::test_harness::Harness;
-use crate::update::{UpdateInfo, UpdateStatus};
+use crate::update::{UpdateInfo, UpdateProgress, UpdateStatus};
 use std::path::PathBuf;
 
 fn state() -> AppState {
@@ -30,7 +30,7 @@ fn release(tag: &str) -> UpdateInfo {
 /// An update check that finished with `found`.
 fn checked(state: &mut AppState, found: Option<UpdateInfo>) {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    tx.send(found).expect("receiver alive");
+    tx.send(Ok(found)).expect("receiver alive");
     state.update.check_rx = Some(rx);
 }
 
@@ -82,11 +82,17 @@ fn the_checking_notice_gives_way_to_the_outcome() {
     failed
         .dialogs
         .replace(PopupType::info(t("update_checking")));
-    let (tx, rx) = tokio::sync::oneshot::channel::<Option<UpdateInfo>>();
-    drop(tx);
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    tx.send(Err("failed to reach GitHub API: timed out".to_string()))
+        .unwrap();
     failed.update.check_rx = Some(rx);
     process_update_events(&mut failed, &mut context);
-    assert_eq!(info_text(&failed), Some(t("update_check_failed").as_str()));
+    let reason = t("update_check_failed").replace("{}", "failed to reach GitHub API: timed out");
+    assert_eq!(
+        info_text(&failed),
+        Some(reason.as_str()),
+        "the reason is shown"
+    );
 
     // A background check (no notice on top) stays silent.
     let mut silent = state();
@@ -115,14 +121,33 @@ fn download_progress_and_install_errors_reach_the_update_dialog() {
     checked(&mut state, Some(release("v9.0.0")));
     process_update_events(&mut state, &mut context);
 
-    let (tx, rx) = tokio::sync::mpsc::channel(4);
-    tx.try_send(0.25).unwrap();
-    tx.try_send(0.5).unwrap();
-    drop(tx);
+    let (tx, rx) = tokio::sync::watch::channel(UpdateProgress::Downloading {
+        received: 0,
+        total: 0,
+    });
     state.update.progress_rx = Some(rx);
+    let half = UpdateProgress::Downloading {
+        received: 50,
+        total: 100,
+    };
+    tx.send_replace(UpdateProgress::Downloading {
+        received: 25,
+        total: 100,
+    });
+    tx.send_replace(half);
     process_update_events(&mut state, &mut context);
-    assert_eq!(update_dialog(&state).install_progress, Some(0.5));
+    assert_eq!(update_dialog(&state).install_progress, Some(half));
     assert_eq!(state.update.status, UpdateStatus::Downloading(0.5));
+
+    tx.send_replace(UpdateProgress::Verifying);
+    process_update_events(&mut state, &mut context);
+    assert_eq!(
+        update_dialog(&state).install_progress,
+        Some(UpdateProgress::Verifying)
+    );
+    assert_eq!(state.update.status, UpdateStatus::Installing);
+    drop(tx);
+    process_update_events(&mut state, &mut context);
     assert!(state.update.progress_rx.is_none(), "sender gone");
 
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -132,6 +157,38 @@ fn download_progress_and_install_errors_reach_the_update_dialog() {
     let dialog = update_dialog(&state);
     assert_eq!(dialog.error.as_deref(), Some("boom"));
     assert_eq!(dialog.install_progress, None);
+}
+
+/// Update events arrive between key presses: each must repaint by itself,
+/// or the "checking" notice and the download gauge freeze on screen.
+#[test]
+fn every_update_event_marks_the_ui_dirty() {
+    let mut context = AppContext::new(AppConfig::default());
+    let mut state = state();
+    state.redraw.dirty = false;
+    process_update_events(&mut state, &mut context);
+    assert!(!state.needs_redraw(), "nothing happened, nothing to paint");
+
+    state.dialogs.replace(PopupType::info(t("update_checking")));
+    checked(&mut state, None);
+    process_update_events(&mut state, &mut context);
+    assert!(state.needs_redraw(), "check finished");
+
+    let (tx, rx) = tokio::sync::watch::channel(UpdateProgress::Installing);
+    state.update.progress_rx = Some(rx);
+    state.redraw.dirty = false;
+    process_update_events(&mut state, &mut context);
+    assert!(!state.needs_redraw(), "no new progress");
+    tx.send_replace(UpdateProgress::Verifying);
+    process_update_events(&mut state, &mut context);
+    assert!(state.needs_redraw(), "progress moved");
+
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    tx.send(Err("boom".to_string())).unwrap();
+    state.update.install_rx = Some(rx);
+    state.redraw.dirty = false;
+    process_update_events(&mut state, &mut context);
+    assert!(state.needs_redraw(), "install finished");
 }
 
 #[test]
