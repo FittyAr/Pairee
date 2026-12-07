@@ -43,7 +43,7 @@ pub fn create_sandboxed_lua(
     }
 
     // 3. Plugin-relative require (the same for trusted and untrusted)
-    setup_require(&lua, plugin_dir)?;
+    setup_require(&lua, plugin_dir, &options.name)?;
 
     // 4. Bind the pairee global namespace
     crate::plugin::runtime::standard::bind_runtime(&lua, plugin_dir, options, tx)?;
@@ -85,8 +85,9 @@ fn module_rel_path(module: &str) -> Option<String> {
 /// `package` library (untrusted plugins have none) and resolves paths with
 /// the same containment as `pairee.fs` (no `..`, symlink or junction can
 /// leave the plugin folder).
-fn setup_require(lua: &mlua::Lua, plugin_dir: &Path) -> mlua::Result<()> {
+fn setup_require(lua: &mlua::Lua, plugin_dir: &Path, plugin: &str) -> mlua::Result<()> {
     let root = plugin_dir.to_path_buf();
+    let plugin = plugin.to_string();
     let loaded = Arc::new(lua.create_registry_value(lua.create_table()?)?);
 
     let require_fn =
@@ -115,7 +116,7 @@ fn setup_require(lua: &mlua::Lua, plugin_dir: &Path) -> mlua::Result<()> {
 
             let value: mlua::Value = lua
                 .load(&code)
-                .set_name(chunk_name)
+                .set_name(crate::plugin::loader::chunk_name(&plugin, &chunk_name))
                 .into_function()?
                 .call(module.as_str())?;
             let value = if value.is_nil() {

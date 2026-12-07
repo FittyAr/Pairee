@@ -683,7 +683,7 @@ In the Plugin Manager (Installed tab) `c` or Enter opens the plugin's settings (
 
 1. **Place your plugin** folder under `~/.config/FittyAr/Pairee/plugins/<name>.pairee/`; the manifest `name` must be `<name>`.
 2. **Register it** in `config.toml` (needed for `trusted = true`; an unregistered plugin loads untrusted).
-3. Run Pairee and check the logs in `~/.cache/FittyAr/Pairee/app.log` for execution events.
+3. Run Pairee and check the logs in `~/.cache/FittyAr/Pairee/app.log` for execution events. Lua errors there name the file and line they come from: `<name>/main.lua:12:`, or `<name>/lib/util.lua:3:` for a module loaded with `require`.
 
 ---
 

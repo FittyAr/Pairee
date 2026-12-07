@@ -155,8 +155,14 @@ pub async fn load_plugin(
     // so it may await dialogs or `pairee.sync`.
     // Reading fields of the returned table may run its metamethods, so the
     // lookups stay under the watchdog as well.
+    // The chunk is named after the plugin's file (`@` marks a file name),
+    // so errors and tracebacks cite `<name>/main.lua:<line>`; unnamed, mlua
+    // would name it after this Rust call site.
     let (plugin_table, setup) = crate::plugin::limits::guarded(&lua, || {
-        let table: mlua::Table = lua.load(&main_content).eval()?;
+        let table: mlua::Table = lua
+            .load(&main_content)
+            .set_name(chunk_name(name, "main.lua"))
+            .eval()?;
         let setup = table.get::<mlua::Value>("setup")?;
         Ok((table, setup))
     })?;
@@ -189,6 +195,13 @@ pub async fn load_plugin(
         manifest.languages
     );
     Ok(())
+}
+
+/// Name of the Lua chunk loaded from `rel_path` of plugin `plugin`:
+/// `@<plugin>/<rel_path>`, which Lua shows as `<plugin>/<rel_path>` in
+/// error messages and tracebacks.
+pub(crate) fn chunk_name(plugin: &str, rel_path: &str) -> String {
+    format!("@{plugin}/{rel_path}")
 }
 
 /// Fails when `current` is older than `min_version` or either cannot be
@@ -310,6 +323,45 @@ return {}
         .unwrap();
         let err = load_plugin(&dir, &options, tx).await.unwrap_err();
         assert!(err.to_string().contains("@since 99.0"), "{err}");
+    }
+
+    /// Lua errors cite the plugin's own file and line, never the Rust code
+    /// that loaded it (an unnamed chunk is named after its call site).
+    #[tokio::test(flavor = "multi_thread")]
+    async fn lua_errors_cite_the_plugin_file_and_line() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("err-loc.pairee");
+        std::fs::create_dir_all(dir.join("lib")).unwrap();
+        std::fs::write(
+            dir.join("manifest.toml"),
+            "name = \"err-loc\"\nversion = \"1.0.0\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("lib").join("bad.lua"),
+            "local x = 1\nerror('in module')\n",
+        )
+        .unwrap();
+        let (tx, _rx) = mpsc::channel(4);
+        let options = PluginLoadOptions::new("err-loc", false, false);
+        let cases = [
+            (
+                "local M = {}\n\nerror('at load')\nreturn M\n",
+                "err-loc/main.lua:3:",
+            ),
+            (
+                "local M = {}\nfunction M:setup()\n  local y = nil\n  return y.field\nend\nreturn M\n",
+                "err-loc/main.lua:4:",
+            ),
+            ("require('lib.bad')\nreturn {}\n", "err-loc/lib/bad.lua:2:"),
+        ];
+        for (main, cited) in cases {
+            std::fs::write(dir.join("main.lua"), main).unwrap();
+            let err = load_plugin(&dir, &options, tx.clone()).await.unwrap_err();
+            let text = format!("{err:#}");
+            assert!(text.contains(cited), "{cited} in {text}");
+            assert!(!text.contains(".rs:"), "no Rust location in {text}");
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

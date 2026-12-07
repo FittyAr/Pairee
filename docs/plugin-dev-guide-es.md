@@ -692,7 +692,7 @@ En el Gestor de Complementos (pestaña Instalados) `c` o Enter abre los ajustes 
 
 1. **Coloca la carpeta de tu complemento** bajo `~/.config/FittyAr/Pairee/plugins/<nombre>.pairee/`; el `name` del manifiesto debe ser `<nombre>`.
 2. **Regístralo** en `config.toml` (hace falta para `trusted = true`; un complemento sin registrar carga como no confiable).
-3. Ejecuta Pairee y revisa los registros en `~/.cache/FittyAr/Pairee/app.log` para ver los eventos de ejecución.
+3. Ejecuta Pairee y revisa los registros en `~/.cache/FittyAr/Pairee/app.log` para ver los eventos de ejecución. Los errores de Lua indican el archivo y la línea de donde vienen: `<nombre>/main.lua:12:`, o `<nombre>/lib/util.lua:3:` para un módulo cargado con `require`.
 
 ---
 
