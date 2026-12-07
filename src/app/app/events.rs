@@ -5,6 +5,7 @@ use crate::app::input_popup::handle_popup_input;
 use crate::app::screen_input::handle_screen_input;
 use crate::app::state::AppState;
 use crate::terminal::{Event, TerminalBackend};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, ModifierKeyCode};
 
 pub async fn handle_input_event(
     state: &mut AppState,
@@ -14,16 +15,15 @@ pub async fn handle_input_event(
 ) -> anyhow::Result<()> {
     match event {
         Event::Key(key) => {
-            // Always track the most recent keyboard modifiers
-            state.key_bar.held = key.modifiers;
+            state.key_bar.held = held_after(state.key_bar.held, &key);
 
             // Filter out KeyRelease events on Windows to prevent double-step triggers
-            if key.kind == crossterm::event::KeyEventKind::Release {
+            if key.kind == KeyEventKind::Release {
                 return Ok(());
             }
             // A real key ends mouse gestures (a drag, a menu shown by
             // pointing); Shift alone must not, it turns a drop into a move.
-            if !matches!(key.code, crossterm::event::KeyCode::Modifier(_)) {
+            if !matches!(key.code, KeyCode::Modifier(_)) {
                 state.mouse.keyboard_used();
             }
 
@@ -51,7 +51,7 @@ pub async fn handle_input_event(
                 });
             }
 
-            if matches!(key.code, crossterm::event::KeyCode::Esc) && context.resolver.is_ongoing() {
+            if matches!(key.code, KeyCode::Esc) && context.resolver.is_ongoing() {
                 context.resolver.reset();
                 state.mark_ui_dirty();
                 return Ok(());
@@ -105,7 +105,7 @@ pub async fn dispatch_popup_key(
     state: &mut AppState,
     context: &mut AppContext,
     terminal_backend: &mut TerminalBackend,
-    key: crossterm::event::KeyEvent,
+    key: KeyEvent,
 ) -> anyhow::Result<bool> {
     let popup_active = state.dialogs.is_open();
     let key = if popup_active {
@@ -136,6 +136,36 @@ pub async fn dispatch_popup_key(
     }
 }
 
+/// The modifiers held after `key`, for the F-key bar's layer. Only a
+/// modifier key pressed or released on its own (kitty keyboard protocol)
+/// says what is held: other terminals report Shift / Alt with a chord but
+/// never when the modifier goes up, which left the bar on that layer.
+/// There the bar follows the polled modifiers ([`Event::ModifiersChanged`]).
+fn held_after(held: KeyModifiers, key: &KeyEvent) -> KeyModifiers {
+    let KeyCode::Modifier(code) = key.code else {
+        return held;
+    };
+    let own = modifier_of(code);
+    match key.kind {
+        KeyEventKind::Release => key.modifiers - own,
+        KeyEventKind::Press | KeyEventKind::Repeat => key.modifiers | own,
+    }
+}
+
+/// The modifier flag a modifier key sets (none for the ISO level shifts).
+fn modifier_of(code: ModifierKeyCode) -> KeyModifiers {
+    use ModifierKeyCode as M;
+    match code {
+        M::LeftShift | M::RightShift => KeyModifiers::SHIFT,
+        M::LeftControl | M::RightControl => KeyModifiers::CONTROL,
+        M::LeftAlt | M::RightAlt => KeyModifiers::ALT,
+        M::LeftSuper | M::RightSuper => KeyModifiers::SUPER,
+        M::LeftHyper | M::RightHyper => KeyModifiers::HYPER,
+        M::LeftMeta | M::RightMeta => KeyModifiers::META,
+        M::IsoLevel3Shift | M::IsoLevel5Shift => KeyModifiers::NONE,
+    }
+}
+
 /// Resize is a screen-mode change: request a full-screen clear on the next paint.
 fn apply_terminal_resize(state: &mut AppState, width: u16, height: u16) {
     log::debug!("Terminal resized to {}x{}", width, height);
@@ -155,6 +185,39 @@ fn apply_terminal_resize(state: &mut AppState, width: u16, height: u16) {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    fn key(code: KeyCode, modifiers: KeyModifiers, kind: KeyEventKind) -> KeyEvent {
+        KeyEvent::new_with_kind(code, modifiers, kind)
+    }
+
+    #[test]
+    fn only_modifier_keys_change_the_key_bar_layer() {
+        use KeyEventKind::{Press, Release};
+        let none = KeyModifiers::NONE;
+        let shift = KeyModifiers::SHIFT;
+        let alt = KeyModifiers::ALT;
+        // Legacy terminals: `A` comes with Shift and Alt+Backspace with Alt,
+        // and nothing says when they go up: the layer does not move.
+        let capital = key(KeyCode::Char('A'), shift, Press);
+        assert_eq!(held_after(none, &capital), none);
+        let alt_backspace = key(KeyCode::Backspace, alt, Press);
+        assert_eq!(held_after(none, &alt_backspace), none);
+        assert_eq!(held_after(alt, &alt_backspace), alt, "polled state kept");
+        // Kitty protocol: the modifier key itself goes down and up (crossterm
+        // reports the key's own flag on both).
+        let left_shift = KeyCode::Modifier(ModifierKeyCode::LeftShift);
+        assert_eq!(held_after(none, &key(left_shift, shift, Press)), shift);
+        assert_eq!(held_after(shift, &key(left_shift, shift, Release)), none);
+        let right_alt = KeyCode::Modifier(ModifierKeyCode::RightAlt);
+        assert_eq!(
+            held_after(shift, &key(right_alt, shift | alt, Press)),
+            shift | alt
+        );
+        assert_eq!(
+            held_after(shift | alt, &key(right_alt, shift | alt, Release)),
+            shift
+        );
+    }
 
     #[test]
     fn resize_requests_full_screen_clear() {

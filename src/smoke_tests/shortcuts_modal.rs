@@ -55,7 +55,7 @@ fn filter_rebind_with_conflict_add_remove_and_restore() {
         "F11"
     );
     // Add a second key, then remove them all, then restore the preset's.
-    h.keys("Insert Ctrl+Alt+y Enter");
+    h.keys("Insert Ctrl+Alt+j Enter");
     assert_eq!(modal(&h).unwrap().current().unwrap().chords.len(), 2);
     h.keys("Delete");
     assert!(copy_keys(&h).is_empty());

@@ -26,8 +26,9 @@ history and `Ctrl+Y` clears it. `Alt` + a letter is the quick search.
 free for the quick search: `T` / `W` new / close tab, `O` open in a new tab,
 `G` Git, `R` SSH, `S` folder sizes, `D` disk usage, `B` hotlist, `F` quick
 filter. `Alt+1`…`Alt+9` and `Alt+PgUp`/`Alt+PgDn` switch tabs, `Alt+Backspace`
-undoes a file operation (`Alt+Shift+Backspace` redoes it), `Ctrl+Insert` copies
-names, `Alt+Shift+Insert` paths, and `Ctrl+K` lists every key.
+undoes a file operation (`Alt+Shift+Backspace` or `Ctrl+Alt+Y` redoes it),
+`Ctrl+Insert` copies names, `Alt+Shift+Insert` paths, and `Ctrl+K` lists every
+key.
 
 **Different.** `Ctrl+Shift+F6` is the multi-rename tool and `Ctrl+T` the
 transfer panel (Far's tree panel is `Alt+F10`). `Shift+Delete` deletes without

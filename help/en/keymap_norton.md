@@ -69,7 +69,7 @@ This page lists the keys the preset ships with; your own changes are not shown h
 | `Ctrl+Shift+F6` | Multi-rename |
 | `Shift+F4` | New file |
 | `Alt+F5` | Print file |
-| `Alt+Shift+Backspace` | Redo file operation |
+| `Ctrl+Alt+y` · `Alt+Shift+Backspace` | Redo file operation |
 | `Shift+F6` | Rename |
 | `Alt+Backspace` | Undo file operation |
 | `F3` | View file |

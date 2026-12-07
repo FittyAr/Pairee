@@ -67,6 +67,7 @@ const SHIPPED: &[&str] = &[
     "eef53ebaeb76efe06ee36d01956d5aff119d5b7180de16a6027c0ed802cbbf25", // norton
     "699e6ace1e707e0aa7bbb91263d41f3c4befb2017e6cf987d5dbbb0e134c17ca", // standard
     "f5c9c4f86fbe523c6942304f06098f0c69d1741e4c78f98d99969c4c1d6c1699", // neovim
+    "486e3aaf84dbdffaa5975209d2b3827ad4b104280566a3f3885e8c07c4c81235", // norton
 ];
 
 /// `true` when `digest` is the hash of a preset version Pairee shipped.

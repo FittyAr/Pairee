@@ -224,6 +224,30 @@ fn every_keymap_binds_undo_and_redo() {
 }
 
 #[test]
+fn redo_has_a_key_terminals_without_the_kitty_protocol_can_send() {
+    // They send Alt+Shift+Backspace as Alt+Backspace (undo).
+    let mut config = AppConfig::default();
+    config.keybindings.preset = "norton".into();
+    let mut resolver = KeybindingResolver::new(&config);
+    let ctrl_alt_y = KeyEvent::new(
+        KeyCode::Char('y'),
+        KeyModifiers::CONTROL | KeyModifiers::ALT,
+    );
+    assert_eq!(resolver.resolve(ctrl_alt_y), Some(Action::RedoFileOp));
+    for preset in ["norton", "vi", "standard", "neovim"] {
+        config.keybindings.preset = preset.into();
+        let resolver = KeybindingResolver::new(&config);
+        let shown = resolver.key_for_action(Action::RedoFileOp).unwrap();
+        let seq = shown.parse().unwrap();
+        assert_eq!(
+            crate::keybindings::chord::fragility(&seq),
+            None,
+            "{preset}: {shown}"
+        );
+    }
+}
+
+#[test]
 fn confirmation_is_rendered() {
     let tmp = tempfile::tempdir().unwrap();
     let (context, mut state) = app(tmp.path());

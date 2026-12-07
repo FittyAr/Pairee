@@ -104,14 +104,14 @@ impl InputPump {
                 return true;
             }
             CrossEvent::FocusLost => {
+                // A modifier released in another window never reaches us
+                // (neither the poll nor a kitty release event): drop it.
                 self.has_focus = false;
-                if !self.last_modifiers.is_empty() {
-                    self.last_modifiers = KeyModifiers::empty();
-                    let _ = self
-                        .sender
-                        .blocking_send(Event::ModifiersChanged(self.last_modifiers));
-                }
-                return true;
+                self.last_modifiers = KeyModifiers::empty();
+                return self
+                    .sender
+                    .blocking_send(Event::ModifiersChanged(self.last_modifiers))
+                    .is_ok();
             }
             CrossEvent::Key(key) => Event::Key(super::key_input::normalize(key)),
             CrossEvent::Mouse(mouse) => Event::Mouse(mouse),

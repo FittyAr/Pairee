@@ -68,7 +68,7 @@ Esta página lista las teclas con las que viene el preset; tus cambios no aparec
 | `Alt+F5` | Imprimir archivo |
 | `F6` | Mover al otro panel |
 | `Shift+F4` | Nuevo archivo |
-| `Alt+Shift+Backspace` | Rehacer operación de archivos |
+| `Ctrl+Alt+y` · `Alt+Shift+Backspace` | Rehacer operación de archivos |
 | `Ctrl+Shift+F6` | Renombrado múltiple |
 | `Shift+F6` | Renombrar |
 | `Ctrl+Alt+d` | Uso de disco |

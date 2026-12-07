@@ -29,7 +29,7 @@ quede libre para la búsqueda rápida: `T` / `W` nueva / cerrar pestaña, `O`
 abrir en pestaña nueva, `G` Git, `R` SSH, `S` tamaño de carpetas, `D` uso de
 disco, `B` favoritos, `F` filtro rápido. `Alt+1`…`Alt+9` y
 `Alt+PgUp`/`Alt+PgDn` cambian de pestaña, `Alt+Retroceso` deshace una
-operación de archivos (`Alt+Shift+Retroceso` la rehace), `Ctrl+Insert` copia
+operación de archivos (`Alt+Shift+Retroceso` o `Ctrl+Alt+Y` la rehace), `Ctrl+Insert` copia
 nombres, `Alt+Shift+Insert` rutas, y `Ctrl+K` lista todas las teclas.
 
 **Cambia.** `Ctrl+Shift+F6` es el renombrado múltiple y `Ctrl+T` el panel de

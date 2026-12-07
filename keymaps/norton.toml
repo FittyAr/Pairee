@@ -47,9 +47,11 @@ create_link         = "Alt+F6"
 file_attributes     = "Ctrl+a"
 describe_file       = "Ctrl+z"
 apply_command       = "Ctrl+g"
-# Far has no undo: Alt+Backspace is free.
+# Far has no undo: Alt+Backspace is free. Terminals without the kitty
+# keyboard protocol send Alt+Shift+Backspace as Alt+Backspace: Ctrl+Alt+y
+# redoes there.
 undo_file_operation = "Alt+Backspace"
-redo_file_operation = "Alt+Shift+Backspace"
+redo_file_operation = "Alt+Shift+Backspace, Ctrl+Alt+y"
 calculate_folder_sizes = "Ctrl+Alt+s"
 disk_usage          = "Ctrl+Alt+d"
 
