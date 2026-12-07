@@ -353,6 +353,7 @@ error_trash_failed = "Could not move '{}' to the trash ({}). Nothing was deleted
 error_viewer_failed = "Failed to run viewer:"
 error_wipe_failed_for = "Wipe failed for {}: {}"
 fs_error_create_dir = "Cannot create the folder {}: {}"
+fs_error_broken_link = "{} is a broken link: what it points to does not exist"
 fs_error_create_link = "Cannot create the link {}: {}"
 fs_error_links_unsupported = "Links are not supported on this platform"
 fs_error_open_file = "Cannot open {}: {}"

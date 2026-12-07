@@ -43,6 +43,21 @@ fn only_socket_failures_count_as_a_lost_connection() {
     )));
 }
 
+/// QB-03: SFTP errors keep their kind but show libssh2's message alone,
+/// without the internal code (`[SFTP(2)]`).
+#[test]
+fn sftp_errors_read_without_internal_codes() {
+    let error = super::vfs::io_err(ssh2::Error::new(ssh2::ErrorCode::SFTP(2), "no such file"));
+    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    assert_eq!(error.to_string(), "no such file");
+    let denied = super::vfs::io_err(ssh2::Error::new(
+        ssh2::ErrorCode::SFTP(3),
+        "permission denied",
+    ));
+    assert_eq!(denied.kind(), std::io::ErrorKind::PermissionDenied);
+    assert!(!denied.to_string().contains('['), "{denied}");
+}
+
 #[test]
 fn parent_entry_points_to_parent_for_nested_dirs() {
     let entry = parent_entry(Path::new("/home/user/docs"), false).unwrap();

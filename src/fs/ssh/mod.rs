@@ -296,7 +296,7 @@ impl SharedSshClient {
         })?;
         let sftp = session
             .sftp()
-            .map_err(|e| anyhow::anyhow!("{}: {}", t("error_ssh_init_sftp"), e))?;
+            .map_err(|e| anyhow::anyhow!("{}: {}", t("error_ssh_init_sftp"), e.message()))?;
         let mut saved = SavedLogin {
             password: login
                 .password
@@ -352,7 +352,7 @@ impl SharedSshClient {
         let session = self.open_session()?;
         let sftp = session
             .sftp()
-            .map_err(|e| anyhow::anyhow!("{}: {}", t("error_ssh_init_sftp"), e))?;
+            .map_err(|e| anyhow::anyhow!("{}: {}", t("error_ssh_init_sftp"), e.message()))?;
         Ok(SshClient { session, sftp })
     }
 

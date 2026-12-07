@@ -105,3 +105,29 @@ fn key_bar_shows_the_encoding_key() {
         "F8 opens the encoding selector"
     );
 }
+
+/// QB-03: Enter and F3 on a broken link say it is broken in an error box
+/// instead of opening the viewer with the read error as its only line.
+#[cfg(unix)]
+#[test]
+fn a_broken_link_is_refused_with_an_error_instead_of_viewed() {
+    let mut h = Harness::new();
+    h.write("work/left/kept.txt", "x");
+    let left = h.left();
+    std::os::unix::fs::symlink(left.join("missing"), left.join("dangling")).unwrap();
+    for keys in ["Enter", "@view"] {
+        h.reread().focus("dangling").keys(keys);
+        assert!(
+            !matches!(h.state.screens.active(), Screen::Viewer(_)),
+            "{keys}: no viewer\n{}",
+            h.screen_text()
+        );
+        let message =
+            crate::config::localization::t("fs_error_broken_link").replacen("{}", "dangling", 1);
+        match h.state.dialogs.top() {
+            Some(PopupType::Error(error)) => assert_eq!(error.0, message, "{keys}"),
+            other => panic!("{keys}: error box expected, got {other:?}"),
+        }
+        h.keys("Esc");
+    }
+}

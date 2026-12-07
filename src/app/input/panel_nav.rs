@@ -79,6 +79,9 @@ fn change_dir(state: &mut AppState, dir: std::path::PathBuf) {
 }
 
 fn open_file(state: &mut AppState, context: &crate::app::context::AppContext, entry: &FileEntry) {
+    if crate::app::actions::fs_ops::view::refuse_broken_link(state, entry) {
+        return;
+    }
     let settings = &context.config.settings;
     // Programs can only open real local files.
     let local = state.get_active_panel().source.capabilities().local_tools;

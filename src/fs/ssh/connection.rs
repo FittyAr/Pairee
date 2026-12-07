@@ -1,6 +1,7 @@
 //! SSH connection and host key verification helpers.
 
 use super::SshLogin;
+use super::vfs::io_err;
 use crate::config::localization::t;
 use crate::credential_prompt::CredentialRequest;
 use anyhow::{Context, Result};
@@ -42,7 +43,9 @@ pub fn open_session(login: &SshLogin<'_>) -> Result<Session> {
     if let Some(path) = known_hosts_path() {
         super::known_hosts::prefer_known_host_keys(&sess, &path, host, port);
     }
-    sess.handshake().context(t("error_ssh_handshake_failed"))?;
+    sess.handshake()
+        .map_err(io_err)
+        .context(t("error_ssh_handshake_failed"))?;
 
     verify_host_key(&mut sess, login)?;
     authenticate(&mut sess, login)?;
@@ -230,6 +233,7 @@ fn authenticate(sess: &mut Session, login: &SshLogin<'_>) -> Result<()> {
     if let Some(pass) = login.password {
         return sess
             .userauth_password(username, pass)
+            .map_err(io_err)
             .context(t("error_ssh_password_auth_failed"));
     }
     if sess.userauth_agent(username).is_ok() {
@@ -248,6 +252,7 @@ fn authenticate(sess: &mut Session, login: &SshLogin<'_>) -> Result<()> {
         if let Some(pass) = (login.ask)(CredentialRequest::password(subject)) {
             return sess
                 .userauth_password(username, &pass)
+                .map_err(io_err)
                 .context(t("error_ssh_password_auth_failed"));
         }
     }
@@ -268,7 +273,9 @@ fn key_login(
     use crate::credential_prompt::key;
     let username = login.username;
     if !key::is_encrypted(path) {
-        return Ok(sess.userauth_pubkey_file(username, None, path, None)?);
+        return Ok(sess
+            .userauth_pubkey_file(username, None, path, None)
+            .map_err(io_err)?);
     }
     let try_key = |secret: &str| {
         let result = sess.userauth_pubkey_file(username, None, path, Some(secret));
@@ -296,7 +303,7 @@ fn key_login(
         }
     }
     with_prompts(login.ask, request, MAX_PASSPHRASE_PROMPTS, |asked| {
-        try_key(asked).map_err(|e| (wrong_passphrase(&e), e.into()))
+        try_key(asked).map_err(|e| (wrong_passphrase(&e), io_err(e).into()))
     })
 }
 

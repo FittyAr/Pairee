@@ -26,7 +26,11 @@ pub fn handle(
         .entries
         .get(active.cursor_index)
         .filter(|e| !e.is_dir)
+        .cloned()
     {
+        if refuse_broken_link(state, &entry) {
+            return true;
+        }
         let path = entry.path.clone();
         let entry_name = entry.name.clone();
         state.push_file_view_history(path.clone());
@@ -74,5 +78,16 @@ pub fn handle(
             state.open_viewer(path, &context.config.settings, false);
         }
     }
+    true
+}
+
+/// A broken link has nothing to show: an error box says so, instead of a
+/// viewer whose only line is the read error. Returns whether it did.
+pub fn refuse_broken_link(state: &mut AppState, entry: &crate::fs::FileEntry) -> bool {
+    if !entry.broken_link {
+        return false;
+    }
+    let message = t("fs_error_broken_link").replacen("{}", &entry.name, 1);
+    state.dialogs.replace(PopupType::error(message));
     true
 }

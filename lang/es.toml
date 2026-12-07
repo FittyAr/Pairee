@@ -353,6 +353,7 @@ error_trash_failed = "No se pudo mover '{}' a la papelera ({}). No se eliminó n
 error_viewer_failed = "Error al abrir el visor:"
 error_wipe_failed_for = "Fallo al borrar para {}: {}"
 fs_error_create_dir = "No se puede crear la carpeta {}: {}"
+fs_error_broken_link = "{} es un enlace roto: aquello a lo que apunta no existe"
 fs_error_create_link = "No se puede crear el enlace {}: {}"
 fs_error_links_unsupported = "Esta plataforma no admite enlaces"
 fs_error_open_file = "No se puede abrir {}: {}"

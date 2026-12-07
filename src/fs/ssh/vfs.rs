@@ -14,8 +14,10 @@ use std::path::Path;
 use std::time::SystemTime;
 
 /// An SFTP error as an I/O error whose kind callers can test (a missing
-/// file is `NotFound`, as on the other adapters).
-fn io_err(e: ssh2::Error) -> io::Error {
+/// file is `NotFound`, as on the other adapters). Its text is libssh2's
+/// message alone: the internal code (`[SFTP(2)]`, `[Session(-18)]`) means
+/// nothing to the user, and the kind keeps what callers need of it.
+pub(super) fn io_err(e: ssh2::Error) -> io::Error {
     // SSH_FX_* status codes of the SFTP protocol.
     let kind = match e.code() {
         ssh2::ErrorCode::SFTP(2 | 10) => io::ErrorKind::NotFound,
@@ -23,7 +25,7 @@ fn io_err(e: ssh2::Error) -> io::Error {
         ssh2::ErrorCode::SFTP(11) => io::ErrorKind::AlreadyExists,
         _ => io::ErrorKind::Other,
     };
-    io::Error::new(kind, e)
+    io::Error::new(kind, e.message().to_string())
 }
 
 /// A remote file. Each call takes the client's lock: the session is shared
