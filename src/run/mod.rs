@@ -19,6 +19,9 @@ use crate::update;
 pub async fn run() -> Result<()> {
     let _ = crate::logging::init_logging(&config::paths::get_log_file_path());
     let result = run_app().await;
+    // On X11 the text Pairee copied lives in this process: hand it to the
+    // clipboard manager, if one runs, before exiting.
+    crate::app::sys_helpers::clipboard::release();
     if let Err(e) = &result {
         log::error!("Pairee stopped with an error: {e:#}");
     }
