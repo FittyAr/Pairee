@@ -54,6 +54,56 @@ fn queue(h: &mut Harness, jobs: Vec<TransferJob>, mode: TransferViewMode) {
         ts.engine.queue.enqueue(job);
     }
     ts.view_mode = mode;
+    if mode == TransferViewMode::Expanded {
+        h.state
+            .dialogs
+            .replace(crate::app::state::popup::TransferPanel);
+    }
+}
+
+/// A key passphrase prompt as a background job would open it.
+fn passphrase_prompt(key: &str) -> crate::app::state::popup::CredentialPrompt {
+    crate::app::state::popup::CredentialPrompt {
+        id: 1,
+        kind: crate::credential_prompt::SecretKind::Passphrase,
+        subject: key.into(),
+        retry: false,
+        input: Default::default(),
+        button: Default::default(),
+    }
+}
+
+/// A dialog opened over the expanded panel (a password prompt of a
+/// remote copy) is painted over it: it has the keys.
+#[test]
+fn a_prompt_opened_over_the_expanded_panel_is_painted_on_top() {
+    let mut h = Harness::new();
+    let job = running(&h, 3, 10);
+    queue(&mut h, vec![job], TransferViewMode::Expanded);
+    h.state.dialogs.push(passphrase_prompt("/k/id_ed25519"));
+    let screen = h.screen_text();
+    assert!(screen.contains("/k/id_ed25519"), "{screen}");
+    assert!(screen.contains(&t("credential_prompt_hint")), "{screen}");
+}
+
+/// The expanded panel replaced by another dialog goes back to the bar
+/// instead of being painted over the dialog that has the keys.
+#[test]
+fn an_expanded_panel_replaced_by_a_message_goes_back_to_the_bar() {
+    let mut h = Harness::new();
+    h.without_waiting_for_transfers();
+    let job = running(&h, 3, 10);
+    queue(&mut h, vec![job], TransferViewMode::Expanded);
+    h.state
+        .dialogs
+        .replace(crate::app::state::PopupType::info("Pushed"));
+    h.pump();
+    assert_eq!(
+        h.state.transfer.as_ref().unwrap().view_mode,
+        TransferViewMode::Minimized
+    );
+    h.assert_screen("Pushed");
+    assert!(bar_hit(&mut h), "the bar is back");
 }
 
 fn bar_hit(h: &mut Harness) -> bool {

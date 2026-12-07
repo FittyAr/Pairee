@@ -62,6 +62,15 @@ impl DialogStack {
         self.frames.iter_mut()
     }
 
+    /// Closes every `T` dialog, wherever it is in the stack (a progress
+    /// popup whose job ended while another dialog was over it). Returns
+    /// how many were closed.
+    pub fn remove_all<T: DialogKind>(&mut self) -> usize {
+        let before = self.frames.len();
+        self.frames.retain(|frame| T::peek(frame).is_none());
+        before - self.frames.len()
+    }
+
     /// Pop the top dialog (close it).
     pub fn pop(&mut self) -> Option<PopupType> {
         self.frames.pop()
@@ -109,6 +118,18 @@ mod tests {
         assert_eq!(stack.depth(), 1);
         stack.clear();
         assert!(stack.is_empty());
+    }
+
+    #[test]
+    fn remove_all_closes_a_type_wherever_it_is() {
+        let mut stack = DialogStack::new();
+        stack.replace(PopupType::info("under"));
+        stack.push(ConfirmQuit);
+        stack.push(PopupType::info("over"));
+        assert_eq!(stack.remove_all::<InfoMessage>(), 2);
+        assert_eq!(stack.depth(), 1);
+        assert!(stack.top_as::<ConfirmQuit>().is_some());
+        assert_eq!(stack.remove_all::<InfoMessage>(), 0);
     }
 
     #[test]

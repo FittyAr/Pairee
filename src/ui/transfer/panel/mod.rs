@@ -16,10 +16,19 @@ mod file_list;
 mod inspector;
 mod jobs;
 
-/// The transfer panel paints after the dialogs (it is drawn while expanded,
-/// focused or not), so its dialog entry paints nothing itself.
+/// The expanded transfer panel (and the conflict question over it) is
+/// painted where its dialog is in the stack: a dialog opened over it (a
+/// password prompt, an error...) is painted over it, as it has the keys.
 impl crate::ui::popup::view::DialogView for crate::app::state::popup::TransferPanel {
-    fn render(&self, _f: &mut Frame, _cx: &crate::ui::popup::view::ViewCtx<'_>) {}
+    fn render(&self, f: &mut Frame, cx: &crate::ui::popup::view::ViewCtx<'_>) {
+        render_transfer_panel(f, cx.state, cx.context);
+        if let Some(ts) = &cx.state.transfer
+            && ts.active_conflict_info.is_some()
+            && ts.view_mode == TransferViewMode::Expanded
+        {
+            super::conflict_dialog::render_conflict_dialog(f, f.area(), ts, cx.theme);
+        }
+    }
 }
 
 pub fn render_transfer_panel(f: &mut Frame, state: &AppState, context: &AppContext) {

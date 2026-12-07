@@ -111,16 +111,8 @@ pub fn draw_ui(f: &mut Frame, context: &AppContext, state: &AppState) {
         which_key_prefix::render(f, context, f.area());
     }
 
-    // 5. Render Transfer Panel overlay if active
-    transfer::panel::render_transfer_panel(f, state, context);
-
-    if let Some(ref ts) = state.transfer
-        && ts.active_conflict_info.is_some()
-        && ts.view_mode == crate::app::state::TransferViewMode::Expanded
-    {
-        let size = f.area();
-        transfer::conflict_dialog::render_conflict_dialog(f, size, ts, &context.theme());
-    }
+    // (The expanded transfer panel is one of the dialogs: painted at its
+    // place in the stack, under the dialogs opened over it.)
     state.mouse.placed(placement::finish());
     // Last, over everything: where dragged files would go.
     drag_label::render(f, state, &context.theme());

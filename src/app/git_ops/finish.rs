@@ -1,6 +1,7 @@
 //! Applies a finished Git network operation on the UI thread.
 
 use super::FollowUp;
+use crate::app::state::popup::GitProgress;
 use crate::app::state::{AppState, PopupType};
 use crate::config::localization::t;
 
@@ -14,9 +15,7 @@ pub fn poll_git_op(state: &mut AppState) -> bool {
             // Ended without a result: never leave the progress popup up.
             state.git_op.pending = None;
             state.git_op.cancelling = false;
-            if matches!(state.dialogs.top(), Some(PopupType::GitProgress(_))) {
-                state.dialogs.pop();
-            }
+            state.dialogs.remove_all::<GitProgress>();
             state
                 .dialogs
                 .push(PopupType::error(t("background_job_failed")));
@@ -25,9 +24,9 @@ pub fn poll_git_op(state: &mut AppState) -> bool {
         }
         return false;
     };
-    if matches!(state.dialogs.top(), Some(PopupType::GitProgress(_))) {
-        state.dialogs.pop();
-    }
+    // Wherever it is: a dialog opened over it (a password prompt...) must
+    // not leave a progress popup that nothing closes once it is on top.
+    state.dialogs.remove_all::<GitProgress>();
     let pending = state.git_op.pending.take();
     let cancel_requested = std::mem::take(&mut state.git_op.cancelling);
     match (result, pending) {

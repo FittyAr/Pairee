@@ -68,4 +68,24 @@ pub fn process_transfer_events(state: &mut AppState, context: &AppContext) {
     if effects.quit && state.may_quit() {
         state.should_quit = true;
     }
+    minimize_unshown_panel(state);
+}
+
+/// The expanded transfer panel is painted where its dialog is in the stack:
+/// when that dialog was closed by another one replacing the stack, the
+/// panel goes back to the bar instead of staying expanded with nothing
+/// painted.
+fn minimize_unshown_panel(state: &mut AppState) {
+    use crate::app::state::{PopupType, TransferViewMode};
+    let shown = state
+        .dialogs
+        .iter()
+        .any(|d| matches!(d, PopupType::TransferPanel(_)));
+    if let Some(ts) = state.transfer.as_mut()
+        && ts.view_mode == TransferViewMode::Expanded
+        && !shown
+    {
+        ts.view_mode = TransferViewMode::Minimized;
+        state.mark_ui_dirty();
+    }
 }
