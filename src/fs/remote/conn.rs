@@ -117,7 +117,7 @@ impl RemoteConn {
         }
     }
 
-    /// The [`SharedSshClient::id`] of an SFTP connection.
+    /// The `SharedSshClient::id` of an SFTP connection.
     pub fn ssh_id(&self) -> Option<usize> {
         self.ssh_id
     }

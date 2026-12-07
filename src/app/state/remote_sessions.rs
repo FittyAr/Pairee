@@ -34,7 +34,7 @@ impl AppState {
     }
 
     /// Closes the SSH sessions no panel or tab shows that were idle for
-    /// [`IDLE_CLOSE`] (checked every few seconds; never blocks).
+    /// `IDLE_CLOSE` (checked every few seconds; never blocks).
     pub fn poll_idle_sessions(&mut self) {
         let now = std::time::Instant::now();
         if self
