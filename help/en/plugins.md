@@ -145,7 +145,9 @@ pairee.notify({
 })
 ```
 
-The legacy `pairee.app.notify(title, msg, level)` still works. New plugins should use the structured form.
+It shows `title: content` in Pairee's own message box for the level: `"error"` in the error box (*Error Dialog*, red), `"warn"` in the warning box (*Warning*, yellow border), and anything else in the information box. `"warning"` and `"err"` are accepted too.
+
+The legacy `pairee.app.notify(title, msg, level)` still works and honours `level` the same way (it may be left out: `"info"`). New plugins should use the structured form.
 
 ---
 

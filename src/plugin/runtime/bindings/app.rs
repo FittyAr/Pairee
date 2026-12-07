@@ -62,9 +62,16 @@ pub fn bind(
     )?;
     app.set(
         "notify",
-        fire_and_forget(lua, &tx, |(title, msg, level): (String, String, String)| {
-            PluginRequest::Notify { title, msg, level }
-        })?,
+        // `level` ("info", "warn" or "error") may be left out: info.
+        fire_and_forget(
+            lua,
+            &tx,
+            |(title, msg, level): (String, Option<String>, Option<String>)| PluginRequest::Notify {
+                title,
+                msg: msg.unwrap_or_default(),
+                level: level.unwrap_or_else(|| "info".to_string()),
+            },
+        )?,
     )?;
 
     bind_legacy_dialogs(lua, &app, &tx)?;

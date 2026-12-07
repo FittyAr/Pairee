@@ -1,5 +1,7 @@
 use crate::app::state::SelectMode;
-use crate::app::state::popup::{ApplyCommandPrompt, ErrorMessage, InfoMessage, SelectGroupPrompt};
+use crate::app::state::popup::{
+    ApplyCommandPrompt, ErrorMessage, InfoMessage, SelectGroupPrompt, WarningMessage,
+};
 use crate::config::localization::t;
 use crate::ui::popup::kit::{self, TextBox};
 use crate::ui::popup::view::{DialogView, ViewCtx};
@@ -88,6 +90,20 @@ impl DialogView for ErrorMessage {
             border: kit::fg(cx.theme.ui.danger),
             body,
             body_style: kit::fg(cx.theme.ui.error),
+        }
+        .render(f, cx.area, cx.theme);
+    }
+}
+
+impl DialogView for WarningMessage {
+    fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
+        let (size, body) = message_box(&self.0, (50, 8), cx.area);
+        TextBox {
+            size,
+            title: t("prompt_warning_title"),
+            border: kit::fg(cx.theme.ui.warning),
+            body,
+            body_style: cx.theme.popup_fg(),
         }
         .render(f, cx.area, cx.theme);
     }

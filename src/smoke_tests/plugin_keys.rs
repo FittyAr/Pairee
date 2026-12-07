@@ -93,3 +93,28 @@ fn plugin_uninstall_asks_first() {
     }
     assert_eq!(h.state.dialogs.depth(), 1);
 }
+
+/// `pairee.app.notify(title, msg, level)` shows Pairee's own error and
+/// warning boxes for `"error"` and `"warn"`, not the information box.
+#[test]
+fn plugin_notifications_honour_their_level() {
+    use crate::plugin::manager::{PluginRequest, apply_request};
+    let mut h = Harness::new();
+    for (level, title) in [
+        ("error", " Error Dialog "),
+        ("warn", " Warning "),
+        ("info", " Information "),
+    ] {
+        apply_request(
+            &mut h.state,
+            &h.ctx,
+            PluginRequest::Notify {
+                title: "Demo".into(),
+                msg: format!("{level} text"),
+                level: level.into(),
+            },
+        );
+        h.assert_screen(title);
+        h.assert_screen(&format!("Demo: {level} text"));
+    }
+}

@@ -61,7 +61,7 @@ pub use menus::{
     OnboardingKeymap, ScreensMenu, SortModesDialog, TelemetryConsent, UserMenu, UserMenuItem,
     YaziSortPopup, YaziViewPopup,
 };
-pub use messages::{About, ErrorMessage, Help, InfoMessage, InfoPanel};
+pub use messages::{About, ErrorMessage, Help, InfoMessage, InfoPanel, WarningMessage};
 pub use multi_rename::{MultiRenameState, RenameField};
 pub use plugin::PluginDialog;
 pub use plugin_menu::{PluginMenuState, SelectDevPlugin};
@@ -108,6 +108,7 @@ macro_rules! dialog_list {
             Help(Help),
             About(About),
             Error(ErrorMessage),
+            Warning(WarningMessage),
             Info(InfoMessage),
             InfoPanel(InfoPanel),
             ConfirmQuit(ConfirmQuit),

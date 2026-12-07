@@ -1,5 +1,5 @@
 //! Side-effect helpers for the dispatcher: rendering of structured
-//! `NotifyPayload` values into the existing `PopupType::Info` slot,
+//! `NotifyPayload` values as error, warning or information messages,
 //! dispatching of `pairee.emit` to the registered actions, and
 //! computation of stable preview-cache paths.
 
@@ -13,10 +13,39 @@ use crate::keybindings::registry::Bindable;
 use crate::plugin::runtime::bindings::fs::normalize_lexical;
 use std::path::{Path, PathBuf};
 
-/// Renders a structured `NotifyPayload` into the existing `PopupType::Info`
-/// slot. The exact rendering is unified with the legacy `<title>: <msg>` form
-/// so plugins see a consistent notification UX regardless of which API
-/// they call.
+/// How a plugin notification is shown, from its `level`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotifyLevel {
+    Info,
+    Warning,
+    Error,
+}
+
+impl NotifyLevel {
+    /// `"error"` and `"warn"` (also `"err"` and `"warning"`, in any case);
+    /// anything else, or no level, is information.
+    pub fn parse(level: Option<&str>) -> Self {
+        match level.map(|l| l.trim().to_ascii_lowercase()).as_deref() {
+            Some("error" | "err") => Self::Error,
+            Some("warn" | "warning") => Self::Warning,
+            _ => Self::Info,
+        }
+    }
+
+    /// The message box of this level: Pairee's own error, warning or
+    /// information dialog (title and colors).
+    fn popup(self, message: String) -> PopupType {
+        match self {
+            Self::Info => PopupType::info(message),
+            Self::Warning => PopupType::warning(message),
+            Self::Error => PopupType::error(message),
+        }
+    }
+}
+
+/// Shows a plugin notification (`pairee.notify` and the legacy
+/// `pairee.app.notify`) as `<title>: <content>` in the message box of its
+/// level, the same error, warning and information dialogs Pairee uses.
 pub fn render_notify(state: &mut AppState, payload: &NotifyPayload) {
     let level = payload.level.as_deref().unwrap_or("info");
     let body = if payload.content.is_empty() {
@@ -24,7 +53,9 @@ pub fn render_notify(state: &mut AppState, payload: &NotifyPayload) {
     } else {
         format!("{}: {}", payload.title, payload.content)
     };
-    state.dialogs.replace(PopupType::info(body));
+    state
+        .dialogs
+        .replace(NotifyLevel::parse(Some(level)).popup(body));
     log::info!(
         "Plugin notify [{}]: {} - {} (timeout={:?}s)",
         level,
@@ -179,24 +210,46 @@ mod tests {
         AppState::new(PathBuf::from("/"), PathBuf::from("/"))
     }
 
-    #[test]
-    fn test_render_notify_uses_structured_payload() {
-        // `render_notify` only touches the `active_popup` field, so a
-        // freshly-initialised state is sufficient.
-        let mut state = fresh_state();
+    fn notify(state: &mut AppState, level: Option<&str>) {
         render_notify(
-            &mut state,
+            state,
             &NotifyPayload {
                 title: "Hello".to_string(),
                 content: "World".to_string(),
-                level: Some("warn".to_string()),
+                level: level.map(str::to_string),
                 timeout_secs: Some(2.5),
             },
         );
-        match state.dialogs.top() {
-            Some(PopupType::Info(InfoMessage(text))) => assert_eq!(text, "Hello: World"),
-            other => panic!("expected Info popup, got {:?}", other),
+    }
+
+    /// `level` picks Pairee's error, warning or information box; the text
+    /// is `<title>: <content>` in each.
+    #[test]
+    fn test_render_notify_uses_structured_payload() {
+        use crate::app::state::popup::{ErrorMessage, WarningMessage};
+        let mut state = fresh_state();
+        for level in ["warn", "warning", "WARN"] {
+            notify(&mut state, Some(level));
+            match state.dialogs.top() {
+                Some(PopupType::Warning(WarningMessage(text))) => assert_eq!(text, "Hello: World"),
+                other => panic!("{level}: expected a warning, got {other:?}"),
+            }
         }
+        for level in ["error", "err", " Error "] {
+            notify(&mut state, Some(level));
+            match state.dialogs.top() {
+                Some(PopupType::Error(ErrorMessage(text))) => assert_eq!(text, "Hello: World"),
+                other => panic!("{level}: expected an error, got {other:?}"),
+            }
+        }
+        for level in [Some("info"), Some("debug"), None] {
+            notify(&mut state, level);
+            match state.dialogs.top() {
+                Some(PopupType::Info(InfoMessage(text))) => assert_eq!(text, "Hello: World"),
+                other => panic!("{level:?}: expected info, got {other:?}"),
+            }
+        }
+        assert_eq!(state.dialogs.depth(), 1, "each replaces the previous one");
     }
 
     #[test]

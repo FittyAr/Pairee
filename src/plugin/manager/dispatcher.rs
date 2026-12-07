@@ -8,7 +8,7 @@
 //! per request group.
 
 use super::dispatch_actions::{dispatch_emit_action, set_focus};
-use super::request::PluginRequest;
+use super::request::{NotifyPayload, PluginRequest};
 use super::snapshot_build::build_snapshot;
 use crate::app::context::AppContext;
 use crate::app::state::popup::SelectDevPlugin;
@@ -80,10 +80,15 @@ fn dispatch_request(state: &mut AppState, context: &AppContext, req: PluginReque
             ));
         }
         PluginRequest::Notify { title, msg, level } => {
-            state
-                .dialogs
-                .replace(PopupType::info(format!("{}: {}", title, msg)));
-            log::info!("Plugin notify [{}]: {} - {}", level, title, msg);
+            super::dispatch_actions::render_notify(
+                state,
+                &NotifyPayload {
+                    title,
+                    content: msg,
+                    level: Some(level),
+                    timeout_secs: None,
+                },
+            );
         }
         PluginRequest::NotifyStructured(payload) => {
             super::dispatch_actions::render_notify(state, &payload);

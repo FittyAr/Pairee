@@ -2,7 +2,7 @@ use crate::app::context::AppContext;
 use crate::app::list_nav::{ListKey, ListKeys, ScrollKeys, list_key, scroll_key};
 use crate::app::state::popup::{
     CompareFoldersResult, Dialog, DialogScroll, ErrorMessage, InfoMessage, InfoPanel, KeyHandler,
-    KeyOutcome, QuickViewDialog,
+    KeyOutcome, QuickViewDialog, WarningMessage,
 };
 use crate::app::state::{AppState, PopupType};
 use crate::ui::scrollbar::ScrollTargetId;
@@ -116,7 +116,11 @@ macro_rules! message_dialog {
         }
     )*};
 }
-message_dialog!(ErrorMessage: resizable false, InfoMessage: resizable false);
+message_dialog!(
+    ErrorMessage: resizable false,
+    WarningMessage: resizable false,
+    InfoMessage: resizable false
+);
 
 impl Dialog for InfoPanel {
     fn key_handler(&self) -> KeyHandler {

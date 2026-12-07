@@ -1,7 +1,7 @@
 //! Background plugin jobs (install / update) reported as toasts.
 
 use crate::plugin::manager::PluginRequest;
-use std::fmt::Debug;
+use std::fmt::Display;
 use std::future::Future;
 
 /// Title and message of a toast.
@@ -35,12 +35,13 @@ impl ToastDetail for crate::plugin::updater::Report {
 }
 
 /// Runs `job` in the background and shows `ok` (plus the job's detail), or
-/// `err` with the `{:?}` in its message replaced by the error.
+/// `err` with the `{:?}` in its message replaced by the error and its
+/// causes on one line (`a: b`), without debug formatting.
 pub fn spawn_with_toast<T, E, F>(job: F, ok: Toast, err: Toast)
 where
     F: Future<Output = Result<T, E>> + Send + 'static,
     T: ToastDetail + Send + 'static,
-    E: Debug + Send + 'static,
+    E: Display + Send + 'static,
 {
     tokio::spawn(async move {
         match job.await {
@@ -52,7 +53,7 @@ where
                 None => notify(ok, "info").await,
             },
             Err(e) => {
-                let msg = err.msg.replace("{:?}", &format!("{:?}", e));
+                let msg = err.msg.replace("{:?}", &format!("{e:#}"));
                 notify(Toast { msg, ..err }, "error").await;
             }
         }

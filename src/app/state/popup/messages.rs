@@ -1,4 +1,4 @@
-//! Read-only boxes: error and info messages, the info panel, About and the
+//! Read-only boxes: error, warning and info messages, the info panel, About and the
 //! Help browser.
 
 use super::PopupType;
@@ -11,6 +11,11 @@ pub struct ErrorMessage(pub String);
 /// A notice (Esc / Enter dismisses it).
 #[derive(Debug, Clone)]
 pub struct InfoMessage(pub String);
+
+/// A warning: something worth reading that did not fail (Esc / Enter
+/// dismisses it).
+#[derive(Debug, Clone)]
+pub struct WarningMessage(pub String);
 
 /// Several lines of information (keymap reports, plugin notices).
 #[derive(Debug, Clone)]
@@ -61,5 +66,10 @@ impl PopupType {
     /// An info message box.
     pub fn info(message: impl Into<String>) -> Self {
         Self::Info(InfoMessage(message.into()))
+    }
+
+    /// A warning message box.
+    pub fn warning(message: impl Into<String>) -> Self {
+        Self::Warning(WarningMessage(message.into()))
     }
 }
