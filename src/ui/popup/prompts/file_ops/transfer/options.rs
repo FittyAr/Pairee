@@ -1,6 +1,7 @@
 use crate::app::state::CopyMovePromptState as Prompt;
 use crate::config::localization::t;
 use crate::ui::popup::kit::{self, FocusStyles};
+use crate::ui::text_width::{display_width, truncate_to_width};
 use ratatui::{Frame, layout::Rect, style::Style, widgets::Paragraph};
 
 const EXISTING_KEYS: [&str; Prompt::EXISTING_CHOICES] = [
@@ -61,19 +62,44 @@ pub fn render_options(
         form.option(chunks[row + 1], row);
     }
 
-    let mask = if prompt.filter_mask.is_empty() {
-        String::new()
-    } else {
-        format!(" [{}]", prompt.filter_mask)
-    };
-    let filter = format!(
-        "{}{}",
-        kit::checkbox_row(prompt.use_filter, &t("prompt_use_filter")),
-        mask
-    );
+    let filter = filter_row(prompt, usize::from(width));
     f.render_widget(
         Paragraph::new(filter).style(styles.row(focus, Prompt::ROW_FILTER)),
         chunks[11],
     );
     form.option(chunks[11], Prompt::ROW_FILTER);
+}
+
+/// `[x] Use filter [*.bak]` in `width` columns: a long mask is cut inside
+/// its brackets, so the closing `]` always shows.
+fn filter_row(prompt: &Prompt, width: usize) -> String {
+    let check = kit::checkbox_row(prompt.use_filter, &t("prompt_use_filter"));
+    if prompt.filter_mask.is_empty() {
+        return check;
+    }
+    let room = width.saturating_sub(display_width(&check) + 3);
+    let mask = truncate_to_width(&prompt.filter_mask, room);
+    format!("{check} [{mask}]")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_mask_keeps_its_closing_bracket() {
+        let mut prompt = Prompt::new(
+            crate::app::state::popup::TransferPromptOp::Copy,
+            vec!["a".into()],
+            "dst".into(),
+        );
+        prompt.use_filter = true;
+        prompt.filter_mask = "*.bak".into();
+        let check = kit::checkbox_row(true, &t("prompt_use_filter"));
+        assert_eq!(filter_row(&prompt, 73), format!("{check} [*.bak]"));
+        prompt.filter_mask = format!("{};*.bak", "*.x;".repeat(30));
+        let row = filter_row(&prompt, 73);
+        assert!(row.ends_with("…]"), "{row}");
+        assert_eq!(display_width(&row), 73);
+    }
 }

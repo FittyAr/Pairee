@@ -25,16 +25,16 @@ pub struct PromptBox<'a> {
 
 impl PromptBox<'_> {
     pub fn render(self, f: &mut Frame, screen: Rect, theme: &ResolvedTheme) {
+        let size = (fitted_width(self.template, self.size.0), self.size.1);
         // Where `TextBox` puts it (it records the dialog for the mouse).
-        let area =
-            crate::ui::placement::place(centered_area(self.size.0, self.size.1, screen), screen);
+        let area = crate::ui::placement::place(centered_area(size.0, size.1, screen), screen);
         let inner = area.inner(Margin::new(1, 1));
         let (line, column, tail) = field_at(self.template);
         let room = usize::from(inner.width).saturating_sub(column + display_width(tail));
         let view = FieldView::new(self.field, room);
         let style = theme.popup_fg();
         TextBox {
-            size: self.size,
+            size,
             title: self.title,
             border: self.border,
             body: template_with_field(
@@ -61,6 +61,18 @@ impl PromptBox<'_> {
     }
 }
 
+/// `min`, or wider when a line of `template` (the field's line without the
+/// field) needs it, so a longer translation is not cut at the border.
+fn fitted_width(template: &str, min: u16) -> u16 {
+    let widest = template
+        .lines()
+        .map(|line| display_width(&line.replacen("{}", "", 1)))
+        .max()
+        .unwrap_or(0);
+    // Borders and a blank column before the right one.
+    min.max(u16::try_from(widest + 3).unwrap_or(u16::MAX))
+}
+
 /// Where the field of `template` goes: its line, the display column it
 /// starts at and the rest of that line after it.
 fn field_at(template: &str) -> (usize, usize, &str) {
@@ -79,6 +91,13 @@ mod tests {
     fn the_field_sits_after_the_text_before_it() {
         assert_eq!(field_at("\n Name:\n > {}.zip\n hint"), (2, 3, ".zip"));
         assert_eq!(field_at("{}"), (0, 0, ""));
+    }
+
+    #[test]
+    fn the_box_widens_for_a_long_line_of_text() {
+        assert_eq!(fitted_width("\n short:\n > {}", 50), 50);
+        let long = "\n Ingrese un fragmento del nombre (vacío para limpiar):\n\n > {}";
+        assert_eq!(fitted_width(long, 50), 57);
     }
 
     #[test]
