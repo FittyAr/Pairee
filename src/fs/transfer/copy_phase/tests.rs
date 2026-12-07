@@ -387,3 +387,41 @@ async fn a_stream_copy_never_replaces_a_folder() {
         b"keep"
     );
 }
+
+/// QA-04: copied folders keep the modification time of their source
+/// folders, locally and through the adapters; a folder that was already at
+/// the destination keeps its own.
+#[tokio::test]
+async fn copied_folders_keep_their_times() {
+    let old = SystemTime::UNIX_EPOCH + Duration::from_secs(1_500_000_000);
+    let older = SystemTime::UNIX_EPOCH + Duration::from_secs(1_400_000_000);
+    let modified = |p: &Path| std::fs::metadata(p).unwrap().modified().unwrap();
+    for endpoints in [Endpoints::local(), stream_endpoints()] {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("src").join("folder");
+        std::fs::create_dir_all(src.join("sub")).unwrap();
+        std::fs::write(src.join("a.txt"), b"a").unwrap();
+        std::fs::write(src.join("sub").join("b.txt"), b"b").unwrap();
+        crate::fs::set_modified(&src.join("sub"), older).unwrap();
+        crate::fs::set_modified(&src, old).unwrap();
+        let dst = dir.path().join("dst");
+        std::fs::create_dir(&dst).unwrap();
+        let dst_before = modified(&dst);
+
+        let results = run_with(
+            endpoints,
+            TransferOperation::Copy,
+            std::slice::from_ref(&src),
+            &dst,
+            TransferOptions::default(),
+        )
+        .await;
+        assert_eq!(results.completed_files.len(), 2);
+        assert_eq!(modified(&dst.join("folder")), old);
+        assert_eq!(modified(&dst.join("folder").join("sub")), older);
+        assert!(
+            modified(&dst) >= dst_before,
+            "the existing folder is not dated"
+        );
+    }
+}

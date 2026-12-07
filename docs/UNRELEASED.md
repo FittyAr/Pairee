@@ -21,3 +21,4 @@
 - Menu bar (F9): the drop-downs are as wide as their longest entry, so shortcuts such as `Ctrl+F12` and `Ctrl+Alt+R` are no longer cut (a cut `Ctrl+F12` read as `Ctrl+F1`), and a drop-down at the right edge moves left to fit.
 - File attributes (Ctrl+A): saving no longer makes the file writable by everyone (`600` became `622`, `644` became `666`). The typed mode is applied exactly, and the read-only flag changes the mode only when it is toggled.
 - Create folder (F7): an error says what went wrong (for example that the folder already exists) instead of always "Permission denied", retrying as administrator is offered only when the system denies access, and a nested path such as `a/b/c` creates every missing folder (undo removes them one at a time).
+- Copy and move (F5, F6): copied folders keep the modification time of the original folders, like the files in them, when keeping times is on. Folders that were already at the destination keep their own.

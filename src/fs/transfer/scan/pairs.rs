@@ -16,7 +16,7 @@ pub fn scan_pairs(pairs: &[(PathBuf, PathBuf)]) -> ScanOutcome {
             continue;
         };
         if meta.is_dir() {
-            folder_pair(from, to, &mut out);
+            folder_pair(from, to, meta.modified().ok(), &mut out);
             continue;
         }
         if let Some(parent) = to.parent() {
@@ -39,8 +39,13 @@ fn push(out: &mut ScanOutcome, mapping: FileMapping) {
 
 /// Every file of the folder `from`, placed below `to`; the emptied source
 /// folders are removed after a move.
-fn folder_pair(from: &Path, to: &Path, out: &mut ScanOutcome) {
-    out.dst_dirs.push(to.to_path_buf());
+fn folder_pair(
+    from: &Path,
+    to: &Path,
+    modified: Option<std::time::SystemTime>,
+    out: &mut ScanOutcome,
+) {
+    out.dst_dir(to.to_path_buf(), modified);
     out.dirs_to_delete.push(from.to_path_buf());
     for item in Walker::new(&LocalVfs, from, WalkOptions::default()) {
         let item = match item {
@@ -55,8 +60,8 @@ fn folder_pair(from: &Path, to: &Path, out: &mut ScanOutcome) {
         };
         let dst = to.join(rel);
         if item.descends {
+            out.dst_dir(dst, item.entry.modified);
             out.dirs_to_delete.push(item.entry.path);
-            out.dst_dirs.push(dst);
         } else {
             let size = if item.is_kept_link() {
                 0

@@ -14,10 +14,11 @@ use super::retry::TransferOutcome;
 use super::{Endpoints, file_copy};
 use crate::config::localization::t;
 use anyhow::anyhow;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 /// State of the copy phase of one job.
 pub(super) struct CopyJob<'a> {
@@ -29,6 +30,9 @@ pub(super) struct CopyJob<'a> {
     fs: &'a Endpoints,
     conflicts: ConflictResolver<'a>,
     results: TransferResults,
+    /// Destination folders this job created (dated by
+    /// [`Self::date_folders`]; folders that were there keep their times).
+    new_dirs: HashSet<PathBuf>,
     copied: Arc<AtomicU64>,
     _speed: SpeedReporter,
 }
@@ -57,6 +61,7 @@ impl<'a> CopyJob<'a> {
                 auto: None,
             },
             results,
+            new_dirs: HashSet::new(),
             _speed: SpeedReporter::spawn(ctl, Arc::clone(&copied), total_bytes),
             copied,
         }
@@ -71,10 +76,14 @@ impl<'a> CopyJob<'a> {
         skipped: Vec<SkippedFile>,
     ) -> anyhow::Result<()> {
         for dir in dst_dirs {
+            let existed = self.fs.dst.exists(dir);
             if self.fs.local {
                 crate::fs::transfer::worker::ensure_dir(dir, &mut self.results.created_dirs);
             } else {
                 self.fs.dst.mkdir_all(dir);
+            }
+            if !existed {
+                self.new_dirs.insert(dir.clone());
             }
         }
         for skip in skipped {
@@ -84,6 +93,20 @@ impl<'a> CopyJob<'a> {
             self.fail(failure)?;
         }
         Ok(())
+    }
+
+    /// Gives the folders this job created the modification time of their
+    /// source folder, once everything is written in them (writing a file
+    /// in a folder changes its time). Deepest first; best effort.
+    pub fn date_folders(&self, dir_times: &[(PathBuf, SystemTime)]) {
+        if !self.options.preserve_timestamps {
+            return;
+        }
+        for (dir, modified) in dir_times.iter().rev() {
+            if self.new_dirs.contains(dir) {
+                let _ = self.fs.dst.set_metadata(dir, Some(*modified), None);
+            }
+        }
     }
 
     pub fn finish(self) -> TransferResults {

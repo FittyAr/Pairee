@@ -30,6 +30,7 @@ use crate::config::localization::t;
 use crate::fs::vfs::{Vfs, VfsEntry};
 use crate::fs::walk::{LinkPolicy, WalkEntry, WalkError, WalkOptions, Walker};
 use std::path::{Component, Path, PathBuf};
+use std::time::SystemTime;
 
 /// One file to transfer: source, destination (empty for a delete), size.
 pub type FileMapping = (PathBuf, PathBuf, u64);
@@ -55,6 +56,10 @@ pub struct ScanOutcome {
     pub mappings: Vec<FileMapping>,
     /// Destination folders to create, parents first.
     pub dst_dirs: Vec<PathBuf>,
+    /// The destination folders of copied source folders, parents first,
+    /// with the source folder's modification time (dated once their
+    /// contents are written).
+    pub dir_times: Vec<(PathBuf, SystemTime)>,
     /// Source folders removed after a move or delete, parents first.
     pub dirs_to_delete: Vec<PathBuf>,
     /// Entries that cannot be transferred, with the reason.
@@ -98,6 +103,14 @@ fn is_plain_path(rel: &Path) -> bool {
 }
 
 impl ScanOutcome {
+    /// A destination folder for a source folder modified at `modified`.
+    pub(super) fn dst_dir(&mut self, dst: PathBuf, modified: Option<SystemTime>) {
+        if let Some(time) = modified {
+            self.dir_times.push((dst.clone(), time));
+        }
+        self.dst_dirs.push(dst);
+    }
+
     /// Announces the job's totals: what the scan found, plus the `done`
     /// files the job already finished without scanning them (fast
     /// renames), so the progress never reads "3/0".
@@ -265,7 +278,8 @@ impl Scanner<'_> {
             self.out.dirs_to_delete.push(src.to_path_buf());
         }
         if !self.is_delete() {
-            self.out.dst_dirs.push(base_dst.to_path_buf());
+            let modified = self.req.src_fs.metadata(src).ok().and_then(|e| e.modified);
+            self.out.dst_dir(base_dst.to_path_buf(), modified);
         }
         let ctl = self.ctl;
         let cancelled = || ctl.is_cancelled();
@@ -303,7 +317,7 @@ impl Scanner<'_> {
                 self.out.dirs_to_delete.push(item.entry.path.clone());
             }
             if !self.is_delete() {
-                self.out.dst_dirs.push(dst);
+                self.out.dst_dir(dst, item.entry.modified);
             }
             return self.progress();
         }
