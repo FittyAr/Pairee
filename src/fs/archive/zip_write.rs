@@ -14,16 +14,21 @@ use super::edit::{ArchiveEdit, EntrySource, OnAdded, entry_name, replace_archive
 const ZIP64_THRESHOLD: u64 = u32::MAX as u64;
 
 /// Options of a deflated entry of `size` bytes (Zip64 when it needs it:
-/// without it the writer fails on entries over 4 GiB).
+/// without it the writer fails on entries over 4 GiB), dated now.
 pub(super) fn file_options(size: u64) -> SimpleFileOptions {
-    SimpleFileOptions::default()
+    let options = SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
-        .large_file(size >= ZIP64_THRESHOLD)
+        .large_file(size >= ZIP64_THRESHOLD);
+    // The writer's default time is the current UTC time read as local.
+    match zip_time(std::time::SystemTime::now()) {
+        Some(now) => options.last_modified_time(now),
+        None => options,
+    }
 }
 
 /// The options of an entry taken from the local `meta`: its time and,
 /// on Unix, its permission bits.
-fn options_from(meta: &fs::Metadata) -> SimpleFileOptions {
+pub(super) fn options_from(meta: &fs::Metadata) -> SimpleFileOptions {
     let mut options = file_options(meta.len());
     if let Some(time) = meta.modified().ok().and_then(zip_time) {
         options = options.last_modified_time(time);
@@ -36,10 +41,18 @@ fn options_from(meta: &fs::Metadata) -> SimpleFileOptions {
     options
 }
 
-/// `time` as a zip time stamp (stored as UTC, as the reader reads it).
+/// `time` as a zip time stamp, in local time as zip tools expect.
 fn zip_time(time: std::time::SystemTime) -> Option<zip::DateTime> {
+    zip_time_in(time, &chrono::Local)
+}
+
+/// `time` as a DOS date and time in the time zone `zone`.
+pub(super) fn zip_time_in<Tz: chrono::TimeZone>(
+    time: std::time::SystemTime,
+    zone: &Tz,
+) -> Option<zip::DateTime> {
     use chrono::{Datelike, Timelike};
-    let t = chrono::DateTime::<chrono::Utc>::from(time);
+    let t = chrono::DateTime::<chrono::Utc>::from(time).with_timezone(zone);
     let narrow = |v: u32| u8::try_from(v).ok();
     zip::DateTime::from_date_and_time(
         u16::try_from(t.year()).ok()?,

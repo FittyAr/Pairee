@@ -173,13 +173,18 @@ fn write_entry(
         }
         EntryKind::File => {
             guard.check_declared_size(meta.size)?;
-            #[cfg_attr(not(unix), allow(unused_variables))]
-            let written = guard.write_file(rel, data, cancelled)?;
-            #[cfg(unix)]
-            if let (Some(out), Some(mode)) = (written, meta.mode) {
-                use std::os::unix::fs::PermissionsExt;
-                // Drop setuid/setgid/sticky bits from archive modes.
-                let _ = out.set_permissions(std::fs::Permissions::from_mode(mode & 0o777));
+            if let Some(out) = guard.write_file(rel, data, cancelled)? {
+                // The file keeps the entry's time, as a copy keeps the
+                // original's.
+                if let Some(modified) = meta.modified {
+                    let _ = out.set_modified(modified);
+                }
+                #[cfg(unix)]
+                if let Some(mode) = meta.mode {
+                    use std::os::unix::fs::PermissionsExt;
+                    // Drop setuid/setgid/sticky bits from archive modes.
+                    let _ = out.set_permissions(std::fs::Permissions::from_mode(mode & 0o777));
+                }
             }
         }
         #[cfg(unix)]
