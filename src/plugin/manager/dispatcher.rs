@@ -206,6 +206,7 @@ fn dispatch_popup_update(state: &mut AppState, req: PluginRequest) {
                 qv.plugin = Some(*preview);
             }
         }
+        PluginRequest::TrustReset { names } => state.plugins.trust_resets.extend(names),
         PluginRequest::RegistryIndexLoaded { index } => {
             // The manager may be under a dialog it opened (settings, a
             // confirmation): it still gets the index.

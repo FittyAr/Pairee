@@ -22,15 +22,32 @@ pub async fn notify(toast: Toast, level: &str) {
 }
 
 /// Extra text a successful job adds to its toast (e.g. an unsigned
-/// registry warning).
+/// registry warning, or plugins whose trust was reset).
 pub trait ToastDetail {
     fn detail(&self) -> Option<String>;
+    /// Plugins whose saved trust the job reset.
+    fn trust_reset(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 impl ToastDetail for crate::plugin::updater::Report {
     fn detail(&self) -> Option<String> {
-        self.unsigned
+        let mut parts: Vec<String> = self
+            .unsigned
             .then(|| crate::config::localization::t("plugin_registry_unsigned_warning"))
+            .into_iter()
+            .collect();
+        parts.extend(
+            self.trust_reset
+                .iter()
+                .map(|name| crate::plugin::source::trust_reset_message(name)),
+        );
+        (!parts.is_empty()).then(|| parts.join("\n"))
+    }
+
+    fn trust_reset(&self) -> Vec<String> {
+        self.trust_reset.clone()
     }
 }
 
@@ -45,13 +62,21 @@ where
 {
     tokio::spawn(async move {
         match job.await {
-            Ok(done) => match done.detail() {
-                Some(extra) => {
-                    let msg = format!("{}\n{extra}", ok.msg);
-                    notify(Toast { msg, ..ok }, "warn").await
+            Ok(done) => {
+                let names = done.trust_reset();
+                if !names.is_empty() {
+                    let _ = crate::plugin::PluginManager::get_sender()
+                        .send(PluginRequest::TrustReset { names })
+                        .await;
                 }
-                None => notify(ok, "info").await,
-            },
+                match done.detail() {
+                    Some(extra) => {
+                        let msg = format!("{}\n{extra}", ok.msg);
+                        notify(Toast { msg, ..ok }, "warn").await
+                    }
+                    None => notify(ok, "info").await,
+                }
+            }
             Err(e) => {
                 let msg = err.msg.replace("{:?}", &format!("{e:#}"));
                 notify(Toast { msg, ..err }, "error").await;

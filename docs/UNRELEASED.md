@@ -37,6 +37,7 @@
 ### Changed
 
 - User menu (`F2`): the `[commands]` of `usermenu.toml` are listed together with the built-in entries instead of replacing all of them. A command with the key of a built-in entry replaces that entry, and `show_defaults = false` at the top of the file lists only your commands, as before.
+- Plugins: trust follows the code. When a plugin's code comes from a different source (installed or updated from the registry over a copy made by hand or installed locally, local code installed over a registry plugin, or a registry plugin's folder replaced by hand), its trust is reset so the new code runs sandboxed, and the install message, or a warning when Pairee starts or the Plugin Manager opens, says why. A registry plugin whose folder was replaced by hand then shows as copied by hand (`[M]`). Updating a registry plugin from the registry keeps its trust, as before.
 
 ### Deprecated
 

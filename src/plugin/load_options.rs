@@ -142,12 +142,17 @@ pub fn plugin_folders(plugins_dir: &Path) -> Vec<(String, PathBuf)> {
 }
 
 /// The enabled plugins under `plugins_dir` (folders named `<name>.pairee`),
-/// with the options `config` gives them. Empty when plugins are off.
+/// with the options `config` gives them. Empty when plugins are off. A
+/// registry plugin whose folder was replaced by hand is never trusted
+/// (see [`crate::plugin::source`]), whatever `config` says.
 pub fn load_plan(config: &AppConfig, plugins_dir: &Path) -> Vec<PlannedPlugin> {
     if !config.settings.plugins_enabled {
         return Vec::new();
     }
     let secure_mode = effective_secure_mode(config);
+    let replaced = crate::plugin::updater::try_read_lockfile()
+        .map(|lock| crate::plugin::source::replaced_by_hand(&lock, plugins_dir))
+        .unwrap_or_default();
     plugin_folders(plugins_dir)
         .into_iter()
         .filter_map(|(name, dir)| {
@@ -157,6 +162,10 @@ pub fn load_plan(config: &AppConfig, plugins_dir: &Path) -> Vec<PlannedPlugin> {
             }
             let mut options =
                 PluginLoadOptions::from_settings(&name, &config.settings, secure_mode);
+            if options.trusted && replaced.contains(&name) {
+                tracing::warn!("Plugin {name} was replaced by hand; loading it untrusted");
+                options.trusted = false;
+            }
             options.host = HostSnapshot::of(config);
             Some(PlannedPlugin { dir, options })
         })

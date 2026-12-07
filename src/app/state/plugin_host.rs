@@ -22,6 +22,9 @@ pub struct PluginHostState {
     pub pending_dialog: Option<PendingPluginReply>,
     /// Actions plugins fired with `pairee.emit`, run by the main loop.
     pub emitted_actions: Vec<crate::keybindings::Action>,
+    /// Plugins whose saved trust an install reset; the main loop drops it
+    /// from the running settings.
+    pub trust_resets: Vec<String>,
 }
 
 impl PluginHostState {

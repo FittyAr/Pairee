@@ -79,7 +79,7 @@ async fn run_app() -> Result<()> {
     log::info!("Starting Pairee application...");
 
     // 3-4. Context and state, with the panels of the restored session
-    let context = app::AppContext::new(config);
+    let mut context = app::AppContext::new(config);
     let mut state = initial_state(&context.config.settings, &launch.paths);
 
     // 5. Launch background update check (if enabled)
@@ -95,6 +95,14 @@ async fn run_app() -> Result<()> {
     crate::ui::quickview::install_layout_solver();
     plugin::PluginManager::init();
     if context.config.settings.plugins_enabled {
+        // A registry plugin whose folder was replaced by hand loses its
+        // trust before anything loads (see `plugin::source`).
+        let resets = plugin::source::reconcile(&mut context.config);
+        if !resets.is_empty() {
+            state
+                .dialogs
+                .push(app::state::PopupType::warning(resets.join("\n")));
+        }
         plugin::PluginManager::load_all_plugins(&context.config).await;
     } else {
         log::info!("Plugins disabled by feature flag; skipping load");

@@ -164,6 +164,8 @@ Lists all plugins currently loaded and active in your local Pairee setup.
 * **`s` / `S`:** Turn the global Secure Mode on or off for all plugins.
 * **`r` / `R` / `Ctrl+R`:** Check the registry now for updates (fetches its index again).
 
+Trust belongs to the code you trusted. When a plugin's code comes from a different source, its trust is reset and it runs sandboxed until you trust it again, and the install message (or a warning when Pairee starts or the Plugin Manager opens) says so: installing or updating it from the registry over a copy made by hand or installed locally, installing local code over a registry plugin, or replacing a registry plugin's folder by hand (it then shows as `[M]`). Updating a registry plugin from the registry keeps its trust.
+
 Trust, enable and Secure Mode changes are saved and applied at once: Pairee reloads its plugins with the new settings. If `config.toml` cannot be read, plugins run in Secure Mode until it is fixed. Registry downloads are checked against the registry's minisign signatures: a file without a valid signature, or an index older than 30 days, is refused (`[security] registry_require_signature` and `registry_max_age_days` in `config.toml`).
 * **`p` / `P`:** Toggle version pinning in `plugins.lock`.
 * **`u`:** Update the selected plugin to the latest version in the background. A notification toast will display at the top once complete.

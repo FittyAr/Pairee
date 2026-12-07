@@ -1096,6 +1096,7 @@ prompt_clear_history_text = "\n ¿Desea limpiar la lista de historial de {}?\n\n
 prompt_clear_history_title = " Confirmar Limpieza de Historial "
 prompt_uninstall_plugin_text = "\n ¿Desinstalar el plugin '{}'?\n\n [Enter/Y] Desinstalar   [Esc/N] Cancelar"
 prompt_uninstall_plugin_title = " Desinstalar Plugin "
+plugin_trust_reset_source = "Se restableció la confianza de '{}': su código ahora viene de otro origen (el registro de plugins en lugar de una copia hecha en este equipo, o al revés), así que se ejecuta aislado. Si confía en el código nuevo, vuelva a darle confianza con 't' en el Administrador de Plugins."
 plugin_uninstall_failed = "No se pudo desinstalar '{}': {}"
 prompt_compress_plur = "Comprimiendo: {} elementos"
 prompt_compress_sing = "Comprimiendo: {}"

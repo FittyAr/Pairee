@@ -33,6 +33,7 @@ fn pinned(version: &str, pinned: bool, files: &[(&str, &str)]) -> PinnedPlugin {
             .iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect(),
+        local: false,
     }
 }
 

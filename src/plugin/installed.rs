@@ -108,6 +108,7 @@ mod tests {
                 version: "1.0.0".into(),
                 pinned: true,
                 files: HashMap::new(),
+                local: false,
             },
         );
         let mut plugins = HashMap::new();
@@ -176,6 +177,7 @@ mod tests {
                 version: "1.0.0".into(),
                 pinned: false,
                 files: HashMap::new(),
+                local: false,
             },
         );
         let mut index = RegistryIndex {

@@ -93,6 +93,12 @@ pub enum PluginRequest {
         path: PathBuf,
         preview: Box<crate::app::state::popup::PluginPreview>,
     },
+    /// An install reset the saved trust of these plugins (their code now
+    /// comes from another source, see [`crate::plugin::source`]); the
+    /// running settings must drop it too.
+    TrustReset {
+        names: Vec<String>,
+    },
     /// The registry index the Plugin Manager asked for (when its Search tab
     /// opened or on a refresh), or why it could not be fetched.
     RegistryIndexLoaded {

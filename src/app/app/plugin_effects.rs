@@ -1,6 +1,6 @@
 //! What plugins change besides answering their own requests: the keymap
 //! (a plugin loaded or unloaded its commands) and the actions they fire
-//! with `pairee.emit`.
+//! with `pairee.emit`, and the trust an install reset.
 
 use crate::app::actions::handle_action;
 use crate::app::context::AppContext;
@@ -17,9 +17,31 @@ pub async fn apply(
         context.resolver = KeybindingResolver::new(&context.config);
         state.mark_ui_dirty();
     }
+    forget_reset_trust(state, context);
     for action in std::mem::take(&mut state.plugins.emitted_actions) {
         handle_action(state, action, context, terminal_backend).await?;
         state.mark_ui_dirty();
     }
     Ok(())
+}
+
+/// Drops from the running settings the trust an install reset on disk (so
+/// a later save cannot bring it back) and refreshes the Plugin Manager.
+pub fn forget_reset_trust(state: &mut AppState, context: &mut AppContext) {
+    let names = std::mem::take(&mut state.plugins.trust_resets);
+    if names.is_empty() {
+        return;
+    }
+    for name in &names {
+        crate::plugin::source::forget_trust(&mut context.config, name);
+    }
+    for popup in state.dialogs.iter_mut() {
+        if let crate::app::state::PopupType::PluginMenu(menu) = popup {
+            menu.installed = crate::app::input_popup::plugin_menu::reload_installed_plugins(
+                context,
+                menu.index.as_ref(),
+            );
+        }
+    }
+    state.mark_ui_dirty();
 }

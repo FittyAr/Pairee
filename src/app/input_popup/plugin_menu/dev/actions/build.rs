@@ -151,10 +151,23 @@ pub fn handle_option_install_local(
                     );
                 };
                 let res = install_local(&path_for_task, &report).map(|done| {
-                    t("plugin_dev_installed_locally")
+                    let msg = t("plugin_dev_installed_locally")
                         .replacen("{}", &done.name, 1)
                         .replacen("{}", &done.files.to_string(), 1)
-                        .replacen("{}", &t("plugin_dev_local_sync_ok"), 1)
+                        .replacen("{}", &t("plugin_dev_local_sync_ok"), 1);
+                    match done.trust_reset {
+                        Some(reset) => {
+                            // The running settings drop the trust too.
+                            if let Some(tx) = crate::plugin::PluginManager::try_sender() {
+                                let names = vec![done.name.clone()];
+                                let _ = tx.blocking_send(
+                                    crate::plugin::manager::PluginRequest::TrustReset { names },
+                                );
+                            }
+                            format!("{msg}\n{reset}")
+                        }
+                        None => msg,
+                    }
                 });
 
                 match res {

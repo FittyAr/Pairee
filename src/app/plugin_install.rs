@@ -16,6 +16,9 @@ pub struct LocalInstall {
     pub dest: PathBuf,
     /// Files copied.
     pub files: usize,
+    /// Why the plugin's trust was reset: it replaced a registry plugin
+    /// (see [`crate::plugin::source`]).
+    pub trust_reset: Option<String>,
 }
 
 /// What an install is doing, for a progress display.
@@ -55,6 +58,19 @@ pub fn install_local(
         return Err(t("plugin_install_dev_into_itself"));
     }
     let mut lock = crate::plugin::updater::try_read_lockfile().map_err(|e| format!("{e:#}"))?;
+    // Local code over a registry plugin: the trust given to that code goes.
+    let before = crate::plugin::source::Source::installed(
+        &lock,
+        &crate::config::paths::get_config_dir().join("plugins"),
+        &manifest.name,
+    );
+    let trust_reset =
+        if crate::plugin::source::changes_source(before, crate::plugin::source::Source::Local) {
+            crate::plugin::source::reset_saved_trust(&manifest.name)
+                .map_err(|e| format!("{e:#}"))?
+        } else {
+            None
+        };
     let staging = crate::plugin::updater::ops::staging_dir(&dest);
     let built = build_copy(src, &staging, on_step);
     let hashes = match built {
@@ -75,6 +91,7 @@ pub fn install_local(
             version: manifest.version,
             pinned: false,
             files: hashes,
+            local: true,
         },
     );
     crate::plugin::updater::write_lockfile(&lock).map_err(|e| e.to_string())?;
@@ -82,6 +99,7 @@ pub fn install_local(
         name: manifest.name,
         dest,
         files,
+        trust_reset,
     })
 }
 
@@ -204,6 +222,54 @@ mod tests {
             std::fs::read_to_string(dest.join("main.lua")).unwrap(),
             "-- working"
         );
+    }
+
+    /// Installing local code over a registry plugin resets its trust and
+    /// says why; installing it again over that local install keeps it.
+    #[test]
+    fn local_code_over_a_registry_plugin_resets_trust() {
+        let root = tempfile::tempdir().unwrap();
+        let _redirect = crate::config::paths::test_root::redirect(root.path());
+        let src = root.path().join("dev").join("demo.pairee");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(
+            src.join("manifest.toml"),
+            "name = \"demo\"\nversion = \"1.0.0\"\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(crate::config::paths::get_installed_plugin_dir("demo")).unwrap();
+        let mut lock = crate::plugin::updater::types::PluginsLock::default();
+        lock.plugins.insert(
+            "demo".into(),
+            crate::plugin::updater::PinnedPlugin {
+                version: "0.9.0".into(),
+                pinned: true,
+                files: HashMap::new(),
+                local: false,
+            },
+        );
+        crate::plugin::updater::write_lockfile(&lock).unwrap();
+        let trust = || {
+            let mut config = crate::config::AppConfig::load_or_create().unwrap();
+            crate::plugin::manager::toggles::flip(
+                &mut config,
+                "demo",
+                crate::plugin::manager::toggles::PluginToggle::Trust,
+            );
+        };
+        trust();
+
+        let done = install_local(&src, &|_, _, _| {}).expect("installed");
+        assert!(done.trust_reset.is_some_and(|m| m.contains("'demo'")));
+        let saved = crate::config::AppConfig::load_or_create().unwrap();
+        assert!(!saved.settings.plugins["demo"].trusted);
+        assert!(crate::plugin::updater::read_lockfile().plugins["demo"].local);
+
+        trust();
+        let again = install_local(&src, &|_, _, _| {}).expect("installed");
+        assert_eq!(again.trust_reset, None, "same source");
+        let saved = crate::config::AppConfig::load_or_create().unwrap();
+        assert!(saved.settings.plugins["demo"].trusted);
     }
 
     #[test]

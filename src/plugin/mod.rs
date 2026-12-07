@@ -13,6 +13,7 @@ pub mod manager;
 pub mod registry;
 pub mod runtime;
 pub mod sandbox;
+pub mod source;
 pub mod updater;
 pub mod worker;
 pub mod workspace;

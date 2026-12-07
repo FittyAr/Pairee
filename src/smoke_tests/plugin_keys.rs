@@ -64,6 +64,7 @@ fn plugin_uninstall_asks_first() {
             version: "1.0.0".into(),
             pinned: false,
             files: Default::default(),
+            local: false,
         },
     );
     write_lockfile(&lock).expect("lockfile");
@@ -176,6 +177,7 @@ fn the_plugin_manager_opens_from_local_data_and_loads_the_registry_lazily() {
             version: "1.0.0".into(),
             pinned: false,
             files: Default::default(),
+            local: false,
         },
     );
     write_lockfile(&lock).expect("lockfile");
@@ -232,4 +234,67 @@ fn the_plugin_manager_opens_from_local_data_and_loads_the_registry_lazily() {
         2,
         "Search lists it without a fetch"
     );
+}
+
+/// Trust follows the code: a registry plugin whose folder was replaced by
+/// hand shows as copied by hand with its trust reset (and the user is told
+/// why) when the Plugin Manager opens, and a trust reset reported by an
+/// install reaches the running settings and the manager's rows.
+#[test]
+fn trust_is_reset_when_a_plugins_source_changes() {
+    use crate::app::state::popup::{PluginMenuState, WarningMessage};
+    use crate::plugin::manager::toggles::{PluginToggle, flip};
+    use crate::plugin::manager::{PluginRequest, apply_request};
+    use crate::plugin::updater::types::PinnedPlugin;
+    use crate::plugin::updater::{read_lockfile, write_lockfile};
+    let mut h = Harness::new();
+    h.ctx.config.settings.plugins_enabled = true;
+    let dir = crate::config::paths::get_installed_plugin_dir("swapped");
+    std::fs::create_dir_all(&dir).expect("plugin dir");
+    std::fs::write(dir.join("main.lua"), "return {}").expect("main.lua");
+    let hash = crate::update::downloader::compute_sha256(&dir.join("main.lua")).expect("hash");
+    let mut lock = read_lockfile();
+    lock.plugins.insert(
+        "swapped".into(),
+        PinnedPlugin {
+            version: "1.0.0".into(),
+            pinned: false,
+            files: [("main.lua".to_string(), hash)].into(),
+            local: false,
+        },
+    );
+    write_lockfile(&lock).expect("lockfile");
+    flip(&mut h.ctx.config, "swapped", PluginToggle::Trust);
+    flip(&mut h.ctx.config, "other", PluginToggle::Trust);
+
+    // Untouched: opening the manager keeps everything.
+    h.keys("@plugin_menu");
+    assert!(h.state.dialogs.top_as::<PluginMenuState>().is_some());
+    h.assert_screen("swapped v1.0.0 [T]");
+
+    // Replaced by hand.
+    std::fs::write(dir.join("main.lua"), "-- other code\nreturn {}").expect("main.lua");
+    h.keys("Esc @plugin_menu");
+    let warning = h
+        .state
+        .dialogs
+        .top_as::<WarningMessage>()
+        .map(|w| w.0.clone());
+    assert!(warning.is_some_and(|w| w.contains("'swapped'")));
+    assert!(!h.ctx.config.settings.plugins["swapped"].trusted);
+    assert!(!read_lockfile().plugins.contains_key("swapped"));
+    h.keys("Esc");
+    h.assert_screen("swapped v? [M] [U]");
+
+    // An install reported a reset (it already saved it): the running
+    // settings and the open manager follow.
+    apply_request(
+        &mut h.state,
+        &h.ctx,
+        PluginRequest::TrustReset {
+            names: vec!["other".into()],
+        },
+    );
+    h.send(Event::Tick);
+    assert!(!h.ctx.config.settings.plugins["other"].trusted);
 }

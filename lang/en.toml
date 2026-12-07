@@ -1096,6 +1096,7 @@ prompt_clear_history_text = "\n Do you want to clear the {} history list?\n\n [E
 prompt_clear_history_title = " Confirm Clear History "
 prompt_uninstall_plugin_text = "\n Uninstall the plugin '{}'?\n\n [Enter/Y] Uninstall   [Esc/N] Cancel"
 prompt_uninstall_plugin_title = " Uninstall Plugin "
+plugin_trust_reset_source = "Trust was reset for '{}': its code now comes from a different source (the plugin registry instead of a copy made on this computer, or the other way round), so it runs sandboxed. If you trust the new code, trust it again with 't' in the Plugin Manager."
 plugin_uninstall_failed = "Could not uninstall '{}': {}"
 prompt_compress_plur = "Compressing: {} items"
 prompt_compress_sing = "Compressing: {}"

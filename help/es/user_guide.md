@@ -164,6 +164,8 @@ Muestra una lista con todos los plugins que se han cargado y están instalados l
 * **`s` / `S`:** Activa o desactiva el Modo Seguro global para todos los plugins.
 * **`r` / `R` / `Ctrl+R`:** Consulta ahora el registro en busca de actualizaciones (vuelve a descargar su índice).
 
+La confianza corresponde al código en el que confió. Cuando el código de un plugin viene de otro origen, su confianza se restablece y se ejecuta aislado hasta que vuelva a darle confianza, y el mensaje de la instalación (o un aviso al iniciar Pairee o al abrir el Administrador de Plugins) lo indica: instalarlo o actualizarlo desde el registro sobre una copia hecha a mano o instalada localmente, instalar código local sobre un plugin del registro, o reemplazar a mano la carpeta de un plugin del registro (entonces aparece como `[M]`). Actualizar desde el registro un plugin del registro conserva su confianza.
+
 Los cambios de confianza, activación y Modo Seguro se guardan y se aplican al instante: Pairee recarga sus plugins con la nueva configuración. Si `config.toml` no se puede leer, los plugins se ejecutan en Modo Seguro hasta que se corrija. Las descargas del registro se comprueban con las firmas minisign del registro: un archivo sin una firma válida, o un índice de más de 30 días, se rechaza (`[security] registry_require_signature` y `registry_max_age_days` en `config.toml`).
 * **`p` / `P`:** Ancla (Pin) o desancla la versión actual del plugin en `plugins.lock`.
 * **`u`:** Actualiza el plugin seleccionado a la versión más reciente en segundo plano. Recibirás una notificación en la parte superior cuando finalice.

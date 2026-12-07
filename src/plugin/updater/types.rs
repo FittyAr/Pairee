@@ -11,6 +11,11 @@ pub struct PinnedPlugin {
     pub version: String,
     pub pinned: bool,
     pub files: HashMap<String, String>, // relative_path -> sha256
+    /// Installed from a local folder (the developer "install local"), not
+    /// downloaded from the registry. Trust does not carry over between the
+    /// two (see [`crate::plugin::source`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub local: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

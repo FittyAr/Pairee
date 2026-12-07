@@ -27,6 +27,10 @@ pub struct Report {
     pub warnings: Vec<String>,
     /// A registry file used by the operation had no signature.
     pub unsigned: bool,
+    /// Plugins whose saved trust was reset because their code now comes
+    /// from another source (see [`crate::plugin::source`]); the message is
+    /// among the warnings too.
+    pub trust_reset: Vec<String>,
 }
 
 impl Report {
@@ -57,6 +61,7 @@ impl Report {
     /// Appends the lines and warnings of `other`.
     pub fn absorb(&mut self, other: Report) {
         self.unsigned |= other.unsigned;
+        self.trust_reset.extend(other.trust_reset);
         self.lines.extend(other.lines);
         for w in other.warnings {
             if !self.warnings.contains(&w) {

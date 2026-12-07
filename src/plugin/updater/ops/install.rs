@@ -104,6 +104,7 @@ pub async fn install(
     )?);
     // Read again: pins may have changed while the files downloaded.
     let mut lock = try_read_lockfile()?;
+    reset_trust_if_source_changes(&lock, name, &mut report)?;
     let previous = lock.plugins.remove(name);
     let written = install_staged(
         &plugin_dir,
@@ -117,6 +118,7 @@ pub async fn install(
             version: plugin.version.clone(),
             pinned: previous.is_some_and(|p| p.pinned),
             files: written,
+            local: false,
         },
     );
     write_lockfile(&lock)?;
@@ -126,6 +128,33 @@ pub async fn install(
         plugin.name, plugin.version
     ));
     Ok(report)
+}
+
+/// Before registry code replaces `name`: when the installed copy was not
+/// from the registry (copied by hand or installed locally), its saved
+/// trust was given to other code, so it is reset (and reported) before
+/// anything is written. A registry update keeps the trust.
+fn reset_trust_if_source_changes(
+    lock: &crate::plugin::updater::types::PluginsLock,
+    name: &str,
+    report: &mut Report,
+) -> anyhow::Result<()> {
+    use crate::plugin::source::{Source, changes_source, reset_saved_trust};
+    let plugins_dir = crate::config::paths::get_config_dir().join("plugins");
+    if !changes_source(
+        Source::installed(lock, &plugins_dir, name),
+        Source::Registry,
+    ) {
+        return Ok(());
+    }
+    let reset = reset_saved_trust(name).map_err(|e| {
+        anyhow::anyhow!("Plugin '{name}' was not installed: its trust could not be reset: {e:#}")
+    })?;
+    if let Some(message) = reset {
+        report.warn(message);
+        report.trust_reset.push(name.to_string());
+    }
+    Ok(())
 }
 
 /// Refuses a plugin that needs a newer Pairee than this one (`min_pairee`
@@ -175,6 +204,44 @@ mod tests {
         assert!(ensure_compatible(&meta(Some("0.1.0")), Some("0.1"), "demo").is_ok());
         assert!(ensure_compatible(&meta(Some("999.0.0")), None, "demo").is_err());
         assert!(ensure_compatible(&meta(None), Some("999.0"), "demo").is_err());
+    }
+
+    /// Registry code over a plugin copied by hand or installed locally
+    /// resets its trust and says so; a registry update keeps it.
+    #[test]
+    fn registry_code_over_other_code_resets_trust() {
+        use crate::plugin::updater::types::{PinnedPlugin, PluginsLock};
+        let root = tempfile::tempdir().unwrap();
+        let _redirect = crate::config::paths::test_root::redirect(root.path());
+        let mut config = crate::config::AppConfig::default();
+        for name in ["by-hand", "local", "registry"] {
+            crate::plugin::manager::toggles::flip(
+                &mut config,
+                name,
+                crate::plugin::manager::toggles::PluginToggle::Trust,
+            );
+            std::fs::create_dir_all(crate::config::paths::get_installed_plugin_dir(name)).unwrap();
+        }
+        let entry = |local| PinnedPlugin {
+            version: "1.0.0".into(),
+            pinned: false,
+            files: Default::default(),
+            local,
+        };
+        let mut lock = PluginsLock::default();
+        lock.plugins.insert("local".into(), entry(true));
+        lock.plugins.insert("registry".into(), entry(false));
+
+        let mut report = Report::default();
+        for name in ["by-hand", "local", "registry", "not-installed"] {
+            reset_trust_if_source_changes(&lock, name, &mut report).unwrap();
+        }
+        assert_eq!(report.trust_reset, ["by-hand", "local"]);
+        assert!(report.warnings.iter().any(|w| w.contains("'by-hand'")));
+        let saved = crate::config::AppConfig::load_or_create().unwrap();
+        assert!(!saved.settings.plugins["by-hand"].trusted);
+        assert!(!saved.settings.plugins["local"].trusted);
+        assert!(saved.settings.plugins["registry"].trusted, "same source");
     }
 
     #[test]
