@@ -204,13 +204,15 @@ pub(crate) fn dir_size_text(size: &crate::fs::du::DirSize) -> String {
 }
 
 /// Size text for `entry`: the file size, the computed folder size (marked
-/// when partial or still being measured), or `None` for an unmeasured folder.
+/// when partial or still being measured), or `None` for a folder that is
+/// not measured or holds no bytes at all (its `<DIR>` label says more than
+/// "0 B", which reads like the size of a file).
 pub(crate) fn entry_size_text(panel: &PanelState, entry: &FileEntry) -> Option<String> {
     if !entry.is_dir {
         return Some(format_file_size(entry.size));
     }
     if let Some(size) = panel.dir_sizes.get(&entry.path) {
-        return Some(dir_size_text(size));
+        return (size.bytes > 0 || size.partial).then(|| dir_size_text(size));
     }
     panel
         .dir_sizes
@@ -389,6 +391,27 @@ mod tests {
         panel.calculate_dir_sizes(std::slice::from_ref(&folder.path));
         panel.dir_sizes.poll();
         assert_eq!(entry_size_text(&panel, &folder).as_deref(), Some("10 B"));
+    }
+
+    /// A measured folder without a byte (empty, or only empty files) keeps
+    /// its folder label instead of "0 B".
+    #[test]
+    fn a_folder_of_no_bytes_keeps_its_folder_label() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("sub/inner")).unwrap();
+        std::fs::write(dir.path().join("sub/inner/empty.txt"), b"").unwrap();
+        let mut panel = PanelState::new(dir.path().to_path_buf());
+        let folder = FileEntry {
+            name: "sub".into(),
+            path: dir.path().join("sub"),
+            is_dir: true,
+            ..Default::default()
+        };
+        panel.entries = vec![folder.clone()];
+        panel.calculate_dir_sizes(std::slice::from_ref(&folder.path));
+        panel.dir_sizes.poll();
+        assert!(panel.dir_sizes.get(&folder.path).is_some(), "measured");
+        assert_eq!(entry_size_text(&panel, &folder), None);
     }
 
     #[test]

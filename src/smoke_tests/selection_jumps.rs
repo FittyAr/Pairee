@@ -179,3 +179,27 @@ fn repeating_the_sort_mode_reverses_when_allowed() {
     assert_eq!(files(&h), ["d.txt", "c.txt", "b.txt", "a.txt"]);
     h.assert_screen("N▼");
 }
+
+/// Tagging a folder measures it: one with bytes shows its size, an empty
+/// one keeps `<DIR>` (not "0 B").
+#[test]
+fn a_tagged_empty_folder_shows_dir_not_zero_bytes() {
+    let mut h = Harness::new();
+    h.write("work/left/full/a.bin", vec![0u8; 3000]);
+    h.mkdir("work/left/empty");
+    h.reread()
+        .keys("@panel_view_full")
+        .focus("empty")
+        .keys("Insert");
+    h.focus("full").keys("Insert");
+    h.settle();
+    h.assert_screen("2.9 KiB");
+    let row = h.locate("/empty").1;
+    let line: String = h
+        .screen_text()
+        .lines()
+        .nth(row as usize)
+        .unwrap()
+        .to_string();
+    assert!(line.contains("<DIR>"), "{line}");
+}

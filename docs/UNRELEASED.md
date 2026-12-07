@@ -4,6 +4,7 @@
 
 ### Improved
 
+- Panels: a tagged (and so measured) folder that holds no bytes, such as an empty one, keeps its `<DIR>` label in the size column and the status line instead of showing "0 B" like a file; a folder with content shows its computed size as before.
 - Panels: symbolic links are told apart as in Midnight Commander: `~` before a link to a folder, `@` before a link to a file and `!` before a broken link, which is also shown in the error color. Compressed tarballs under their short names (`.tgz`, `.tbz2`, `.txz`, `.tzst`...) and other archive types (`.lz`, `.lzma`, `.cab`, `.jar`) are colored as archives like `.zip` and `.7z`; a saved configuration with the previous default rule gets them too.
 - Refresh (`Ctrl+R`; `Ctrl+L` in the Neovim and yazi presets) also clears and repaints the whole screen, so it wipes what an external program left on it, besides rereading both panels.
 - `< value >` selectors change with `←` and `→` as well as `Space`: every one of the Settings dialog (Mouse, keymap preset, theme, language, sizes...), the direction of *Synchronize folders* and the hash of *Find duplicates*. `→` steps forward and `←` back. In *Synchronize folders*, `Enter` on an option row now starts the comparison, as in the other dialogs, instead of changing it.
