@@ -72,3 +72,4 @@
 - SSH key passphrase and password prompts are as tall as their text and wrap a long key path instead of cutting it at the border, and the "Connecting..." note under the prompt (with its "Information" title) no longer shows around it.
 - Context menu (Shift+F10): the box is as big as its entries instead of half the panel wide and most of it high.
 - Terminals without the kitty keyboard protocol: `Shift+F3`, `Ctrl+F3` and `Alt+F3` now arrive on Linux and macOS (those terminals send them like a cursor position report, which was dropped), and the folder shortcuts also answer to `Ctrl+Alt+H` then the digit, since those terminals send `Ctrl+Alt+1`…`9` as `Alt+1`…`9`.
+- Copy conflict dialog: the `r` answer is labelled *Rename copy* (it said *Rename both*): it gives the incoming file a free name such as `same (1).txt` and leaves the file already there as it is.

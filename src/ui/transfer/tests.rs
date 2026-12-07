@@ -305,6 +305,8 @@ fn a_conflict_names_the_file_and_offers_the_answers() {
     assert!(screen.contains("a.txt"), "{screen}");
     assert!(screen.contains("[o] Overwrite"), "{screen}");
     assert!(screen.contains("[x] Cancel job"), "{screen}");
+    // `r` renames only the incoming copy, and says so.
+    assert!(screen.contains("[r] Rename copy"), "{screen}");
     // Clicks on the dialog stay in it, not on the job list underneath.
     let (x, y) = h.locate("[x] Cancel job");
     h.render();
