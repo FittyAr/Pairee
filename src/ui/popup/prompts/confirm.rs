@@ -2,8 +2,8 @@
 
 use crate::app::state::AdminOpKind;
 use crate::app::state::popup::{
-    ConfirmClearHistory, ConfirmInterrupt, ConfirmQuit, ConfirmReload, ConfirmRetryAsAdmin,
-    ConfirmUndo, ConfirmUninstallPlugin, SaveSetupConfirm,
+    ConfirmClearHistory, ConfirmCloseLockedTab, ConfirmInterrupt, ConfirmQuit, ConfirmReload,
+    ConfirmRetryAsAdmin, ConfirmUndo, ConfirmUninstallPlugin, SaveSetupConfirm,
 };
 use crate::config::localization::t;
 use crate::ui::popup::kit;
@@ -100,6 +100,20 @@ impl DialogView for ConfirmClearHistory {
             cx,
             (45, 7),
             "prompt_clear_history_title",
+            cx.theme.ui.warning,
+            text,
+        );
+    }
+}
+
+impl DialogView for ConfirmCloseLockedTab {
+    fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
+        let text = t("prompt_close_locked_tab_text").replacen("{}", &self.title, 1);
+        question(
+            f,
+            cx,
+            (50, 7),
+            "prompt_close_locked_tab_title",
             cx.theme.ui.warning,
             text,
         );

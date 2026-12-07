@@ -33,7 +33,7 @@ En todas las vistas una marca antes del nombre dice qué es cada entrada, como e
 * **Pestañas por panel:** cada panel tiene su propia lista de pestañas; cada pestaña recuerda su carpeta (local, SFTP o dentro de un archivo comprimido), cursor, selección, modo de vista, orden, filtro y tamaños de carpetas. Las pestañas nuevas se abren junto a la actual en la misma carpeta (`Alt+T`) o en la carpeta bajo el cursor (`Alt+O`).
 * **Barra de pestañas:** aparece sobre un panel con más de una pestaña (o siempre, ver **Opciones → Configuración → Panel**). Los títulos son el nombre de la carpeta (`servidor:carpeta` en paneles SFTP), acortados con `…` si falta espacio y numerados para `Alt+1` … `Alt+9`. Clic para cambiar, clic central para cerrar.
 * **Carga en segundo plano:** una pestaña sigue cargando mientras miras otra; su listado llega a esa pestaña, nunca a la que está en pantalla.
-* **Pestañas bloqueadas:** **Izquierdo/Derecho → Pestañas → Bloquear pestaña** fija una pestaña a su carpeta; al entrar en otra carpeta desde ella se abre una pestaña nueva. **Cambiar nombre** le da un título fijo.
+* **Pestañas bloqueadas:** **Izquierdo/Derecho → Pestañas → Bloquear pestaña** fija una pestaña a su carpeta; al entrar en otra carpeta desde ella se abre una pestaña nueva, y cerrarla (**Cerrar pestaña**, `Ctrl+Alt+W` en Norton, o un clic central sobre ella) pide confirmación. **Cambiar nombre** le da un título fijo.
 * **Intercambiar paneles** (`Ctrl+U`) intercambia los paneles junto con sus pestañas.
 
 ### 1.4 Refresco automático

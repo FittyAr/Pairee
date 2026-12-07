@@ -11,7 +11,8 @@ pub fn handle_tab_action(state: &mut AppState, action: &Action, context: &AppCon
     match *action {
         Action::NewTab => state.duplicate_active_tab(show_hidden),
         Action::CloseTab => {
-            state.close_active_tab(show_hidden);
+            let id = state.panels.active_tab_id(state.panels.active);
+            state.request_close_tab(id, show_hidden);
         }
         Action::NextTab | Action::PrevTab => {
             state.cycle_tab(*action == Action::NextTab, show_hidden);
@@ -79,6 +80,16 @@ mod tests {
             state.dialogs.top(),
             Some(PopupType::RenameTabPrompt(_))
         ));
+        // A locked tab is closed only once confirmed.
+        state.dialogs.clear();
+        run(&mut state, &context, Action::CloseTab);
+        assert_eq!(state.panels.tabs(ActivePanel::Right).count(), 3);
+        assert!(matches!(
+            state.dialogs.top(),
+            Some(PopupType::ConfirmCloseLockedTab(_))
+        ));
+        state.dialogs.clear();
+        run(&mut state, &context, Action::ToggleTabLock);
         run(&mut state, &context, Action::CloseTab);
         assert_eq!(state.panels.tabs(ActivePanel::Right).count(), 2);
         assert!(!handle_tab_action(&mut state, &Action::Copy, &context));

@@ -19,6 +19,22 @@ impl AppState {
         self.close_tab(id, show_hidden)
     }
 
+    /// Closes tab `id`, after asking when it is locked (the lock says the
+    /// tab is meant to stay).
+    pub fn request_close_tab(&mut self, id: TabId, show_hidden: bool) {
+        match self.panels.find_tab(id) {
+            Some((_, tab)) if tab.lock.is_some() => {
+                let title = tab.title();
+                self.dialogs
+                    .replace(super::popup::ConfirmCloseLockedTab { tab: id, title });
+            }
+            Some(_) => {
+                self.close_tab(id, show_hidden);
+            }
+            None => {}
+        }
+    }
+
     /// Closes tab `id` on whichever side it is.
     pub fn close_tab(&mut self, id: TabId, show_hidden: bool) -> bool {
         let Some((side, _)) = self.panels.find_tab(id) else {

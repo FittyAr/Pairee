@@ -45,6 +45,13 @@ pub struct ConfirmRetryAsAdmin {
     pub op_kind: AdminOpKind,
 }
 
+/// Close the locked tab `tab` (titled `title`)?
+#[derive(Debug, Clone)]
+pub struct ConfirmCloseLockedTab {
+    pub tab: crate::app::state::tabs::TabId,
+    pub title: String,
+}
+
 /// Uninstall the plugin `name`? Asked over the Plugin Manager, which stays
 /// open underneath.
 #[derive(Debug, Clone)]

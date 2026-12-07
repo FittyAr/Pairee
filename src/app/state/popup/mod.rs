@@ -32,8 +32,9 @@ mod views;
 
 pub use config_dialog::{ConfigDraft, ConfigurationDialogState};
 pub use confirm::{
-    ConfirmClearHistory, ConfirmDiscardEditorChanges, ConfirmInterrupt, ConfirmQuit, ConfirmReload,
-    ConfirmRetryAsAdmin, ConfirmUndo, ConfirmUninstallPlugin, SaveSetupConfirm,
+    ConfirmClearHistory, ConfirmCloseLockedTab, ConfirmDiscardEditorChanges, ConfirmInterrupt,
+    ConfirmQuit, ConfirmReload, ConfirmRetryAsAdmin, ConfirmUndo, ConfirmUninstallPlugin,
+    SaveSetupConfirm,
 };
 pub use connection::{ConnectionField, ConnectionPromptState};
 pub use credential::{CredentialPrompt, HostKeyButton};
@@ -116,6 +117,7 @@ macro_rules! dialog_list {
             ConfirmClearHistory(ConfirmClearHistory),
             ConfirmRetryAsAdmin(ConfirmRetryAsAdmin),
             ConfirmUninstallPlugin(ConfirmUninstallPlugin),
+            ConfirmCloseLockedTab(ConfirmCloseLockedTab),
             SaveSetupConfirm(SaveSetupConfirm),
             // File operations
             MkDirPrompt(MkDirPrompt),
@@ -123,9 +125,9 @@ macro_rules! dialog_list {
             RenamePrompt(RenamePrompt),
             MultiRename(Box<MultiRenameState>),
             CompressPrompt(CompressPrompt),
+            ExtractPrompt(ExtractPrompt),
             ApplyCommandPrompt(ApplyCommandPrompt),
             DescribeFilePrompt(DescribeFilePrompt),
-            ExtractPrompt(ExtractPrompt),
             SelectGroupPrompt(SelectGroupPrompt),
             CreateLinkPrompt(CreateLinkPrompt),
             CopyMoveFilterPrompt(CopyMoveFilterPrompt),

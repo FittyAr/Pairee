@@ -20,6 +20,7 @@
 - Delete (F8): the confirmation says what will happen. A permanent deletion (the default, with *Delete to Recycle Bin* off) asks *Permanently delete 1 file(s)? This cannot be undone.* under the title *Delete Permanently*, and sending to the trash asks *Move 1 file(s) to the trash?*; before, both asked the same "Do you really want to delete…".
 - Extract (`Shift+F2`, *Extract* in the context menu): asks where to unpack, proposing the other panel's folder; a relative path is taken from the archive's folder. When the other panel shows an archive or a remote folder, the archive's own folder is proposed and the dialog says why, instead of refusing with a generic "not available on this panel" message; *Extract to other panel* in the archive commands menu says so in words too.
 - Git panel: `v` on a branch (local or remote) or a tag shows its history on the Log tab, named in the tab (`Log: feature`), so commits of another branch can be looked at and cherry-picked (`c`) onto the current one; `v` on the Log tab goes back to the current branch. A hard reset (`h`) now warns that uncommitted changes to tracked files are lost for good.
+- Locked tabs: closing one (*Close tab*, `Ctrl+Alt+W` in Norton, or a middle click on it) asks first, naming the tab; a tab that is not locked still closes at once.
 
 ### Changed
 

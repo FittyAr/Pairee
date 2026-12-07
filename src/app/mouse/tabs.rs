@@ -13,7 +13,7 @@ pub fn click(state: &mut AppState, id: TabId, click: Click, show_hidden: bool) -
             state.activate_tab(id, show_hidden);
         }
         MouseButton::Middle => {
-            state.close_tab(id, show_hidden);
+            state.request_close_tab(id, show_hidden);
         }
         MouseButton::Right => return false,
     }

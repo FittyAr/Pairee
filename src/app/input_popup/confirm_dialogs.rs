@@ -7,9 +7,9 @@ use crate::app::context::AppContext;
 use crate::app::form::confirm_answer;
 use crate::app::state::history::HistoryKind;
 use crate::app::state::popup::{
-    ConfirmClearHistory, ConfirmDiscardEditorChanges, ConfirmInterrupt, ConfirmQuit, ConfirmReload,
-    ConfirmRetryAsAdmin, ConfirmUndo, ConfirmUninstallPlugin, Dialog, DialogKind, KeyHandler,
-    KeyOutcome, SaveSetupConfirm,
+    ConfirmClearHistory, ConfirmCloseLockedTab, ConfirmDiscardEditorChanges, ConfirmInterrupt,
+    ConfirmQuit, ConfirmReload, ConfirmRetryAsAdmin, ConfirmUndo, ConfirmUninstallPlugin, Dialog,
+    DialogKind, KeyHandler, KeyOutcome, SaveSetupConfirm,
 };
 use crate::app::state::{AdminOpKind, AppState, PopupType};
 use crate::config::localization::t;
@@ -71,8 +71,17 @@ confirmation_dialogs!(
     ConfirmClearHistory,
     ConfirmRetryAsAdmin,
     ConfirmUninstallPlugin,
+    ConfirmCloseLockedTab,
     SaveSetupConfirm
 );
+
+impl Confirmation for ConfirmCloseLockedTab {
+    const LETTERS: bool = true;
+
+    fn confirm(self, state: &mut AppState, context: &mut AppContext) {
+        state.close_tab(self.tab, context.config.settings.show_hidden);
+    }
+}
 
 impl Confirmation for ConfirmQuit {
     fn confirm(self, state: &mut AppState, _context: &mut AppContext) {
