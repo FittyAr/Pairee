@@ -140,20 +140,13 @@ pub fn set_readonly(path: &Path, readonly: bool) -> Result<()> {
     std::fs::set_permissions(path, perms).localized("fs_error_set_permissions", path)
 }
 
-// This utility function is prepared for the interactive chmod attributes dialog.
-/// Sets UNIX permission mode bits on the file (no-op on Windows).
+/// Sets UNIX permission mode bits on the file (Unix only: elsewhere
+/// [`set_readonly`] is the one permission there is).
+#[cfg(unix)]
 pub fn set_unix_mode(path: &Path, mode: u32) -> Result<()> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let perms = std::fs::Permissions::from_mode(mode);
-        std::fs::set_permissions(path, perms).localized("fs_error_set_permissions", path)
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = (path, mode);
-        Ok(()) // No-op on non-UNIX
-    }
+    use std::os::unix::fs::PermissionsExt;
+    let perms = std::fs::Permissions::from_mode(mode);
+    std::fs::set_permissions(path, perms).localized("fs_error_set_permissions", path)
 }
 
 /// Formats a UNIX mode u32 as a human-readable string, e.g. "rwxr-xr--".

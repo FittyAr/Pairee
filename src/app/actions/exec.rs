@@ -140,8 +140,14 @@ mod tests {
     fn a_graphical_association_runs_without_the_terminal() {
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("fds");
+        // Read the shell's streams before any redirection: a shell may apply
+        // `> file` to itself while it runs the command (dash does), so the
+        // links are taken in command substitutions, which leave its own
+        // streams alone, and only then written out.
         let script = format!(
-            "readlink /proc/$$/fd/0 /proc/$$/fd/1 /proc/$$/fd/2 > '{}.tmp'; mv '{0}.tmp' '{0}'",
+            "a=$(readlink /proc/$$/fd/0); b=$(readlink /proc/$$/fd/1); \
+             c=$(readlink /proc/$$/fd/2); \
+             printf '%s\\n' \"$a\" \"$b\" \"$c\" > '{}.tmp'; mv '{0}.tmp' '{0}'",
             out.display()
         );
         let mut state = AppState::new(".".into(), ".".into());

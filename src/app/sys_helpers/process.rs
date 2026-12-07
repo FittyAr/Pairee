@@ -385,7 +385,6 @@ mod env_tests {
 mod signal_tests {
     use super::*;
     use std::os::unix::process::ExitStatusExt;
-    use std::time::Duration;
 
     /// The signal that ended a `sleep` sent `signal`.
     fn ended_by(signal: EndSignal) -> Option<i32> {
@@ -422,6 +421,6 @@ mod signal_tests {
         let raw = rustix::process::Pid::from_raw(new as i32).unwrap();
         assert_eq!(rustix::process::getsid(Some(raw)).unwrap(), raw);
         end_process(new, EndSignal::Kill).unwrap();
-        assert!(wait_for_exit(new, Duration::from_secs(5)));
+        assert!(wait_for_exit(new, std::time::Duration::from_secs(5)));
     }
 }

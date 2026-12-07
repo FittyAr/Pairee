@@ -53,6 +53,8 @@ patrones = "patrones"
 comando = "comando"
 comandos = "comandos"
 inventario = "inventario"
+autor = "autor"
+informe = "informe"
 # Crate / API names and identifiers.
 ratatui = "ratatui"
 flate = "flate"
