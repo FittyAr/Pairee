@@ -17,6 +17,7 @@
 - Text fields in every dialog: a proposed value (the Copy and Move destination, the name of a new archive or link, *Save as*, the text to find in the editor) opens selected, so the first character typed replaces it instead of being added to it; an arrow, `Home` or `End` keeps it and moves the cursor. The shell's line-editing keys work in every field, the viewer's search included: `Ctrl+A` selects all, `Ctrl+U` / `Ctrl+K` delete to the start / end, `Ctrl+W` the previous word, `Ctrl+Backspace` and `Alt+D` / `Ctrl+Delete` the previous / next word or path component.
 - Folder tree (`Alt+F10`, and `F10` in the Copy / Move dialog): it lists folders only, and goes up: `Backspace` or `Enter` on `..` show the tree of the folder above, up to the root, with the cursor on the folder it came from. A copy destination can now be picked outside the folder the tree opened at.
 - Folder tree (`Alt+F10`, and `F10` in the Copy / Move dialog): it lists folders only, and goes up: `Backspace` or `Enter` on `..` show the tree of the folder above, up to the root, with the cursor on the folder it came from. A copy destination can now be picked outside the folder the tree opened at.
+- Delete (F8): the confirmation says what will happen. A permanent deletion (the default, with *Delete to Recycle Bin* off) asks *Permanently delete 1 file(s)? This cannot be undone.* under the title *Delete Permanently*, and sending to the trash asks *Move 1 file(s) to the trash?*; before, both asked the same "Do you really want to delete…".
 
 ### Changed
 

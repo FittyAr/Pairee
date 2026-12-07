@@ -84,7 +84,7 @@ Press `Shift+F6` (or **Files → Multi-Rename**) to rename every selected item (
 * **Safe execution:** renames are ordered so no file is overwritten; swaps and cycles (`a → b`, `b → a`) go through a temporary name. If a rename fails, the ones already done are undone. Works on local and SSH/SFTP panels.
 
 ### 2.3 Secure Wipe & Deletion
-* **Normal Delete:** Moves files/folders to the system recycle bin or deletes them permanently depending on your settings.
+* **Normal Delete:** Moves files/folders to the system recycle bin or deletes them permanently depending on your settings (*Delete to Recycle Bin* in Settings › System, off by default). The confirmation says which: *Move … to the trash?* or *Permanently delete …? This cannot be undone.*
 * **Secure Wipe:** Overwrites file sectors with random byte buffers before removal, rendering the data completely unrecoverable by forensic tools.
 
 ### 2.4 Creating Links

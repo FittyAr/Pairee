@@ -84,7 +84,7 @@ Pulsa `Shift+F6` (o **Archivos → Renombrado múltiple**) para renombrar de una
 * **Ejecución segura:** los renombrados se ordenan para no sobrescribir ningún archivo; los intercambios y ciclos (`a → b`, `b → a`) pasan por un nombre temporal. Si un renombrado falla, se deshacen los ya hechos. Funciona en paneles locales y SSH/SFTP.
 
 ### 2.3 Borrado Seguro (Wipe) y Eliminación
-* **Eliminación Normal:** Mueve archivos/carpetas a la papelera del sistema o los borra permanentemente según tu configuración.
+* **Eliminación Normal:** Mueve archivos/carpetas a la papelera del sistema o los borra permanentemente según tu configuración (*Enviar a la papelera de reciclaje* en Configuración › Sistema, desactivado por defecto). La confirmación dice cuál: *¿Mover … a la papelera?* o *¿Borrar definitivamente …? No se puede deshacer.*
 * **Borrado Seguro (Wipe):** Sobrescribe los bloques de datos con bytes aleatorios antes de eliminar el archivo físicamente, impidiendo su recuperación mediante herramientas de análisis forense.
 
 ### 2.4 Creación de Enlaces

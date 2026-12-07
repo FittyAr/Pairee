@@ -58,7 +58,13 @@ impl DialogView for ConfirmDelete {
             (None, None) => "0 items".to_string(),
         };
 
-        let text = t("delete_confirm_msg").replacen("{}", &target_desc, 1);
+        // A permanent deletion says so: the title alone was easy to miss.
+        let message = if *to_trash {
+            "delete_confirm_msg_trash"
+        } else {
+            "delete_confirm_msg"
+        };
+        let text = t(message).replacen("{}", &target_desc, 1);
 
         f.render_widget(
             Paragraph::new(text)
@@ -115,5 +121,19 @@ mod tests {
         std::fs::remove_dir(h.left().join("sub")).unwrap();
         h.render();
         h.assert_screen(&shown);
+    }
+
+    #[test]
+    fn a_permanent_deletion_says_so_and_trash_does_not() {
+        let mut h = Harness::new();
+        h.write("work/left/a.txt", "x");
+        h.reread().focus("a.txt").keys("@delete");
+        h.assert_screen("Permanently delete 1 file(s)?");
+        h.assert_screen("This cannot be undone.");
+        h.keys("Esc");
+        h.ctx.config.settings.delete_to_recycle_bin = true;
+        h.keys("@delete");
+        h.assert_screen("Move 1 file(s) to the trash?");
+        h.assert_no_screen("Permanently");
     }
 }
