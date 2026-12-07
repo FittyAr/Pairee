@@ -76,6 +76,46 @@ impl SearchJob {
         .flatten()
     }
 
+    /// Last matching line before the start, else (wrapping to the bottom)
+    /// the last one at or after it. The whole document is read, from the
+    /// top; `None` when nothing matches or when cancelled.
+    pub fn run_backward(&self, cancelled: &dyn Fn() -> bool, progress: &dyn Fn(u8)) -> Option<u64> {
+        let total = self.store.len().max(1);
+        let SearchFrom {
+            line: start, top, ..
+        } = self.from;
+        let (mut before, mut after) = (None, None);
+        let mut line = 0u64;
+        let mut stopped = false;
+        let result = for_each_line(
+            self.store.as_ref(),
+            self.format,
+            top,
+            SEARCH_CHUNK,
+            |at, content| {
+                if cancelled() {
+                    stopped = true;
+                    return ControlFlow::Break(());
+                }
+                if self.matcher.matches(&decode_line(self.encoding, content)) {
+                    match line < start {
+                        true => before = Some(line),
+                        false => after = Some(line),
+                    }
+                }
+                if line.is_multiple_of(1024) {
+                    progress((at.min(total) * 100 / total) as u8);
+                }
+                line += 1;
+                ControlFlow::Continue(())
+            },
+        );
+        if result.is_err() || stopped {
+            return None;
+        }
+        before.or(after)
+    }
+
     /// Scans from `offset` (line number `first`) up to line `stop`. Returns
     /// `Some(Some(line))` on a match, `Some(None)` when cancelled or stopped,
     /// `None` when the end was reached without a match.

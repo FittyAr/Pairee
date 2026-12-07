@@ -144,6 +144,7 @@ toggle_hex  = "F4"
 edit        = "F6"
 search      = "F7"
 search_next = "F3"
+search_prev = "Shift+F3"
 encoding    = "F8"
 # Text mode: select whole lines and copy them (or drag the mouse).
 select_up        = "Shift+Up"

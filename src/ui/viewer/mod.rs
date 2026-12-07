@@ -66,8 +66,18 @@ pub fn render_viewer(f: &mut Frame, area: Rect, state: &ViewerState, opts: &View
                 .add_modifier(Modifier::BOLD),
         ))
         .title_bottom(Span::styled(
-            status::status_text(state, opts.search_progress),
-            Style::default().fg(theme.header_fg),
+            status::status_text(
+                state,
+                opts.search_progress,
+                area.height.saturating_sub(2).into(),
+            ),
+            // A notice ("Not found: …") stands out from the position.
+            match state.notice.is_some() && opts.search_progress.is_none() {
+                true => Style::default()
+                    .fg(theme.ui.warning)
+                    .add_modifier(Modifier::BOLD),
+                false => Style::default().fg(theme.header_fg),
+            },
         ))
         .style(Style::default().bg(theme.panel_bg));
 
@@ -79,7 +89,15 @@ pub fn render_viewer(f: &mut Frame, area: Rect, state: &ViewerState, opts: &View
             *state.layout.borrow_mut() = text::layout(state.scroll, &lines, inner);
             Paragraph::new(lines).wrap(Wrap { trim: false })
         }
-        ViewerMode::Hex => Paragraph::new(hex::hex_lines(state, height)),
+        ViewerMode::Hex => {
+            // Rows shown, for End and paging (no lines to click on).
+            let inner = area.inner(ratatui::layout::Margin::new(1, 1));
+            *state.layout.borrow_mut() = TextLayout {
+                area: inner,
+                rows: Vec::new(),
+            };
+            Paragraph::new(hex::hex_lines(state, height))
+        }
         ViewerMode::Image => image::placeholder(state),
     };
     let para = para.block(block).style(Style::default().fg(theme.panel_fg));

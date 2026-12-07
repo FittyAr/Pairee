@@ -130,8 +130,9 @@ impl AppState {
 
     /// Searches the active viewer for `query` in the background, from the
     /// current line (the line after it when repeating the last search),
-    /// wrapping to the top.
-    pub fn search_viewer(&mut self, query: String, case_sensitive: bool) {
+    /// wrapping to the top; `backward` finds the match above the current
+    /// line instead, wrapping to the bottom.
+    pub fn search_viewer(&mut self, query: String, case_sensitive: bool, backward: bool) {
         if query.is_empty() {
             return;
         }
@@ -139,7 +140,11 @@ impl AppState {
             return;
         };
         let is_repeat = vw.last_search.as_ref() == Some(&query);
-        let from = if is_repeat { vw.scroll + 1 } else { vw.scroll };
+        let from = if is_repeat && !backward {
+            vw.scroll + 1
+        } else {
+            vw.scroll
+        };
         vw.last_search = Some(query.clone());
         vw.last_case_sensitive = case_sensitive;
         vw.notice = None;
@@ -152,20 +157,30 @@ impl AppState {
         };
         let path = vw.path.clone();
         self.viewer.search.start(move |ctx| {
-            let line = job.run(&|| ctx.is_cancelled(), &|pct| ctx.report(pct));
+            let (cancelled, progress) = (|| ctx.is_cancelled(), |pct| ctx.report(pct));
+            let line = match backward {
+                true => job.run_backward(&cancelled, &progress),
+                false => job.run(&cancelled, &progress),
+            };
             SearchHit { path, query, line }
         });
         self.poll_viewer();
     }
 
-    /// Repeats the active viewer's last search (F3).
-    pub fn repeat_viewer_search(&mut self) {
+    /// Repeats the active viewer's last search, to the next match (F3)
+    /// or the previous one (Shift+F3). With no search yet, asks for one.
+    pub fn repeat_viewer_search(&mut self, backward: bool) {
         let Some(vw) = self.active_viewer_mut() else {
             return;
         };
-        if let Some(query) = vw.last_search.clone() {
-            let case_sensitive = vw.last_case_sensitive;
-            self.search_viewer(query, case_sensitive);
+        match vw.last_search.clone() {
+            Some(query) => {
+                let case_sensitive = vw.last_case_sensitive;
+                self.search_viewer(query, case_sensitive, backward);
+            }
+            None => self
+                .dialogs
+                .replace(super::PopupType::ViewerSearchPrompt(Default::default())),
         }
     }
 
@@ -271,16 +286,31 @@ mod tests {
     #[test]
     fn search_scrolls_repeats_and_reports_not_found() {
         let mut state = open("alpha\nbeta\ngamma\nbeta again\n", false);
-        state.search_viewer("BETA".into(), false);
+        state.search_viewer("BETA".into(), false, false);
         assert_eq!(state.active_viewer_mut().unwrap().scroll, 1);
-        state.repeat_viewer_search();
+        state.repeat_viewer_search(false);
         assert_eq!(state.active_viewer_mut().unwrap().scroll, 3);
-        state.repeat_viewer_search();
+        state.repeat_viewer_search(false);
         assert_eq!(state.active_viewer_mut().unwrap().scroll, 1, "wraps");
-        state.search_viewer("zeta".into(), false);
+        // Backward: above the current line, wrapping to the bottom.
+        state.repeat_viewer_search(true);
+        assert_eq!(state.active_viewer_mut().unwrap().scroll, 3, "wraps up");
+        state.repeat_viewer_search(true);
+        assert_eq!(state.active_viewer_mut().unwrap().scroll, 1);
+        state.search_viewer("zeta".into(), false, false);
         let vw = state.active_viewer_mut().unwrap();
         assert_eq!(vw.scroll, 1);
         assert!(vw.notice.as_deref().unwrap_or_default().contains("zeta"));
         assert!(!state.cancel_viewer_search());
+    }
+
+    #[test]
+    fn search_next_without_a_search_asks_for_one() {
+        let mut state = open("alpha\n", false);
+        state.repeat_viewer_search(false);
+        assert!(matches!(
+            state.dialogs.top(),
+            Some(crate::app::state::PopupType::ViewerSearchPrompt(_))
+        ));
     }
 }

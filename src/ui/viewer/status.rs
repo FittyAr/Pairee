@@ -7,25 +7,34 @@ use crate::config::localization::t;
 const SEP: &str = " │ ";
 
 /// `" UTF-8 │ Line 12 of 3400 │ Indexing… 40% "` and similar.
-pub(crate) fn status_text(state: &ViewerState, search_progress: Option<u8>) -> String {
+/// `rows`: the rows of text shown (hex mode names the bytes on screen).
+pub(crate) fn status_text(state: &ViewerState, search_progress: Option<u8>, rows: usize) -> String {
     let mut fields = vec![state.doc.encoding().name().to_string()];
     let indexing = state.doc.index_progress();
     match state.mode {
         ViewerMode::Text => {
             let total = state.doc.line_count();
             let total = format!("{total}{}", if indexing.is_some() { "+" } else { "" });
-            let current = (state.scroll + 1).min(state.content_rows().max(1));
+            // The cursor line (highlighted), not the first one shown.
+            let current = (state.cursor + 1).min(state.content_rows().max(1));
             fields.push(
                 t("viewer_status_line")
                     .replacen("{}", &current.to_string(), 1)
                     .replacen("{}", &total, 1),
             );
         }
-        ViewerMode::Hex => fields.push(
-            t("viewer_status_offset")
-                .replacen("{}", &format!("{:X}", state.scroll * HEX_ROW_BYTES), 1)
-                .replacen("{}", &bytesize::ByteSize::b(state.doc.len()).to_string(), 1),
-        ),
+        ViewerMode::Hex => {
+            let len = state.doc.len();
+            let first = (state.scroll * HEX_ROW_BYTES) as u64;
+            let end = ((state.scroll + rows.max(1)) * HEX_ROW_BYTES) as u64;
+            let last = end.min(len).saturating_sub(1).max(first.min(len));
+            fields.push(
+                t("viewer_status_offset")
+                    .replacen("{}", &format!("0x{first:X}"), 1)
+                    .replacen("{}", &format!("0x{last:X}"), 1)
+                    .replacen("{}", &bytesize::ByteSize::b(len).to_string(), 1),
+            )
+        }
         ViewerMode::Image => {}
     }
     if let Some(pct) = indexing {
@@ -46,12 +55,36 @@ mod tests {
     #[test]
     fn shows_encoding_position_and_search_progress() {
         let mut state = ViewerState::from_text("a.txt".into(), vec!["x".into(), "y".into()]);
-        let text = status_text(&state, None);
+        let text = status_text(&state, None, 20);
         assert!(text.contains("UTF-8"), "{text}");
         assert!(text.contains('2'), "{text}");
         state.notice = Some("nope".into());
-        assert!(status_text(&state, None).contains("nope"));
-        assert!(!status_text(&state, Some(42)).contains("nope"));
-        assert!(status_text(&state, Some(42)).contains("42"));
+        assert!(status_text(&state, None, 20).contains("nope"));
+        assert!(!status_text(&state, Some(42), 20).contains("nope"));
+        assert!(status_text(&state, Some(42), 20).contains("42"));
+    }
+
+    /// Text mode names the cursor line (highlighted), not the first line
+    /// shown; hex mode the bytes on screen, in hex, and the size.
+    #[test]
+    fn the_position_is_the_cursor_line_and_the_bytes_shown() {
+        let lines = (0..50).map(|n| n.to_string()).collect();
+        let mut state = ViewerState::from_text("a.txt".into(), lines);
+        state.scroll = 10;
+        state.cursor = 14;
+        let line = t("viewer_status_line")
+            .replacen("{}", "15", 1)
+            .replacen("{}", "50", 1);
+        assert!(status_text(&state, None, 20).contains(&line));
+
+        state.mode = ViewerMode::Hex;
+        state.scroll = 1;
+        let text = status_text(&state, None, 2);
+        let size = bytesize::ByteSize::b(state.doc.len()).to_string();
+        let offsets = t("viewer_status_offset")
+            .replacen("{}", "0x10", 1)
+            .replacen("{}", "0x2F", 1)
+            .replacen("{}", &size, 1);
+        assert!(text.contains(&offsets), "{text}");
     }
 }

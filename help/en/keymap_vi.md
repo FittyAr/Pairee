@@ -310,6 +310,7 @@ This page lists the keys the preset ships with; your own changes are not shown h
 | :--- | :--- |
 | `/` · `F7` | Search |
 | `F3` · `n` | Search next |
+| `N` · `Shift+F3` | Search previous |
 
 ### View
 

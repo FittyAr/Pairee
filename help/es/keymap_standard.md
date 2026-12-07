@@ -271,6 +271,7 @@ Esta página lista las teclas con las que viene el preset; tus cambios no aparec
 | Teclas | Acción |
 | :--- | :--- |
 | `Ctrl+f` · `F7` | Buscar |
+| `Shift+F3` | Buscar anterior |
 | `F3` | Buscar siguiente |
 
 ### Vista

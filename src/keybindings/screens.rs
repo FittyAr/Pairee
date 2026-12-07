@@ -47,6 +47,7 @@ pub enum ViewerAction {
     Edit,
     Search,
     SearchNext,
+    SearchPrev,
     Encoding,
     /// Starts a line selection or moves its end (text mode).
     SelectUp,
@@ -178,6 +179,7 @@ pub const VIEWER_CATALOG: &[ScreenDef<ViewerAction>] = &[
     on_fkey(cmd("edit", V::Edit, C::Files), "fkey_edit"),
     on_fkey(cmd("search", V::Search, C::Search), "fkey_vw_search"),
     cmd("search_next", V::SearchNext, C::Search),
+    cmd("search_prev", V::SearchPrev, C::Search),
     on_fkey(cmd("encoding", V::Encoding, C::View), "fkey_vw_encoding"),
     cmd("select_up", V::SelectUp, C::Selection),
     cmd("select_down", V::SelectDown, C::Selection),

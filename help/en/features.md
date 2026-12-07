@@ -114,7 +114,7 @@ Press `Shift+F6` (or **Files → Multi-Rename**) to rename every selected item (
 ### 3.2 Internal Viewer & Quick View
 * **Viewer Modes:** Toggle between plain Text mode and Hex Dump mode.
 * **Hex Dump View:** Displays offsets, hex values, and ASCII representation side-by-side. Excellent for inspecting binary files.
-* **Viewer Search:** Press `F7` inside the viewer to search for text strings. The search runs in the background over the whole file (progress in the status line, `Esc` cancels).
+* **Viewer Search:** Press `F7` inside the viewer to search for text strings. `Enter` searches and closes the dialog, so the match is shown, or *Not found* in the status line; `F3` goes to the next match and `Shift+F3` to the previous one (`n` / `N` in the Neovim and yazi presets), and `F3` before any search opens the dialog. The search runs in the background over the whole file (progress in the status line, `Esc` cancels). The status line names the cursor line (*Line 12 of 3400*), and in hex mode the bytes on screen (*Offset 0x100–0x2FF of 4 KiB*); `End` there shows a full last screen.
 * **Syntax highlighting:** Source files are colored by language in text mode, like in the editor.
 * **Large Files:** Files are read page by page with a line index built in the background, so multi-gigabyte files open instantly with bounded memory.
 * **Encodings:** The encoding is detected (byte-order mark, UTF-16, UTF-8, legacy code pages such as Windows-1252 or Shift-JIS) and shown in the status line; `F8` switches it manually.

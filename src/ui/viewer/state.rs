@@ -244,8 +244,18 @@ impl ViewerState {
         self.scroll = self.scroll.saturating_sub(amount);
     }
 
+    /// Scroll offset that fills the screen with the last rows (hex mode:
+    /// End and paging stop there instead of leaving one row on screen).
+    pub fn last_page_scroll(&self) -> usize {
+        self.content_rows().saturating_sub(self.text_rows())
+    }
+
     pub fn scroll_down(&mut self, amount: usize) {
-        self.scroll = (self.scroll + amount).min(self.last_scroll());
+        let last = match self.mode {
+            ViewerMode::Hex => self.last_page_scroll(),
+            _ => self.last_scroll(),
+        };
+        self.scroll = (self.scroll + amount).min(last).max(self.scroll.min(last));
     }
 }
 
@@ -337,13 +347,29 @@ mod tests {
         assert!(!vs.is_text);
         assert_eq!(vs.mode, ViewerMode::Hex);
         assert_eq!(vs.content_rows(), 3);
+        // The three rows fit on the screen: nothing to scroll.
         vs.scroll_down(10);
-        assert_eq!(vs.scroll, 2);
+        assert_eq!(vs.scroll, 0);
         // Neither text nor image: the toggle never offers image mode.
         vs.toggle_mode();
         assert_eq!(vs.mode, ViewerMode::Text);
         vs.toggle_mode();
         assert_eq!(vs.mode, ViewerMode::Hex);
+    }
+
+    /// Hex mode stops paging (and End) at a full last screen instead of
+    /// leaving only the last row on it.
+    #[test]
+    fn hex_paging_stops_at_a_full_last_screen() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("blob.bin");
+        std::fs::write(&path, [0u8, 1, 2, 3].repeat(400)).unwrap();
+        let mut vs = load(path, false);
+        assert_eq!(vs.content_rows(), 100);
+        let rows = vs.text_rows();
+        vs.scroll_down(1000);
+        assert_eq!(vs.scroll, 100 - rows);
+        assert_eq!(vs.last_page_scroll(), 100 - rows);
     }
 
     #[test]

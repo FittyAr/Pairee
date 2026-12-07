@@ -114,7 +114,7 @@ Pulsa `Shift+F6` (o **Archivos → Renombrado múltiple**) para renombrar de una
 ### 3.2 Visor Interno y Vista Rápida
 * **Modos del Visor:** Alterna entre modo Texto normal y modo Hexadecimal.
 * **Modo Hexadecimal:** Muestra offsets, valores hexadecimales y representación ASCII lado a lado. Excelente para inspeccionar archivos binarios.
-* **Búsqueda en el Visor:** Presiona `F7` dentro del visor para buscar cadenas de texto. La búsqueda recorre todo el archivo en segundo plano (progreso en la línea de estado, `Esc` la cancela).
+* **Búsqueda en el Visor:** Presiona `F7` dentro del visor para buscar cadenas de texto. `Enter` busca y cierra el diálogo, así se ve la coincidencia, o *No encontrado* en la línea de estado; `F3` va a la siguiente coincidencia y `Shift+F3` a la anterior (`n` / `N` en los presets Neovim y yazi), y `F3` antes de buscar abre el diálogo. La búsqueda recorre todo el archivo en segundo plano (progreso en la línea de estado, `Esc` la cancela). La línea de estado indica la línea del cursor (*Línea 12 de 3400*) y, en modo hexadecimal, los bytes en pantalla (*Posición 0x100–0x2FF de 4 KiB*); allí `Fin` muestra una última pantalla completa.
 * **Resaltado de sintaxis:** Los archivos de código se colorean según el lenguaje en modo texto, como en el editor.
 * **Archivos grandes:** Los archivos se leen por bloques con un índice de líneas construido en segundo plano, así que los de varios gigabytes se abren al instante con memoria acotada.
 * **Codificaciones:** La codificación se detecta (marca de orden de bytes, UTF-16, UTF-8, páginas de códigos como Windows-1252 o Shift-JIS) y se muestra en la línea de estado; `F8` permite cambiarla a mano.

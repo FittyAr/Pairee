@@ -42,6 +42,7 @@ top         = "g g, Home"
 bottom      = "G, End"
 search      = "/, F7"
 search_next = "n, F3"
+search_prev = "N, Shift+F3"
 quit        = "q, Esc, F10"
 
 [list]

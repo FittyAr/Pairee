@@ -272,6 +272,7 @@ This page lists the keys the preset ships with; your own changes are not shown h
 | :--- | :--- |
 | `Ctrl+f` · `F7` | Search |
 | `F3` | Search next |
+| `Shift+F3` | Search previous |
 
 ### View
 

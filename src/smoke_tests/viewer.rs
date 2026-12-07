@@ -40,10 +40,16 @@ fn latin1_text_search_hex_and_encoding_selector() {
         h.text("aguja").keys("Enter");
         assert_eq!(viewer(&h).scroll, 201, "{keymap}");
         h.assert_screen("aguja final");
+        // Enter closed the dialog: the hit (or "Not found") is in view,
+        // and Shift+F3 / F3 go to the previous / next match.
+        assert!(h.state.dialogs.top().is_none(), "{keymap}");
+        h.keys("Shift+F3");
+        assert_eq!(viewer(&h).scroll, 201, "the only match, {keymap}");
+        h.keys("F7").text("no existe").keys("Enter");
+        h.assert_screen("Not found: no existe");
 
         // F4 toggles the hex dump and back.
-        // The find dialog stays open for the next Enter; Esc closes it.
-        h.keys("Esc Home F4");
+        h.keys("Home F4");
         assert_eq!(viewer(&h).mode, ViewerMode::Hex);
         h.assert_screen("63 61 66 E9");
         h.keys("F4");

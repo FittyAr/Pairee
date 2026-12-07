@@ -51,6 +51,7 @@ fn run(state: &mut AppState, command: ViewerAction, context: &AppContext) {
         V::PageUp => vw.scroll_up(PAGE),
         V::PageDown => vw.scroll_down(PAGE),
         V::Top => vw.scroll = 0,
+        V::Bottom if vw.mode == ViewerMode::Hex => vw.scroll = vw.last_page_scroll(),
         V::Bottom => vw.scroll = vw.last_scroll(),
         V::ToggleHex => vw.toggle_mode(),
         V::Edit => {
@@ -62,7 +63,8 @@ fn run(state: &mut AppState, command: ViewerAction, context: &AppContext) {
             .dialogs
             .replace(PopupType::ViewerSearchPrompt(Default::default())),
         V::Encoding => crate::app::input_popup::viewer::open_encoding_selector(state),
-        V::SearchNext => state.repeat_viewer_search(),
+        V::SearchNext => state.repeat_viewer_search(false),
+        V::SearchPrev => state.repeat_viewer_search(true),
         V::SelectUp | V::SelectDown | V::SelectPageUp | V::SelectPageDown | V::SelectAll
             if !text => {}
         V::SelectUp => vw.move_cursor(-1, rows, true),

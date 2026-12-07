@@ -19,10 +19,13 @@ pub fn handle(
         Some(PopupType::ViewerSearchPrompt(search)) => match search.handle_key(&key) {
             SearchKey::Stay => {}
             SearchKey::Close => state.dialogs.clear(),
+            // The dialog closes, so the hit (or "Not found") shows; the
+            // next and previous matches are a key away (F3 / Shift+F3).
             SearchKey::Find => {
                 let query = search.query.text().to_string();
                 let case_sensitive = search.case_sensitive;
-                state.search_viewer(query, case_sensitive);
+                state.dialogs.clear();
+                state.search_viewer(query, case_sensitive, false);
             }
         },
         Some(PopupType::ViewerEncoding(ViewerEncoding { cursor_idx })) => {

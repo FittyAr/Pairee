@@ -21,6 +21,7 @@
 - Extract (`Shift+F2`, *Extract* in the context menu): asks where to unpack, proposing the other panel's folder; a relative path is taken from the archive's folder. When the other panel shows an archive or a remote folder, the archive's own folder is proposed and the dialog says why, instead of refusing with a generic "not available on this panel" message; *Extract to other panel* in the archive commands menu says so in words too.
 - Git panel: `v` on a branch (local or remote) or a tag shows its history on the Log tab, named in the tab (`Log: feature`), so commits of another branch can be looked at and cherry-picked (`c`) onto the current one; `v` on the Log tab goes back to the current branch. A hard reset (`h`) now warns that uncommitted changes to tracked files are lost for good.
 - Locked tabs: closing one (*Close tab*, `Ctrl+Alt+W` in Norton, or a middle click on it) asks first, naming the tab; a tab that is not locked still closes at once.
+- Viewer search (`F7`): `Enter` searches and closes the dialog, so the match (or *Not found* in the status line, now highlighted) can be seen; `F3` / `n` go to the next match and the new `Shift+F3` / `N` to the previous one. `F3` with no search yet opens the search dialog.
 
 ### Changed
 
@@ -77,3 +78,4 @@
 - Terminals without the kitty keyboard protocol: `Shift+F3`, `Ctrl+F3` and `Alt+F3` now arrive on Linux and macOS (those terminals send them like a cursor position report, which was dropped), and the folder shortcuts also answer to `Ctrl+Alt+H` then the digit, since those terminals send `Ctrl+Alt+1`…`9` as `Alt+1`…`9`.
 - Copy conflict dialog: the `r` answer is labelled *Rename copy* (it said *Rename both*): it gives the incoming file a free name such as `same (1).txt` and leaves the file already there as it is.
 - 7z archives: a 7z error is described in words (for example "it is not a 7z archive (its first bytes are not the 7z signature)", "the archive is encrypted and needs a password", "the archive is damaged (a checksum does not match)") instead of an internal code such as `BadSignature([45, 173, …])`.
+- Hex viewer: `End` shows a full last screen instead of only the last row, and paging down stops there. The status line shows the range of bytes on screen (*Offset 0x40–0x7F of 300*), and in text mode the line the cursor is on.
