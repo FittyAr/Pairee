@@ -97,14 +97,20 @@ pub fn process_search_updates(state: &mut AppState) {
     }
 }
 
+/// Progress and the result of a Developer Tools operation, shown in the
+/// Plugin Manager. Marks the UI dirty when anything arrived, and while the
+/// operation runs so its spinner turns.
 pub fn process_dev_progress_updates(state: &mut AppState) {
+    let mut changed = false;
     if let Some(rx) = state.plugins.dev_progress_rx.as_mut() {
         let mut latest: Option<DevProgress> = None;
         let mut finished: Option<DevProgress> = None;
         let mut disconnected = false;
+        let mut arrived = false;
         loop {
             match rx.try_recv() {
                 Ok(update) => {
+                    arrived = true;
                     if update.done {
                         finished = Some(update);
                         latest = None;
@@ -144,7 +150,20 @@ pub fn process_dev_progress_updates(state: &mut AppState) {
         if disconnected {
             state.plugins.dev_progress_rx = None;
         }
+        changed = arrived || disconnected;
     }
+    if changed || plugin_menu_loading(state) {
+        state.mark_ui_dirty();
+    }
+}
+
+/// `true` while the Plugin Manager on top shows a spinner (its lists are
+/// loading or a Developer Tools operation runs).
+fn plugin_menu_loading(state: &AppState) -> bool {
+    matches!(
+        state.dialogs.top(),
+        Some(PopupType::PluginMenu(menu)) if menu.installed_loading || menu.dev_loading
+    )
 }
 
 /// A user menu command waiting to run (it opens a terminal screen; the
@@ -152,6 +171,7 @@ pub fn process_dev_progress_updates(state: &mut AppState) {
 pub fn process_pending_custom_command(state: &mut AppState, context: &AppContext) {
     if let Some(cmd) = state.pending_custom_command.take() {
         crate::app::actions::exec::run_in_active_panel(state, &cmd, context);
+        state.mark_ui_dirty();
     }
 }
 

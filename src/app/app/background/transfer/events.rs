@@ -17,6 +17,10 @@ pub struct EventEffects {
     pub finished: Vec<(Uuid, Option<TransferResults>)>,
     /// The queue finished with "close the application" as post action.
     pub quit: bool,
+    /// A job ended or stopped on a conflict: the panel, the bar or a
+    /// dialog changed outside the rate-limited progress repaints (which
+    /// stop once nothing runs).
+    pub repaint: bool,
 }
 
 pub fn handle_transfer_event(
@@ -33,6 +37,12 @@ pub fn handle_transfer_event(
         crate::fs::transfer::job_log::apply_event(job, &event)
     });
 
+    effects.repaint |= matches!(
+        event,
+        TransferEvent::JobCompleted { .. }
+            | TransferEvent::JobFailed { .. }
+            | TransferEvent::ConflictDetected { .. }
+    );
     match event {
         TransferEvent::CommandOutput { line, .. } => {
             effects.term_forwards.push((job_id, Some(line)))

@@ -19,8 +19,27 @@ pub static PLUGIN_REQ_RX: OnceLock<Mutex<mpsc::Receiver<PluginRequest>>> = OnceL
 pub struct PluginManager;
 
 impl PluginManager {
+    /// Creates the request channel. Inside a Tokio runtime, requests go
+    /// through a small relay task that wakes the event loop after each
+    /// one, so the main loop applies it at once instead of on its next
+    /// input tick (every sender, Lua bindings included, gets this).
     pub fn init() {
         let (tx, rx) = mpsc::channel(100);
+        let tx = match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => {
+                let (front, mut incoming) = mpsc::channel::<PluginRequest>(100);
+                runtime.spawn(async move {
+                    while let Some(req) = incoming.recv().await {
+                        if tx.send(req).await.is_err() {
+                            break;
+                        }
+                        crate::app::jobs::wake_event_loop();
+                    }
+                });
+                front
+            }
+            Err(_) => tx,
+        };
         let _ = PLUGIN_REQ_TX.set(tx);
         let _ = PLUGIN_REQ_RX.set(Mutex::new(rx));
         tracing::info!("PluginManager initialized request channels.");

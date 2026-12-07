@@ -36,6 +36,7 @@ pub fn progress_status(
             result: None,
             error: None,
         });
+        crate::app::jobs::wake_event_loop();
     }
 }
 

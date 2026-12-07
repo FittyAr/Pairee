@@ -29,6 +29,8 @@ pub fn resume_pending(state: &mut AppState, context: &AppContext) {
             crate::app::input_popup::connection::actions::start_connection(
                 state, context, id, conn,
             );
+            // The tab says it is connecting (and a TLS warning may open).
+            state.mark_ui_dirty();
         }
         None => {
             if let Some((_, tab)) = state.panels.find_tab_mut(id) {

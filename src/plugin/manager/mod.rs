@@ -37,4 +37,6 @@ pub use request::{
 // see the snapshot through `pairee.sync` and never need to name the
 // type directly. Re-exporting it triggers a dead-code warning.
 
+#[cfg(test)]
+pub(crate) use dispatcher::apply_request;
 pub use dispatcher::process_plugin_requests;

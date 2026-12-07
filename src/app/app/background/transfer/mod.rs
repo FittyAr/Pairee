@@ -59,6 +59,9 @@ pub fn process_transfer_events(state: &mut AppState, context: &AppContext) {
         }
         state.mark_ui_dirty();
     }
+    if effects.repaint {
+        state.mark_ui_dirty();
+    }
     if effects.refresh_needed {
         state.refresh_both_panels(context.config.settings.show_hidden);
     }

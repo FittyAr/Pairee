@@ -64,6 +64,7 @@ pub(crate) fn progress_status(
             result: None,
             error: None,
         });
+        crate::app::jobs::wake_event_loop();
     }
 }
 
@@ -82,6 +83,7 @@ pub(crate) fn progress_progress(
             result: None,
             error: None,
         });
+        crate::app::jobs::wake_event_loop();
     }
 }
 
@@ -99,6 +101,7 @@ pub(crate) fn progress_finish(
             result,
             error,
         });
+        crate::app::jobs::wake_event_loop();
     }
 }
 

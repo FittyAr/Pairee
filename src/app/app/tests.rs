@@ -296,3 +296,110 @@ fn developer_tool_progress_drives_the_plugin_manager() {
     assert_eq!(menu.dev_loading_progress, None);
     assert!(state.plugins.dev_progress_rx.is_none(), "channel closed");
 }
+
+/// Plugin requests arrive between key presses: each that may change the
+/// screen must repaint by itself, or the Plugin Manager stays on "Loading
+/// registry index…" and notifications stay hidden until a key is pressed.
+#[test]
+fn every_plugin_request_that_changes_the_screen_marks_the_ui_dirty() {
+    use crate::plugin::manager::{PluginRequest, apply_request};
+    let context = AppContext::new(AppConfig::default());
+    let mut state = state();
+    state.dialogs.replace(PluginMenuState {
+        installed_loading: true,
+        ..Default::default()
+    });
+    state.redraw.dirty = false;
+    apply_request(
+        &mut state,
+        &context,
+        PluginRequest::PluginMenuLoaded {
+            installed: Vec::new(),
+            registry: vec![("p".into(), "1".into(), "d".into(), "a".into())],
+        },
+    );
+    assert!(state.needs_redraw(), "the registry arrived");
+    let menu = state.dialogs.top_as::<PluginMenuState>().unwrap();
+    assert!(!menu.installed_loading);
+    assert_eq!(menu.registry.len(), 1);
+
+    for request in [
+        PluginRequest::Notify {
+            title: "t".into(),
+            msg: "m".into(),
+            level: "info".into(),
+        },
+        PluginRequest::DevPluginScan {
+            options: Vec::new(),
+        },
+        PluginRequest::SetFocus {
+            side: "right".into(),
+        },
+    ] {
+        state.redraw.dirty = false;
+        apply_request(&mut state, &context, request);
+        assert!(state.needs_redraw());
+    }
+
+    // Reading the state for a plugin changes nothing on screen.
+    state.redraw.dirty = false;
+    let (tx, _rx) = tokio::sync::oneshot::channel();
+    apply_request(&mut state, &context, PluginRequest::GetStateSnapshot(tx));
+    assert!(!state.needs_redraw());
+}
+
+#[test]
+fn developer_tool_progress_and_spinners_repaint() {
+    let mut state = state();
+    state.dialogs.replace(PluginMenuState::default());
+    state.redraw.dirty = false;
+    process_dev_progress_updates(&mut state);
+    assert!(!state.needs_redraw(), "idle: nothing to paint");
+
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<DevProgress>();
+    state.plugins.dev_progress_rx = Some(rx);
+    crate::plugin::developer_tool::progress_status(&Some(tx.clone()), "cloning");
+    process_dev_progress_updates(&mut state);
+    assert!(state.needs_redraw(), "progress arrived");
+
+    // Running: the spinner turns on every pass, with or without news.
+    state.redraw.dirty = false;
+    process_dev_progress_updates(&mut state);
+    assert!(state.needs_redraw(), "spinner");
+
+    crate::plugin::developer_tool::progress_finish(Some(tx), Some("done".into()), None);
+    process_dev_progress_updates(&mut state);
+    state.redraw.dirty = false;
+    process_dev_progress_updates(&mut state);
+    assert!(!state.needs_redraw(), "finished: the spinner stopped");
+
+    // The Plugin Manager's own lists loading show a spinner too.
+    state.dialogs.replace(PluginMenuState {
+        installed_loading: true,
+        ..Default::default()
+    });
+    state.redraw.dirty = false;
+    process_dev_progress_updates(&mut state);
+    assert!(state.needs_redraw());
+}
+
+#[test]
+fn a_transfer_ending_marks_the_ui_dirty() {
+    use crate::fs::transfer::events::TransferEvent;
+    let context = AppContext::new(AppConfig::default());
+    let mut state = state();
+    let (engine, _engine_rx) = crate::fs::transfer::engine::TransferEngine::new();
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    state.transfer = Some(crate::app::state::transfer_state::TransferUIState::new(
+        engine, rx,
+    ));
+    state.redraw.dirty = false;
+    tx.send(TransferEvent::JobFailed {
+        job_id: uuid::Uuid::new_v4(),
+        error: "disk full".into(),
+    })
+    .unwrap();
+    super::background::transfer::process_transfer_events(&mut state, &context);
+    assert!(state.needs_redraw(), "the failure is shown at once");
+    assert!(matches!(state.dialogs.top(), Some(PopupType::Error(_))));
+}

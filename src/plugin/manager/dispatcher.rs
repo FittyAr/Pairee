@@ -30,9 +30,31 @@ pub fn process_plugin_requests(state: &mut AppState, context: &AppContext) {
         && let Ok(mut rx) = rx_mutex.try_lock()
     {
         while let Ok(req) = rx.try_recv() {
-            dispatch_request(state, context, req);
+            apply_request(state, context, req);
         }
     }
+}
+
+/// Applies one request, marking the UI dirty when it may change what is on
+/// screen: requests arrive between key presses, and the frame is only
+/// painted when dirty (the Plugin Manager stayed on "Loading registry
+/// index…" and notifications stayed hidden until a key was pressed).
+pub fn apply_request(state: &mut AppState, context: &AppContext, req: PluginRequest) {
+    let repaint = changes_the_screen(&req);
+    dispatch_request(state, context, req);
+    if repaint {
+        state.mark_ui_dirty();
+    }
+}
+
+/// `false` only for the requests that read state and answer the plugin.
+fn changes_the_screen(req: &PluginRequest) -> bool {
+    !matches!(
+        req,
+        PluginRequest::GetStateSnapshot(_)
+            | PluginRequest::FileCache { .. }
+            | PluginRequest::RemoteConnection { .. }
+    )
 }
 
 /// Routes one request to its handler.
