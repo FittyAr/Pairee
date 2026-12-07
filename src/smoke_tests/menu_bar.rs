@@ -1,9 +1,22 @@
-//! The F9 menu bar: item hotkeys.
+//! The F9 menu bar: drop-down sizes and item hotkeys.
 
 use crate::app::state::PopupType;
 use crate::app::state::popup::Menu;
 use crate::config::localization::t;
 use crate::test_harness::Harness;
+
+#[test]
+fn drop_downs_show_long_shortcuts_whole() {
+    let mut h = Harness::builder().keymap("norton").size(120, 40).build();
+    // F9 opens the bar, Down the "Left" drop-down.
+    h.keys("F9 Down").render();
+    h.assert_screen("Ctrl+F12");
+    h.assert_screen("Ctrl+Alt+r");
+    // "Right" opens at the right edge: moved left, not cut.
+    h.keys("Left").render();
+    h.assert_screen("Ctrl+F12");
+    h.assert_screen("Ctrl+Alt+r");
+}
 
 #[test]
 fn the_redo_hotkey_runs_redo_not_delete() {
