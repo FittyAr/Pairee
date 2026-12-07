@@ -104,7 +104,7 @@ fn execute_item(
     if let Some(act) = item.action {
         // Apply immediate settings checks for defaults
         if act == Action::Refresh {
-            state.refresh_both_panels(context.config.settings.show_hidden);
+            crate::app::actions::ui_settings::refresh_everything(state, context);
             return Ok(None);
         } else if act == Action::ToggleHidden {
             context.config.settings.show_hidden = !context.config.settings.show_hidden;

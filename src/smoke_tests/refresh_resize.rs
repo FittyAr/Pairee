@@ -129,3 +129,26 @@ fn git_panel_at_tiny_sizes() {
         h.resize(100, 30).keys("Tab");
     }
 }
+
+/// Refresh (`Ctrl+R`; `Ctrl+L` in the Vi presets) rereads the panels and
+/// clears the whole screen before the next frame, wiping what an external
+/// program left on it; *Reread panel* only rereads.
+#[test]
+fn refresh_rereads_and_clears_the_screen() {
+    for preset in ["norton", "neovim"] {
+        let mut h = Harness::builder().keymap(preset).build();
+        h.reread();
+        h.write("work/left/nuevo.txt", "x");
+        h.state.redraw.needs_clear = false;
+        h.keys("@reread_panel");
+        assert!(!h.state.redraw.needs_clear, "{preset}: reread only");
+        let refresh = if preset == "norton" {
+            "Ctrl+r"
+        } else {
+            "Ctrl+l"
+        };
+        h.keys(refresh);
+        assert!(h.state.redraw.needs_clear, "{preset}: {refresh} clears");
+        h.wait_until("reread", |h| h.names().contains(&"nuevo.txt".to_string()));
+    }
+}

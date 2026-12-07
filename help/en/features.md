@@ -38,6 +38,7 @@ You can configure each panel independently to display files using different deta
 * Bursts are coalesced: a quarter of a second of quiet, or at most about two seconds during a long copy, gives one reread.
 * Network shares, WSL paths and folders that cannot be watched are polled instead (**Poll interval for network folders**). SFTP folders are polled over the connection only with **Also poll SFTP panel folders** (every 30 s by default); archive panels and folders above **Disable automatic panel update if object count exceeds** are not refreshed automatically.
 * Turn it off with **Options → Configuration → Panel → Refresh panels automatically when folders change**.
+* **Refresh** (`Ctrl+R`; `Ctrl+L` in the Neovim and yazi presets) rereads both panels at once and also clears and repaints the whole screen, so whatever an external program left on it is gone. **Reread panel** (Left / Right menu) only rereads.
 
 ### 1.5 Mouse
 Wherever the terminal reports the mouse (see **Mouse** in the Interface settings), everything the keyboard does is also a click away:

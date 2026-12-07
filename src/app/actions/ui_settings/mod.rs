@@ -74,7 +74,8 @@ fn app_control_action(state: &mut AppState, action: &Action, context: &mut AppCo
         }
         Action::FocusCli => state.cli.focused = true,
         Action::Unfocus => unfocus(state),
-        Action::Refresh | Action::RereadPanel => {
+        Action::Refresh => refresh_everything(state, context),
+        Action::RereadPanel => {
             state.force_refresh_both_panels(context.config.settings.show_hidden);
         }
         Action::InfoPanel => {
@@ -87,6 +88,14 @@ fn app_control_action(state: &mut AppState, action: &Action, context: &mut AppCo
         _ => return false,
     }
     true
+}
+
+/// Refresh (`Ctrl+R`, `Ctrl+L` in the Vi presets): rereads both panels and
+/// clears and repaints the whole screen, wiping what an external program
+/// may have left on it.
+pub(crate) fn refresh_everything(state: &mut AppState, context: &AppContext) {
+    state.force_refresh_both_panels(context.config.settings.show_hidden);
+    state.redraw.needs_clear = true;
 }
 
 /// Git and plugin entry points.

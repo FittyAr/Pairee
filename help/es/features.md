@@ -38,6 +38,7 @@ Puedes configurar cada panel de forma independiente para mostrar archivos usando
 * Las ráfagas se agrupan: un cuarto de segundo sin cambios, o como mucho unos dos segundos durante una copia larga, produce una sola relectura.
 * Las unidades de red, las rutas de WSL y las carpetas que no se pueden observar se sondean (**Intervalo de sondeo en carpetas de red**). Las carpetas SFTP se sondean por la conexión solo con **Sondear también las carpetas de paneles SFTP** (cada 30 s por defecto); los paneles de archivos comprimidos y las carpetas que superan el límite de objetos de **Desact. actualización si los obj. superan** no se refrescan solos.
 * Se desactiva en **Opciones → Configuración → Panel → Actualizar paneles automáticamente al cambiar las carpetas**.
+* **Actualizar** (`Ctrl+R`; `Ctrl+L` en los presets Neovim y yazi) relee los dos paneles en el acto y además borra y vuelve a pintar toda la pantalla, así desaparece lo que haya dejado en ella un programa externo. **Releer panel** (menú Izquierda / Derecha) solo relee.
 
 ### 1.5 Ratón
 Donde el terminal reporta el ratón (ver **Soporte de ratón** en los ajustes de Interfaz), todo lo que hace el teclado también está a un clic:

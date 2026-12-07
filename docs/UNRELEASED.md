@@ -4,6 +4,7 @@
 
 ### Improved
 
+- Refresh (`Ctrl+R`; `Ctrl+L` in the Neovim and yazi presets) also clears and repaints the whole screen, so it wipes what an external program left on it, besides rereading both panels.
 - `< value >` selectors change with `←` and `→` as well as `Space`: every one of the Settings dialog (Mouse, keymap preset, theme, language, sizes...), the direction of *Synchronize folders* and the hash of *Find duplicates*. `→` steps forward and `←` back. In *Synchronize folders*, `Enter` on an option row now starts the comparison, as in the other dialogs, instead of changing it.
 - Self-update: the dialog shows each phase of the update (download in MB with a percentage even when the server sends no size, then checksum and signature verification, then install), and a failed check says why. Closing the dialog while an update runs no longer hides it: the update badge or "Check for updates" reopens it with its progress.
 - Text fields in every dialog: a proposed value (the Copy and Move destination, the name of a new archive or link, *Save as*, the text to find in the editor) opens selected, so the first character typed replaces it instead of being added to it; an arrow, `Home` or `End` keeps it and moves the cursor. The shell's line-editing keys work in every field, the viewer's search included: `Ctrl+A` selects all, `Ctrl+U` / `Ctrl+K` delete to the start / end, `Ctrl+W` the previous word, `Ctrl+Backspace` and `Alt+D` / `Ctrl+Delete` the previous / next word or path component.
