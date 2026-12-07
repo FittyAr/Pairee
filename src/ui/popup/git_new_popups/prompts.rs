@@ -33,8 +33,18 @@ fn texts(action: &GitNameAction) -> (String, String) {
                 t("git_stash_untracked_hint")
             ),
         ),
-        GitNameAction::CreateTag { .. } => (t("git_tag_create_title"), t("git_tag_create_prompt")),
+        GitNameAction::CreateTag { target } => (
+            t("git_tag_create_title"),
+            t("git_tag_create_prompt").replacen("{}", short_target(target), 1),
+        ),
     }
+}
+
+/// How a tag target is named in the prompt: a full commit hash is cut to the
+/// 7 characters the Log shows; a ref such as `HEAD` stays as it is.
+fn short_target(target: &str) -> &str {
+    let is_full_hash = target.len() == 40 && target.bytes().all(|b| b.is_ascii_hexdigit());
+    if is_full_hash { &target[..7] } else { target }
 }
 
 pub fn render_name_prompt(f: &mut Frame, prompt: &Prompt, theme: &ResolvedTheme, size: Rect) {
@@ -113,4 +123,28 @@ pub fn render_field_pair(
             .field(area, i, field);
     }
     f.render_widget(kit::hint(texts.hint, theme), chunks[5]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::localization::translator::with_test_language;
+
+    #[test]
+    fn the_tag_prompt_names_the_commit() {
+        let action = GitNameAction::CreateTag {
+            target: "81797c4d0e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b".to_string(),
+        };
+        let (_, label) = with_test_language("en", || texts(&action));
+        assert_eq!(label, "Enter tag name for commit '81797c4':");
+    }
+
+    #[test]
+    fn the_tag_prompt_keeps_a_ref_name() {
+        let action = GitNameAction::CreateTag {
+            target: "HEAD".to_string(),
+        };
+        let (_, label) = with_test_language("es", || texts(&action));
+        assert_eq!(label, "Nombre de la etiqueta para el commit 'HEAD':");
+    }
 }
