@@ -61,7 +61,7 @@ Si una conexión necesita un secreto que Pairee no tiene, se abre un pequeño di
 * la contraseña de una conexión FTP, WebDAV o S3 con usuario pero sin contraseña guardada, o cuya contraseña fue rechazada;
 * fetch, pull y push de Git con una clave cifrada en `~/.ssh`.
 
-Lo que escribe se oculta. `Intro` lo envía y `Esc` cancela (la conexión se detiene con un mensaje). Los secretos escritos ahí se usan solo para ese inicio de sesión; guárdelos en la conexión para conservarlos.
+Lo que escribe se oculta. `Intro` lo envía y `Esc` cancela (la conexión se detiene con un mensaje). Las contraseñas escritas ahí se usan solo para ese inicio de sesión; guárdelas en la conexión para conservarlas. La frase de contraseña de un archivo de clave se recuerda hasta cerrar Pairee, así que volver a conectar con esa clave no la pide otra vez; para conservarla entre ejecuciones, escríbala en el campo **Frase de clave** de la conexión con **Guardar clave** activado.
 
 ---
 

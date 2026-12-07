@@ -133,6 +133,8 @@ fn links_list_as_their_targets() {
                 "cd '{root}' && ln -s dir to_dir && ln -s file.txt to_file && ln -s gone broken"
             ))
             .unwrap();
+        // libssh2 waits for the close only once the output ended.
+        std::io::Read::read_to_end(&mut channel, &mut Vec::new()).unwrap();
         channel.wait_close().unwrap();
         assert_eq!(channel.exit_status().unwrap(), 0);
     }
@@ -156,4 +158,41 @@ fn links_list_as_their_targets() {
 fn home_is_where_the_session_starts() {
     let home = client().home().unwrap();
     assert!(home.is_absolute() && home != Path::new("/"), "{home:?}");
+}
+
+/// The passphrase of an encrypted key is asked once per run, not on every
+/// connect (needs `PAIREE_SFTP_ENCRYPTED_KEY` and its passphrase in
+/// `PAIREE_SFTP_KEY_PASSPHRASE`; skipped without them).
+#[test]
+fn a_key_passphrase_is_asked_once_per_run() {
+    let (Ok(key), Ok(passphrase)) = (
+        std::env::var("PAIREE_SFTP_ENCRYPTED_KEY"),
+        std::env::var("PAIREE_SFTP_KEY_PASSPHRASE"),
+    ) else {
+        eprintln!("no PAIREE_SFTP_ENCRYPTED_KEY: skipped");
+        return;
+    };
+    drop(client()); // trusts the server
+    let host = setting("PAIREE_SFTP_HOST", "127.0.0.1");
+    let port: u16 = setting("PAIREE_SFTP_PORT", "2222").parse().unwrap();
+    let user = setting("PAIREE_SFTP_USER", "pairee");
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let ask = |_req: crate::credential_prompt::CredentialRequest| {
+        asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Some(crate::credential_prompt::Secret::new(passphrase.clone()))
+    };
+    for _ in 0..2 {
+        SharedSshClient::connect(&SshLogin {
+            host: &host,
+            port,
+            username: &user,
+            password: None,
+            key_path: Some(&key),
+            timeout: Duration::from_secs(20),
+            ask: &ask,
+            trusted_host_key: None,
+        })
+        .unwrap();
+    }
+    assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 1);
 }

@@ -92,7 +92,10 @@ It logs in as `pairee` / `pairee` and works in its own folders below `/tmp`
 on the server. `PAIREE_SFTP_HOST`, `PAIREE_SFTP_PORT`, `PAIREE_SFTP_USER`
 and `PAIREE_SFTP_PASSWORD` point it at another server; `PAIREE_SFTP_KEY`
 logs in with a key file instead of the password (an unprivileged `sshd`
-only takes keys) and `PAIREE_SFTP_ROOT` replaces `/tmp`.
+only takes keys) and `PAIREE_SFTP_ROOT` replaces `/tmp`;
+`PAIREE_SFTP_ENCRYPTED_KEY` with `PAIREE_SFTP_KEY_PASSPHRASE` adds the
+passphrase tests. Against a stock `sshd` add `-- --test-threads=2`
+(`MaxStartups` refuses many parallel logins).
 
 ## Developer Guidelines
 

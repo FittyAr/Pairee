@@ -61,7 +61,7 @@ A connection that needs a secret Pairee does not have opens a small **Authentica
 * the password of an FTP, WebDAV or S3 connection that has a user but no stored password, or whose password was rejected;
 * Git fetch, pull and push with an encrypted key in `~/.ssh`.
 
-What you type is masked. `Enter` sends it, `Esc` cancels (the connection then stops with a message). Secrets typed there are used for that login only; save them in the connection to keep them.
+What you type is masked. `Enter` sends it, `Esc` cancels (the connection then stops with a message). Passwords typed there are used for that login only; save them in the connection to keep them. The passphrase of a key file is remembered until Pairee closes, so connecting again with that key does not ask again; to keep it across runs, type it in the connection's **Passphrase** field with **Save password** on.
 
 ---
 

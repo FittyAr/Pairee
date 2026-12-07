@@ -255,24 +255,43 @@ fn authenticate(sess: &mut Session, login: &SshLogin<'_>) -> Result<()> {
 }
 
 /// Public key login with the key file at `path`. An encrypted key uses
-/// `passphrase`, or one asked from the user; a wrong passphrase is asked
-/// again, up to [`MAX_PASSPHRASE_PROMPTS`] times.
+/// `passphrase`, else the one that unlocked it earlier in this run, else
+/// one asked from the user; a wrong passphrase is asked again, up to
+/// [`MAX_PASSPHRASE_PROMPTS`] times. The passphrase that works is kept for
+/// the rest of the run (see [`key::remember_passphrase`]).
 fn key_login(
     sess: &Session,
     login: &SshLogin<'_>,
     path: &Path,
     passphrase: Option<&str>,
 ) -> Result<()> {
+    use crate::credential_prompt::key;
     let username = login.username;
-    if !crate::credential_prompt::key::is_encrypted(path) {
+    if !key::is_encrypted(path) {
         return Ok(sess.userauth_pubkey_file(username, None, path, None)?);
     }
-    let try_key = |secret: &str| sess.userauth_pubkey_file(username, None, path, Some(secret));
+    let try_key = |secret: &str| {
+        let result = sess.userauth_pubkey_file(username, None, path, Some(secret));
+        if result.is_ok() {
+            key::remember_passphrase(path, secret);
+        }
+        result
+    };
     let mut request = CredentialRequest::passphrase(path);
     if let Some(given) = passphrase {
         match try_key(given) {
             Ok(()) => return Ok(()),
             Err(e) if wrong_passphrase(&e) => request = request.again(),
+            Err(_) => {}
+        }
+    }
+    if let Some(remembered) = key::remembered_passphrase(path)
+        && passphrase != Some(remembered.as_str())
+    {
+        match try_key(&remembered) {
+            Ok(()) => return Ok(()),
+            // The key was given another passphrase meanwhile.
+            Err(e) if wrong_passphrase(&e) => key::forget_passphrase(path),
             Err(_) => {}
         }
     }

@@ -24,6 +24,41 @@ pub fn default_key_paths() -> Vec<std::path::PathBuf> {
         .unwrap_or_default()
 }
 
+/// Passphrases of key files that unlocked them during this run, by key
+/// path: an SFTP connection asks for a key's passphrase once per run, not
+/// on every connect. Held as [`super::Secret`]s (wiped when replaced or
+/// forgotten) and never written anywhere.
+static PASSPHRASES: std::sync::Mutex<
+    Option<std::collections::HashMap<std::path::PathBuf, super::Secret>>,
+> = std::sync::Mutex::new(None);
+
+fn passphrases<T>(
+    use_them: impl FnOnce(&mut std::collections::HashMap<std::path::PathBuf, super::Secret>) -> T,
+) -> T {
+    let mut guard = PASSPHRASES.lock().unwrap_or_else(|e| e.into_inner());
+    use_them(guard.get_or_insert_with(Default::default))
+}
+
+/// The passphrase that unlocked the key at `path` earlier in this run.
+pub fn remembered_passphrase(path: &Path) -> Option<super::Secret> {
+    passphrases(|known| known.get(path).cloned())
+}
+
+/// Keeps `passphrase`, which unlocked the key at `path`, until Pairee ends.
+pub fn remember_passphrase(path: &Path, passphrase: &str) {
+    passphrases(|known| {
+        known.insert(
+            path.to_path_buf(),
+            super::Secret::new(passphrase.to_string()),
+        )
+    });
+}
+
+/// Forgets the passphrase of the key at `path` (it no longer unlocks it).
+pub fn forget_passphrase(path: &Path) {
+    passphrases(|known| known.remove(path));
+}
+
 /// `true` when the key at `path` is encrypted (OpenSSH, PEM or PKCS#8,
 /// PuTTY). An unreadable file is reported as not encrypted: the login
 /// attempt then shows the real error.
@@ -64,6 +99,26 @@ fn openssh_cipher(text: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn passphrases_are_remembered_per_key_until_forgotten() {
+        let dir = tempfile::tempdir().unwrap();
+        let (one, two) = (dir.path().join("one"), dir.path().join("two"));
+        assert!(remembered_passphrase(&one).is_none());
+        remember_passphrase(&one, "first");
+        assert_eq!(
+            remembered_passphrase(&one).as_deref().map(|s| s.as_str()),
+            Some("first")
+        );
+        assert!(remembered_passphrase(&two).is_none(), "per key");
+        remember_passphrase(&one, "changed");
+        assert_eq!(
+            remembered_passphrase(&one).as_deref().map(|s| s.as_str()),
+            Some("changed")
+        );
+        forget_passphrase(&one);
+        assert!(remembered_passphrase(&one).is_none());
+    }
 
     /// The text of an OpenSSH key whose cipher is `cipher` (header only:
     /// enough for detection).
