@@ -41,6 +41,7 @@ fn webdav() -> (tempfile::TempDir, RemoteConn, String) {
         host: addr.ip().to_string(),
         port: Some(addr.port()),
         username: String::new(),
+        endpoint: String::new(),
     };
     let base = format!("{}/{folder}", info.url_prefix());
     (dir, RemoteConn::new(remote.vfs, info), base)

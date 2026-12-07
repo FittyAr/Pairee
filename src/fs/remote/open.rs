@@ -50,6 +50,7 @@ pub fn open(
         host: conn.host.clone(),
         port: conn.port_number(),
         username: conn.username.clone(),
+        endpoint: endpoint(conn),
     };
     // FTP opens the URL's folder; WebDAV and S3 root the adapter there.
     Ok((RemoteConn::new(remote.vfs, info), remote.start))
@@ -80,6 +81,18 @@ fn connect_trusting(conn: &Connection, url: &str, ask: Ask<'_>) -> io::Result<su
     }
     tls::pin(&host, port, &cert)?;
     super::connect(url)
+}
+
+/// The server an S3 connection's bucket is on (empty for other kinds).
+fn endpoint(conn: &Connection) -> String {
+    if conn.kind != RemoteKind::S3 {
+        return String::new();
+    }
+    url(conn, None)
+        .ok()
+        .and_then(|url| url::Url::parse(&url).ok())
+        .map(|url| super::s3::endpoint_label(&url))
+        .unwrap_or_default()
 }
 
 /// The folder an SFTP panel opens (the others take it from the URL).
@@ -151,6 +164,17 @@ mod tests {
             url(&anonymous, None).unwrap(),
             "webdav://example.com/pub/files"
         );
+    }
+
+    #[test]
+    fn s3_connections_name_their_server_not_their_key() {
+        let mut s3 = connection(RemoteKind::S3);
+        s3.host = "bucket".into();
+        s3.options = "endpoint=http://127.0.0.1:9000&path_style=true".into();
+        assert_eq!(endpoint(&s3), "127.0.0.1:9000");
+        s3.options = "region=eu-west-3".into();
+        assert_eq!(endpoint(&s3), "s3.eu-west-3.amazonaws.com");
+        assert_eq!(endpoint(&connection(RemoteKind::Ftp)), "");
     }
 
     #[test]

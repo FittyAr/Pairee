@@ -66,7 +66,7 @@ Lo que escribe se oculta. `Intro` lo envía y `Esc` cancela (la conexión se det
 
 ## 4. Trabajar en un panel remoto
 
-El título del panel muestra el protocolo y el servidor, p. ej. `[FTP: usuario@host]`.
+El título del panel muestra el protocolo y el servidor, p. ej. `[FTP: usuario@host]`. Un panel S3 muestra el bucket y el servidor donde está, p. ej. `[S3: fotos (minio.lan:9000)]`, nunca la clave de acceso.
 
 * **Navegación:** `Intro` abre carpetas, `Retroceso` / `..` sube. En SFTP los enlaces simbólicos se muestran como aquello a lo que apuntan, igual que en los paneles locales: un enlace a una carpeta se abre como carpeta, un enlace a un archivo muestra el tamaño y la fecha del archivo, y un enlace roto sigue siendo un enlace.
 * **F5 / F6 (Copiar / Mover):** entre un panel remoto y uno local, o entre dos paneles remotos de cualquier protocolo. Las transferencias corren en segundo plano con el progreso del panel de transferencias, preguntas de conflicto, reintentos, verificación y reanudación. Mover dentro de una misma conexión es un renombrado en el servidor (y se puede deshacer).

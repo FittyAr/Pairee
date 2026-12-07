@@ -325,6 +325,7 @@ fn archives_and_remote_panels_do_not_mix() {
             host: "h".into(),
             port: Some(22),
             username: "me".into(),
+            endpoint: String::new(),
         },
     );
     let out_of = job(

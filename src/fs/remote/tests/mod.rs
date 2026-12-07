@@ -320,6 +320,7 @@ fn same_server_moves_respect_existing_targets() {
             host: "bucket".into(),
             port: None,
             username: String::new(),
+            endpoint: String::new(),
         },
     );
     let options = TransferOptions {

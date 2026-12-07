@@ -66,7 +66,7 @@ What you type is masked. `Enter` sends it, `Esc` cancels (the connection then st
 
 ## 4. Working on a Remote Panel
 
-The panel title shows the protocol and the server, e.g. `[FTP: user@host]`.
+The panel title shows the protocol and the server, e.g. `[FTP: user@host]`. An S3 panel shows the bucket and the server it is on, e.g. `[S3: photos (minio.lan:9000)]`, never the access key.
 
 * **Navigation:** `Enter` opens folders, `Backspace` / `..` goes up. On SFTP, symbolic links show as what they point to, as on local panels: a link to a folder opens as a folder, a link to a file shows the file's size and date, and a broken link stays a link.
 * **F5 / F6 (Copy / Move):** between a remote panel and a local one, or between two remote panels of any protocol. Transfers run in the background with the transfer panel's progress, conflict questions, retries, verification and resume. A move within one connection is a server-side rename (and can be undone).

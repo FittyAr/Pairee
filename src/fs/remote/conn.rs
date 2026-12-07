@@ -16,15 +16,42 @@ pub struct RemoteInfo {
     pub host: String,
     /// `None`: the protocol's endpoint decides (S3).
     pub port: Option<u16>,
+    /// The login name. For S3 it is the Access Key ID: used to match the
+    /// saved connection, never shown (see [`Self::shown_user`]).
     pub username: String,
+    /// The server an S3 bucket lives on (`host[:port]`); empty for the
+    /// other kinds, whose `host` is the server.
+    pub endpoint: String,
 }
 
 impl RemoteInfo {
-    /// `scheme://user@host:port` of the connection (never a secret).
+    /// The user name that may be shown: none for S3, whose user is an
+    /// access key (a credential).
+    pub fn shown_user(&self) -> &str {
+        match self.kind {
+            RemoteKind::S3 => "",
+            _ => &self.username,
+        }
+    }
+
+    /// Who the connection reaches, as panel titles show it: `user@host`,
+    /// or for S3 the bucket and the server it is on (`bucket (endpoint)`).
+    pub fn label(&self) -> String {
+        match self.kind {
+            RemoteKind::S3 if !self.endpoint.is_empty() => {
+                format!("{} ({})", self.host, self.endpoint)
+            }
+            _ => user_at_host(self.shown_user(), &self.host),
+        }
+    }
+
+    /// `scheme://user@host:port` of the connection (never a secret: an S3
+    /// access key is left out).
     pub fn url_prefix(&self) -> String {
         let mut url = format!("{}://", self.kind.scheme());
-        if !self.username.is_empty() {
-            url.push_str(&self.username);
+        let user = self.shown_user();
+        if !user.is_empty() {
+            url.push_str(user);
             url.push('@');
         }
         url.push_str(&self.host);
@@ -106,9 +133,10 @@ impl RemoteConn {
         Arc::ptr_eq(&self.info, &other.info)
     }
 
-    /// `user@host` as shown in titles and prompts.
+    /// `user@host` as shown in titles and prompts (S3: the bucket and
+    /// its server, see [`RemoteInfo::label`]).
     pub fn user_at_host(&self) -> String {
-        user_at_host(&self.info.username, &self.info.host)
+        self.info.label()
     }
 }
 
@@ -137,6 +165,7 @@ impl From<SharedSshClient> for RemoteConn {
             host: ssh.host.clone(),
             port: Some(ssh.port),
             username: ssh.username.clone(),
+            endpoint: String::new(),
         };
         Self::new(Arc::new(client), info)
     }
@@ -169,6 +198,7 @@ mod tests {
             host: "Box".into(),
             port,
             username: "me".into(),
+            endpoint: String::new(),
         }
     }
 
@@ -185,6 +215,23 @@ mod tests {
             ..info(RemoteKind::S3, None)
         };
         assert_eq!(s3.url_prefix(), "s3://Box");
+    }
+
+    /// The access key of an S3 connection is a credential: titles and URLs
+    /// name the bucket and its server instead.
+    #[test]
+    fn s3_titles_and_urls_never_show_the_access_key() {
+        let s3 = RemoteInfo {
+            host: "photos".into(),
+            username: "AKIAEXAMPLEKEY".into(),
+            endpoint: "minio.lan:9000".into(),
+            ..info(RemoteKind::S3, None)
+        };
+        assert_eq!(s3.label(), "photos (minio.lan:9000)");
+        assert_eq!(s3.url_prefix(), "s3://photos");
+        let conn = RemoteConn::new(Arc::new(crate::fs::vfs::LocalVfs), s3);
+        assert!(!conn.user_at_host().contains("AKIA"));
+        assert_eq!(info(RemoteKind::Ftp, None).label(), "me@Box");
     }
 
     #[test]

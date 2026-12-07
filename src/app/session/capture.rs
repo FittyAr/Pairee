@@ -86,6 +86,7 @@ mod tests {
             host: host.into(),
             port: Some(port),
             username: "me".into(),
+            endpoint: String::new(),
         };
         let find = |i| connection_for(&i, &list);
         assert_eq!(find(info(RemoteKind::Sftp, "h1", 22)).as_deref(), Some("a"));

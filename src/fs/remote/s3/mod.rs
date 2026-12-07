@@ -156,6 +156,38 @@ fn s3_time(text: &str) -> Option<SystemTime> {
         .map(SystemTime::from)
 }
 
+/// The value of option `key` in the query of `url`.
+fn query(url: &Url, key: &str) -> Option<String> {
+    url.query_pairs()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.into_owned())
+}
+
+/// The region and the endpoint URL of the `s3://` URL `url`: its options,
+/// else `AWS_REGION` and AWS's endpoint of that region.
+fn region_and_endpoint(url: &Url) -> (String, String) {
+    let region = query(url, "region")
+        .or_else(|| std::env::var("AWS_REGION").ok())
+        .unwrap_or_else(|| DEFAULT_REGION.to_string());
+    let endpoint =
+        query(url, "endpoint").unwrap_or_else(|| format!("https://s3.{region}.amazonaws.com"));
+    (region, endpoint)
+}
+
+/// The server the bucket of `url` lives on, as titles show it
+/// (`host[:port]` of the endpoint; never a credential).
+pub fn endpoint_label(url: &Url) -> String {
+    let (_, endpoint) = region_and_endpoint(url);
+    match Url::parse(&endpoint) {
+        Ok(parsed) => match (parsed.host_str(), parsed.port()) {
+            (Some(host), Some(port)) => format!("{host}:{port}"),
+            (Some(host), None) => host.to_string(),
+            _ => endpoint,
+        },
+        Err(_) => endpoint,
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct S3Vfs {
     store: Arc<Store>,
@@ -170,18 +202,9 @@ impl S3Vfs {
             .host_str()
             .ok_or_else(|| invalid(url.as_str(), "no bucket"))?
             .to_string();
-        let query = |key: &str| {
-            url.query_pairs()
-                .find(|(k, _)| k == key)
-                .map(|(_, v)| v.into_owned())
-        };
-        let region = query("region")
-            .or_else(|| std::env::var("AWS_REGION").ok())
-            .unwrap_or_else(|| DEFAULT_REGION.to_string());
-        let endpoint =
-            query("endpoint").unwrap_or_else(|| format!("https://s3.{region}.amazonaws.com"));
+        let (region, endpoint) = region_and_endpoint(url);
         let endpoint = Url::parse(&endpoint).map_err(|e| invalid(&endpoint, &e.to_string()))?;
-        let style = if query("path_style").is_some_and(|v| v == "true") {
+        let style = if query(url, "path_style").is_some_and(|v| v == "true") {
             UrlStyle::Path
         } else {
             UrlStyle::VirtualHost

@@ -275,6 +275,7 @@ fn a_locked_remote_tab_is_locked_to_its_remote_folder_once_connected() {
             host: "h".into(),
             port: Some(22),
             username: "me".into(),
+            endpoint: String::new(),
         },
     );
     assert!(remote::finish(
