@@ -144,8 +144,7 @@ pub fn render_menu(f: &mut Frame, area: Rect, context: &AppContext, state: &AppS
     }
 
     if context.config.settings.interface_clock {
-        let time_str = chrono::Local::now().format(" %H:%M:%S ").to_string();
-        let clock_para = Paragraph::new(time_str)
+        let clock_para = Paragraph::new(crate::ui::clock::text())
             .style(Style::default().bg(theme.ui.muted).fg(theme.panel_fg))
             .alignment(ratatui::layout::Alignment::Right);
         f.render_widget(clock_para, menu_chunks[2]);

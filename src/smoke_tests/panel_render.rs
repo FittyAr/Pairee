@@ -84,3 +84,39 @@ fn links_are_marked_and_tarballs_colored_as_archives() {
     assert_eq!(tgz, h.cell_style(col, row).fg);
     assert_eq!(tgz, Some(Color::LightRed));
 }
+
+/// With the menu bar hidden, the clock sits over the top-right corner of
+/// the panels and the right panel's title makes room for it; turned off,
+/// or with the menu bar always shown, it is not drawn there.
+#[test]
+fn the_clock_shows_in_the_corner_while_the_menu_bar_is_hidden() {
+    let mut h = Harness::builder()
+        .settings(|s| {
+            s.interface_clock = true;
+            s.interface_always_show_menu_bar = false;
+        })
+        .build();
+    h.reread();
+    let first_row = |h: &mut Harness| h.render().screen_text().lines().next().unwrap().to_string();
+    let row = first_row(&mut h);
+    let time = crate::ui::clock::text();
+    assert!(
+        row.ends_with(time.trim_end()) || row.ends_with(&time),
+        "{row:?}"
+    );
+    let mode = format!("[{}", crate::config::localization::t("panel_mode_full"));
+    assert_eq!(
+        row.matches(&mode).count(),
+        2,
+        "both titles keep the view mode: {row:?}"
+    );
+
+    h.ctx.config.settings.interface_clock = false;
+    let row = first_row(&mut h);
+    assert!(!row.contains(time.trim()), "{row:?}");
+
+    h.ctx.config.settings.interface_clock = true;
+    h.ctx.config.settings.interface_always_show_menu_bar = true;
+    let row = first_row(&mut h);
+    assert!(!row.contains('┐'), "the menu bar is the top row: {row:?}");
+}

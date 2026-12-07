@@ -1,4 +1,5 @@
 pub mod cli;
+pub mod clock;
 pub mod drag_label;
 pub mod fkeys;
 pub mod half_block_image;
@@ -66,8 +67,14 @@ pub fn draw_ui(f: &mut Frame, context: &AppContext, state: &AppState) {
     }
 
     // 3a. The menu bar, after the screen: it may lie over the top row.
+    // While it is hidden, the clock sits over the corner of the panels.
     if layout.menu_rect.height > 0 {
         menu::render_menu(f, layout.menu_rect, context, state);
+    } else if clock::in_corner(&context.config.settings)
+        && matches!(state.screens.active(), crate::app::state::Screen::Panels)
+        && !state.panels.both_hidden
+    {
+        clock::render_in_corner(f, f.area(), &context.theme());
     }
 
     // 3b. The border between two visible panels can be dragged.

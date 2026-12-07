@@ -64,6 +64,8 @@ pub struct Redraw {
     pub needs_clear: bool,
     /// Last time transfer progress forced a redraw (rate-limit).
     pub last_transfer_draw: Option<std::time::Instant>,
+    /// The clock text last seen by a tick: a new minute repaints.
+    pub clock: String,
 }
 
 impl Default for Redraw {
@@ -72,6 +74,7 @@ impl Default for Redraw {
             dirty: true,
             needs_clear: false,
             last_transfer_draw: None,
+            clock: String::new(),
         }
     }
 }

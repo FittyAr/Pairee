@@ -82,6 +82,9 @@ pub async fn handle_input_event(
             if context.resolver.expire_pending(now) {
                 state.mark_ui_dirty();
             }
+            if context.config.settings.interface_clock {
+                tick_clock(state, crate::ui::clock::text());
+            }
             // Dragged files held at a panel's edge keep scrolling it.
             let gesture_now = state.mouse.now();
             if crate::app::mouse::file_drag::autoscroll(state, gesture_now) {
@@ -166,6 +169,15 @@ fn modifier_of(code: ModifierKeyCode) -> KeyModifiers {
     }
 }
 
+/// Repaints when the clock shows another minute (`time`, as the clock
+/// writes it).
+fn tick_clock(state: &mut AppState, time: String) {
+    if state.redraw.clock != time {
+        state.redraw.clock = time;
+        state.mark_ui_dirty();
+    }
+}
+
 /// Resize is a screen-mode change: request a full-screen clear on the next paint.
 fn apply_terminal_resize(state: &mut AppState, width: u16, height: u16) {
     log::debug!("Terminal resized to {}x{}", width, height);
@@ -188,6 +200,19 @@ mod tests {
 
     fn key(code: KeyCode, modifiers: KeyModifiers, kind: KeyEventKind) -> KeyEvent {
         KeyEvent::new_with_kind(code, modifiers, kind)
+    }
+
+    #[test]
+    fn a_new_minute_repaints_the_clock() {
+        let mut state = AppState::new(PathBuf::from("."), PathBuf::from("."));
+        state.redraw.dirty = false;
+        tick_clock(&mut state, " 10:00 ".into());
+        assert!(state.redraw.dirty, "first time");
+        state.redraw.dirty = false;
+        tick_clock(&mut state, " 10:00 ".into());
+        assert!(!state.redraw.dirty, "same minute: nothing to paint");
+        tick_clock(&mut state, " 10:01 ".into());
+        assert!(state.redraw.dirty, "next minute");
     }
 
     #[test]

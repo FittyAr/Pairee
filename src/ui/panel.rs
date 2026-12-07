@@ -56,8 +56,22 @@ pub fn render_panel(
         theme.ui.muted
     };
 
-    // Inside the corners of the top border.
-    let title = fit_panel_title(panel, settings, usize::from(area.width.saturating_sub(2)));
+    // Inside the corners of the top border, left of the clock when it sits
+    // over this panel's top-right corner.
+    let screen = f.area();
+    let clock = if crate::ui::clock::in_corner(settings)
+        && area.y == screen.y
+        && area.right() == screen.right()
+    {
+        crate::ui::clock::WIDTH
+    } else {
+        0
+    };
+    let title = fit_panel_title(
+        panel,
+        settings,
+        usize::from(area.width.saturating_sub(2 + clock)),
+    );
 
     // ── Count optional footer rows ────────────────────────────────────────────
     let show_status = settings.show_status_line;

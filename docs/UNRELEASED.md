@@ -4,6 +4,7 @@
 
 ### Improved
 
+- Clock (Settings › Interface): with the menu bar hidden it is shown over the top-right corner of the panels, as in Far, instead of only while a menu is open. It shows hours and minutes and now moves on by itself; before, the time (with seconds) changed only when something else repainted the screen.
 - File information (`Ctrl+L` in Norton, `K` in Neovim, `i` in yazi): the key that opens the window closes it again, and its last line names that key with `Enter` / `Esc`.
 - Quick filter: the panel title shows it while it is on (`[quick: rep]`), and `Esc` in its prompt now clears it, also a filter kept earlier with `Enter`, instead of bringing back the previous one. It still dims the entries it does not match and lists its matches first, as the help now describes.
 - Panels: a tagged (and so measured) folder that holds no bytes, such as an empty one, keeps its `<DIR>` label in the size column and the status line instead of showing "0 B" like a file; a folder with content shows its computed size as before.
