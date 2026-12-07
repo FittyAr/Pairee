@@ -121,7 +121,9 @@ fn extract_unpacks_the_selected_archives() {
         .dialogs
         .top_as::<ExtractPrompt>()
         .expect("asks where");
-    assert_eq!(prompt.input.text(), h.right().to_string_lossy());
+    // Compared as paths: on Windows the prompt says `work\right` where
+    // the harness joined `work/right`.
+    assert_eq!(std::path::Path::new(prompt.input.text()), h.right());
     h.keys("Enter");
     h.wait_until("both archives extracted", |h| {
         h.exists("work/right/one.txt") && h.exists("work/right/dir/two.txt")
@@ -167,7 +169,9 @@ fn extract_asks_where_and_explains_an_archive_in_the_other_panel() {
         .dialogs
         .top_as::<ExtractPrompt>()
         .expect("asks where");
-    assert_eq!(prompt.input.text(), h.left().to_string_lossy());
+    // Compared as paths: on Windows the prompt says `work\left` where
+    // the harness joined `work/left`.
+    assert_eq!(std::path::Path::new(prompt.input.text()), h.left());
     h.assert_screen("The other panel shows an archive");
     h.keys("Esc");
     assert!(h.state.dialogs.top_as::<ExtractPrompt>().is_none());
