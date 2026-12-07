@@ -11,8 +11,25 @@ use crate::credential_prompt::CredentialRequest;
 use crate::fs::remote::tests::served_folder;
 use crate::test_harness::Harness;
 
-/// Tab presses from the connection list to the Connect button.
-const TO_CONNECT: usize = ConnectionPromptState::BUTTON_CONNECT;
+/// Tab presses from dialog row `from` to row `to` for a connection of
+/// `kind` (Tab skips the fields the protocol does not use).
+fn tabs(kind: RemoteKind, from: usize, to: usize) -> usize {
+    let mut prompt = ConnectionPromptState::new(crate::app::state::ActivePanel::Left, &[]);
+    prompt.kind = kind;
+    let rows = prompt.shown_rows();
+    let at = |row| rows.iter().position(|&r| r == row).unwrap();
+    at(to) - at(from)
+}
+
+/// Tab presses from the connection list to the Connect button (FTP and
+/// WebDAV connections: no Key Path row).
+fn to_connect() -> usize {
+    tabs(
+        RemoteKind::Ftp,
+        ConnectionPromptState::ROW_LIST,
+        ConnectionPromptState::BUTTON_CONNECT,
+    )
+}
 
 fn saved(name: &str, kind: RemoteKind, addr: std::net::SocketAddr, folder: &str) -> Connection {
     Connection {
@@ -37,8 +54,9 @@ fn new_connections_of_any_kind_are_saved_from_the_dialog() {
     h.text("files")
         .keys("Down Right Right Down")
         .text("ftp.example.org");
-    h.keys(&format!("Tab*{}", ConnectionPromptState::BUTTON_SAVE - 3))
-        .keys("Enter");
+    let host = crate::app::state::popup::ConnectionField::Host.row();
+    let to_save = tabs(RemoteKind::Ftps, host, ConnectionPromptState::BUTTON_SAVE);
+    h.keys(&format!("Tab*{to_save}")).keys("Enter");
     let conn = &h.ctx.config.settings.connections[0];
     assert_eq!(
         (
@@ -51,6 +69,54 @@ fn new_connections_of_any_kind_are_saved_from_the_dialog() {
     );
     h.render();
     h.assert_screen("files (FTPS)");
+}
+
+/// The dialog shows only what the protocol uses, moves a default port
+/// along with the protocol (a typed one stays), says where the password
+/// would be saved and lets the user not save it.
+#[test]
+fn the_dialog_follows_the_protocol_and_says_where_the_password_goes() {
+    use crate::app::state::popup::ConnectionField as F;
+    fn prompt(h: &Harness) -> &ConnectionPromptState {
+        match h.state.dialogs.top() {
+            Some(PopupType::ConnectionPrompt(prompt)) => prompt,
+            other => panic!("not the connection dialog: {other:?}"),
+        }
+    }
+    let key_path = t("prompt_ssh_key_path").trim().to_string();
+    let mut h = Harness::new();
+    h.keys("@ssh_connect").render();
+    assert_eq!(prompt(&h).field(F::Port), "22");
+    h.assert_screen(&key_path);
+    let keyring = t("conn_secret_in_keyring").replacen(
+        "{}",
+        &t(crate::config::credentials::keyring_name_key()),
+        1,
+    );
+    h.assert_screen(&format!("[x] {keyring}"));
+
+    // From Name to the protocol: FTP, FTPS, WebDAV, WebDAV (HTTPS).
+    h.keys("Down");
+    for (kind, port) in [
+        (RemoteKind::Ftp, "21"),
+        (RemoteKind::Ftps, "21"),
+        (RemoteKind::WebDav, "80"),
+        (RemoteKind::WebDavs, "443"),
+    ] {
+        h.keys("Right").render();
+        assert_eq!((prompt(&h).kind, prompt(&h).field(F::Port)), (kind, port));
+        h.assert_no_screen(&key_path);
+    }
+    // A port the user typed is kept.
+    h.keys("Down Down Ctrl+U").text("8080").keys("Up Up Left");
+    assert_eq!(prompt(&h).kind, RemoteKind::WebDav);
+    assert_eq!(prompt(&h).field(F::Port), "8080");
+
+    // The checkbox: Space turns saving the password off.
+    let to_checkbox = tabs(RemoteKind::WebDav, F::Kind.row(), F::SaveSecret.row());
+    h.keys(&format!("Tab*{to_checkbox} Space")).render();
+    assert!(!prompt(&h).save_secret);
+    h.assert_screen(&format!("[ ] {}", t("conn_secret_not_saved")));
 }
 
 #[test]
@@ -75,7 +141,7 @@ fn panels_connect_and_copy_between_local_and_remote_folders() {
     };
 
     // Left panel: the FTP connection (first in the list).
-    h.keys(&format!("@ssh_connect Tab*{TO_CONNECT} Enter"));
+    h.keys(&format!("@ssh_connect Tab*{} Enter", to_connect()));
     h.wait_until("FTP panel", |h| remote(h, false));
     h.settle();
     h.render();
@@ -99,7 +165,7 @@ fn panels_connect_and_copy_between_local_and_remote_folders() {
     assert_eq!(h.read("work/right/down.txt"), b"downloaded");
 
     // Right panel: the WebDAV connection; then FTP → WebDAV.
-    h.keys(&format!("Tab @ssh_connect Down Tab*{TO_CONNECT} Enter"));
+    h.keys(&format!("Tab @ssh_connect Down Tab*{} Enter", to_connect()));
     h.wait_until("WebDAV panel", |h| remote(h, true));
     h.settle();
     h.keys("Tab").reread().focus("up.txt").keys("@copy Enter");

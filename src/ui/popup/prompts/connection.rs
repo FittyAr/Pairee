@@ -54,7 +54,7 @@ impl DialogView for ConnectionPromptState {
             .areas(form_area);
 
         let styles = kit::FocusStyles::from_theme(theme);
-        let form = kit::mouse::FormFocus::new(FORM, self.cursor_idx);
+        let form = focus(self);
         let list = List::new(list_items(self, saved, styles, theme))
             .block(Block::default().title(format!(" {} ", t("prompt_conn_list_title").trim())))
             .style(Style::default().bg(theme.popup_bg));
@@ -68,7 +68,8 @@ impl DialogView for ConnectionPromptState {
                 Rect::new(bar_area.x, y, 1, 1),
             );
         }
-        render_fields(f, fields_area, self, (styles, form), theme);
+        let saved_in = secret_place(self, &cx.context.config.settings);
+        render_fields(f, fields_area, self, (styles, form), (theme, &saved_in));
         f.render_widget(
             kit::separator(inner.width, Style::default().fg(theme.ui.accent)),
             sep_area,
@@ -76,6 +77,7 @@ impl DialogView for ConnectionPromptState {
         let buttons = [
             "btn_connect_braced",
             "btn_save_preset",
+            "btn_save_as_connection",
             "btn_delete_preset",
             "btn_cancel_bracket",
         ]
@@ -84,12 +86,37 @@ impl DialogView for ConnectionPromptState {
     }
 }
 
-/// Focus order of the dialog for the mouse: the list, the fields, then the
-/// buttons (Tab walks them in that order).
-const FORM: crate::app::form::FormLayout = crate::app::form::FormLayout::new(
-    ConnectionPromptState::ROW_COUNT,
-    ConnectionPromptState::BUTTON_CONNECT,
-);
+/// Focus order of the dialog for the mouse: the list, the fields the
+/// protocol uses, then the buttons (Tab walks them in that order and skips
+/// the hidden fields, so rows are counted among the shown ones).
+fn focus(prompt: &ConnectionPromptState) -> kit::mouse::FormFocus {
+    let rows = prompt.shown_rows();
+    let at = |row: usize| rows.iter().position(|&r| r == row).unwrap_or(0);
+    let form =
+        crate::app::form::FormLayout::new(rows.len(), at(ConnectionPromptState::BUTTON_CONNECT));
+    kit::mouse::FormFocus::new(form, at(prompt.cursor_idx))
+}
+
+/// The value of the "save the password" row: where it goes, or that it is
+/// asked on each connect.
+fn secret_place(
+    prompt: &ConnectionPromptState,
+    settings: &crate::config::settings::Settings,
+) -> String {
+    use crate::config::credentials::{SecretHome, keyring_name_key, secret_home};
+    let text = if !prompt.save_secret {
+        t("conn_secret_not_saved")
+    } else {
+        match secret_home(settings.security.passwords_in_config) {
+            SecretHome::Keyring => {
+                t("conn_secret_in_keyring").replacen("{}", &t(keyring_name_key()), 1)
+            }
+            SecretHome::ConfigFile => t("conn_secret_in_config"),
+            SecretHome::SessionOnly => t("conn_secret_session_only"),
+        }
+    };
+    kit::checkbox_row(prompt.save_secret, &text)
+}
 
 /// A click on a saved connection focuses the list and walks to it with the
 /// arrows (which load it).
@@ -103,7 +130,8 @@ fn register_list(
     let current = prompt.selected_idx.unwrap_or(0) as i64;
     // The list's title takes the first row.
     for (i, y) in (0..count).zip(area.y + 1..area.bottom()) {
-        let mut keys = form.keys_to(ConnectionPromptState::ROW_LIST);
+        // The list is the first shown row.
+        let mut keys = form.keys_to(0);
         keys.extend(kit::mouse::presses(
             i as i64 - current,
             KeyCode::Down,
@@ -145,45 +173,51 @@ fn list_items(
         .collect()
 }
 
-/// Title and one row per field.
+/// Title and one row per field the protocol uses.
 fn render_fields(
     f: &mut Frame,
     area: Rect,
     prompt: &ConnectionPromptState,
     (styles, form): (kit::FocusStyles, kit::mouse::FormFocus),
-    theme: &crate::ui::resolved_theme::ResolvedTheme,
+    (theme, saved_in): (&crate::ui::resolved_theme::ResolvedTheme, &str),
 ) {
     f.render_widget(
         Paragraph::new(format!(" {}", t("prompt_conn_details_title")))
             .style(Style::default().fg(theme.ui.warning)),
         Rect::new(area.x, area.y, area.width, 1),
     );
-    for (field, y) in ConnectionField::ALL
-        .into_iter()
+    // Shown rows: the list is 0, the fields follow.
+    for ((index, field), y) in prompt
+        .shown_fields()
+        .enumerate()
         .zip(area.y + 1..area.bottom())
     {
         let row = Rect::new(area.x, y, area.width, 1);
-        let (line, hit) = field_line(prompt, field, styles, row);
+        let (line, hit) = field_line(prompt, field, styles, row, saved_in);
         f.render_widget(line, row);
         match hit {
-            Some(hit) => form.field(row, field.row(), hit),
-            None => form.option(row, field.row()),
+            Some(hit) => form.field(row, index + 1, hit),
+            None => form.option(row, index + 1),
         }
     }
 }
 
 /// `" Label:          value"` for one row drawn at `row` (password
-/// masked, protocol between arrows), with a cursor when focused, and where
-/// a text value went (for clicks).
+/// masked, protocol between arrows, the checkbox saying where the password
+/// goes: `saved_in`), with a cursor when focused, and where a text value
+/// went (for clicks).
 fn field_line(
     prompt: &ConnectionPromptState,
     field: ConnectionField,
     styles: kit::FocusStyles,
     row: Rect,
+    saved_in: &str,
 ) -> (Paragraph<'static>, Option<kit::FieldHit>) {
     let focused = prompt.cursor_idx == field.row();
     let style = styles.pick(focused);
-    let mut label = t(field.label_key(prompt.kind)).trim().to_string();
+    let mut label = t(field.label_key(prompt.kind, prompt.with_key()))
+        .trim()
+        .to_string();
     if !label.ends_with(':') {
         label.push(':');
     }
@@ -192,6 +226,10 @@ fn field_line(
     let room = usize::from(row.width.saturating_sub(LABEL_WIDTH));
     let text_x = row.x + LABEL_WIDTH;
     let hit = match (field, prompt.text_field(field)) {
+        (ConnectionField::SaveSecret, _) => {
+            spans.push(Span::styled(saved_in.to_string(), style));
+            None
+        }
         (ConnectionField::Kind, _) | (_, None) => {
             let kind = t(prompt.kind.picker_label_key());
             spans.push(Span::styled(format!("< {kind} >"), style));

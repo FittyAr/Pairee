@@ -1,5 +1,5 @@
 //! Enter in the connection dialog: connect (to the saved connection under
-//! the cursor, too), save / delete one, or cancel.
+//! the cursor, too), save (or save as a new one) / delete one, or cancel.
 
 use crate::app::context::AppContext;
 use crate::app::state::popup::ConnectionField;
@@ -25,6 +25,11 @@ pub fn handle_enter(state: &mut AppState, context: &mut AppContext) {
         Prompt::BUTTON_SAVE => {
             if let Err(key) = save(prompt, context) {
                 state.dialogs.push(PopupType::error(t(key)));
+            }
+        }
+        Prompt::BUTTON_SAVE_AS => {
+            if let Err(message) = save_as(prompt, context) {
+                state.dialogs.push(PopupType::error(message));
             }
         }
         Prompt::BUTTON_DELETE => delete(prompt, context),
@@ -56,7 +61,7 @@ fn missing_field(conn: &Connection, saving: bool) -> Option<&'static str> {
 /// rename keeps it a single entry), else over one with the same name, else
 /// as a new one. `Err` holds the message key of a missing required field.
 fn save(prompt: &mut Prompt, context: &mut AppContext) -> Result<(), &'static str> {
-    let mut conn = prompt.to_connection();
+    let mut conn = to_save(prompt);
     if let Some(key) = missing_field(&conn, true) {
         return Err(key);
     }
@@ -84,6 +89,40 @@ fn save(prompt: &mut Prompt, context: &mut AppContext) -> Result<(), &'static st
         }
     };
     prompt.selected_idx = Some(idx);
+    context.config.save_logging();
+    Ok(())
+}
+
+/// The fields as a connection to save: one that does not save its password
+/// keeps none, also for the rest of this session (it is asked on each
+/// connect; the dialog's own Connect still uses what was typed).
+fn to_save(prompt: &Prompt) -> Connection {
+    let mut conn = prompt.to_connection();
+    if !conn.save_password {
+        conn.password = None;
+        conn.secret_unread = false;
+    }
+    conn
+}
+
+/// Saves the fields as a new connection (with an id and keyring entry of
+/// its own), leaving the shown one as it was. The name must be new; `Err`
+/// holds the message to show.
+fn save_as(prompt: &mut Prompt, context: &mut AppContext) -> Result<(), String> {
+    let mut conn = to_save(prompt);
+    if let Some(key) = missing_field(&conn, true) {
+        return Err(t(key));
+    }
+    let saved = &mut context.config.settings.connections;
+    if saved.iter().any(|c| c.name == conn.name) {
+        return Err(t("error_conn_name_taken").replacen("{}", &conn.name, 1));
+    }
+    // A copy of a connection whose password could not be read has none.
+    conn.secret_unread = false;
+    conn.ensure_id();
+    saved.push(conn);
+    let idx = saved.len() - 1;
+    prompt.load(idx, &saved[idx]);
     context.config.save_logging();
     Ok(())
 }
@@ -225,6 +264,55 @@ mod tests {
             state.dialogs.top(),
             Some(PopupType::ConnectionPrompt(_))
         ));
+    }
+
+    /// Save as copies the fields under the new name; the shown connection
+    /// (its id and keyring entry) stays as it was.
+    #[test]
+    fn save_as_adds_a_copy_and_keeps_the_original() {
+        let mut context = AppContext::new(AppConfig::default());
+        let first = connection("one", "a");
+        let id = first.id.clone();
+        context.config.settings.connections = vec![first];
+        let mut prompt = Prompt::new(ActivePanel::Left, &context.config.settings.connections);
+        type_into(&mut prompt, ConnectionField::Name, "two");
+        type_into(&mut prompt, ConnectionField::Host, "b");
+        save_as(&mut prompt, &mut context).unwrap();
+        let saved = &context.config.settings.connections;
+        assert_eq!(saved.len(), 2);
+        assert_eq!(
+            (saved[0].name.as_str(), saved[0].host.as_str()),
+            ("one", "a")
+        );
+        assert_eq!(saved[0].id, id);
+        assert_eq!(
+            (saved[1].name.as_str(), saved[1].host.as_str()),
+            ("two", "b")
+        );
+        assert!(!saved[1].id.is_empty() && saved[1].id != id);
+        assert_eq!(prompt.selected_idx, Some(1), "the copy is shown");
+
+        // A name that is taken is refused, nothing changes.
+        type_into(&mut prompt, ConnectionField::Name, "one");
+        let err = save_as(&mut prompt, &mut context).unwrap_err();
+        assert!(err.contains("one"), "{err}");
+        assert_eq!(context.config.settings.connections.len(), 2);
+    }
+
+    #[test]
+    fn a_connection_that_does_not_save_its_password_forgets_it() {
+        let mut context = AppContext::new(AppConfig::default());
+        let mut prompt = Prompt::new(ActivePanel::Left, &[]);
+        type_into(&mut prompt, ConnectionField::Name, "box");
+        type_into(&mut prompt, ConnectionField::Host, "h");
+        type_into(&mut prompt, ConnectionField::User, "u");
+        type_into(&mut prompt, ConnectionField::Password, "pw");
+        prompt.save_secret = false;
+        save(&mut prompt, &mut context).unwrap();
+        let conn = &context.config.settings.connections[0];
+        assert!(!conn.save_password && conn.password.is_none());
+        // Connecting from the dialog still uses what was typed.
+        assert_eq!(prompt.to_connection().secret(), Some("pw"));
     }
 
     #[test]

@@ -220,3 +220,40 @@ fn ssh_presets_of_older_config_files_load_as_sftp_connections() {
     let saved = toml::to_string(&settings).unwrap();
     assert!(saved.contains("[[connections]]") && !saved.contains("ssh_presets"));
 }
+
+/// "Don't save" keeps the password nowhere: not in the keyring, not in
+/// the file; an entry or a plain-text password from before is removed.
+#[test]
+fn a_connection_that_does_not_save_its_password_keeps_it_nowhere() {
+    reset();
+    let mut settings = settings_with(Some("pw"));
+    let _ = for_disk(&settings);
+    assert_eq!(test_store::secret(&by_id("b1")).as_deref(), Some("pw"));
+
+    settings.connections[0].save_password = false;
+    let disk = for_disk(&settings);
+    assert!(disk.connections[0].password.is_none());
+    assert!(test_store::secret(&by_id("b1")).is_none(), "entry removed");
+    let toml = toml::to_string(&disk).unwrap();
+    assert!(!toml.contains("\"pw\"") && toml.contains("save_password = false"));
+
+    // A password written in the file by hand is dropped on load, even with
+    // the plain-text opt-in, and the keyring is not asked.
+    test_store::put(&by_id("b1"), "stale");
+    let mut loaded = settings_with(Some("plain"));
+    loaded.connections[0].save_password = false;
+    loaded.security.passwords_in_config = true;
+    assert!(load_passwords(&mut loaded).migrated, "file rewritten");
+    assert!(loaded.connections[0].password.is_none());
+    assert!(for_disk(&loaded).connections[0].password.is_none());
+}
+
+#[test]
+fn the_dialog_can_say_where_passwords_go() {
+    reset();
+    assert_eq!(secret_home(false), SecretHome::Keyring);
+    test_store::set_available(false);
+    assert_eq!(secret_home(false), SecretHome::SessionOnly);
+    assert_eq!(secret_home(true), SecretHome::ConfigFile);
+    reset();
+}

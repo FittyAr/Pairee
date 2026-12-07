@@ -98,7 +98,7 @@ impl RemoteKind {
 /// For S3, `host` is the bucket, `username` / `password` the access key and
 /// secret key, `path` the key prefix and `options` the endpoint settings
 /// (`endpoint=https://…&region=…&path_style=true`).
-#[derive(Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Connection {
     pub name: String,
     /// Unique, stable key of the connection (its keyring entry): names
@@ -119,6 +119,12 @@ pub struct Connection {
     /// in `config.toml` with `[security] passwords_in_config`.
     #[serde(default)]
     pub password: Option<crate::credential_prompt::Secret>,
+    /// Save the password (or key passphrase, or S3 secret key) with the
+    /// connection: in the system keyring, or in this file with
+    /// `[security] passwords_in_config` when there is no keyring. Off: it
+    /// is never stored and is asked on each connect.
+    #[serde(default = "save_password_default", skip_serializing_if = "is_true")]
+    pub save_password: bool,
     /// SSH private key file (SFTP only).
     #[serde(default)]
     pub key_path: Option<String>,
@@ -136,6 +142,35 @@ pub struct Connection {
     pub secret_unread: bool,
 }
 
+impl Default for Connection {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            id: String::new(),
+            kind: RemoteKind::default(),
+            host: String::new(),
+            port: String::new(),
+            username: String::new(),
+            password: None,
+            save_password: true,
+            key_path: None,
+            path: String::new(),
+            options: String::new(),
+            secret_unread: false,
+        }
+    }
+}
+
+/// Connections save their password unless told otherwise (as releases
+/// before the choice did).
+fn save_password_default() -> bool {
+    true
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
 /// Never prints the password (settings are `Debug`; a log line or panic
 /// message with them must not leak it).
 impl std::fmt::Debug for Connection {
@@ -148,6 +183,7 @@ impl std::fmt::Debug for Connection {
             .field("port", &self.port)
             .field("username", &self.username)
             .field("password", &self.password.as_ref().map(|_| "<redacted>"))
+            .field("save_password", &self.save_password)
             .field("key_path", &self.key_path)
             .field("path", &self.path)
             .field("options", &self.options)
@@ -212,5 +248,22 @@ mod tests {
         let text = format!("{conn:?}");
         assert!(!text.contains("hunter2"), "{text}");
         assert!(text.contains("box") && text.contains("redacted"), "{text}");
+    }
+
+    /// Connections of older files save their password, as before; only the
+    /// choice not to is written.
+    #[test]
+    fn saving_the_password_is_the_default_and_only_off_is_written() {
+        let old: Connection = toml::from_str("name = \"a\"\nhost = \"h\"").unwrap();
+        assert!(old.save_password);
+        assert!(Connection::default().save_password);
+        assert!(!toml::to_string(&old).unwrap().contains("save_password"));
+        let off = Connection {
+            save_password: false,
+            ..old
+        };
+        let text = toml::to_string(&off).unwrap();
+        assert!(text.contains("save_password = false"), "{text}");
+        assert!(!toml::from_str::<Connection>(&text).unwrap().save_password);
     }
 }

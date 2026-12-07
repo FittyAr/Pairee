@@ -22,6 +22,7 @@ pub fn handle(
     let row = prompt.cursor_idx;
     let is_button = row >= Prompt::BUTTON_CONNECT;
     let on_kind = row == ConnectionField::Kind.row();
+    let on_save_secret = row == ConnectionField::SaveSecret.row();
     match key.code {
         KeyCode::Up | KeyCode::Down if row == Prompt::ROW_LIST => {
             if !saved.is_empty() {
@@ -34,18 +35,19 @@ pub fn handle(
                 prompt.load(next, &saved[next]);
             }
         }
+        // Rows of fields the protocol does not use are skipped.
         KeyCode::Up => {
             prompt.cursor_idx = if is_button {
-                Prompt::LAST_FIELD
+                prompt.step_row(Prompt::BUTTON_CONNECT, false)
             } else {
-                row - 1
+                prompt.step_row(row, false)
             }
         }
         KeyCode::Down => {
-            prompt.cursor_idx = match row {
-                Prompt::LAST_FIELD => Prompt::BUTTON_CONNECT,
-                _ if is_button => Prompt::ROW_LIST,
-                _ => row + 1,
+            prompt.cursor_idx = if is_button {
+                Prompt::ROW_LIST
+            } else {
+                prompt.step_row(row, true)
             }
         }
         KeyCode::Left | KeyCode::Right if is_button => {
@@ -61,6 +63,7 @@ pub fn handle(
         KeyCode::Left | KeyCode::Right | KeyCode::Char(' ') if on_kind => {
             prompt.cycle_kind(key.code != KeyCode::Left);
         }
+        KeyCode::Char(' ') if on_save_secret => prompt.save_secret = !prompt.save_secret,
         KeyCode::Right if row == Prompt::ROW_LIST => {
             prompt.cursor_idx = ConnectionField::Name.row();
         }
@@ -72,8 +75,8 @@ pub fn handle(
         {
             prompt.cursor_idx = Prompt::ROW_LIST;
         }
-        KeyCode::Tab => prompt.cursor_idx = wrap_next(row, Prompt::ROW_COUNT),
-        KeyCode::BackTab => prompt.cursor_idx = wrap_prev(row, Prompt::ROW_COUNT),
+        KeyCode::Tab => prompt.cursor_idx = prompt.step_row(row, true),
+        KeyCode::BackTab => prompt.cursor_idx = prompt.step_row(row, false),
         KeyCode::Enter => actions::handle_enter(state, context),
         KeyCode::Esc => state.dialogs.clear(),
         // Only digits go into the port (editing chords such as Ctrl+U still work).

@@ -15,7 +15,7 @@ The connection opens in the panel that was active.
 
 ## 2. The Connection Dialog
 
-The left column lists the saved connections with their protocol, e.g. `backup (SFTP)`. Use the arrow keys (or click) to show one in the fields on the right. `Tab` / `Shift+Tab` walk through the list, the fields and the buttons.
+The left column lists the saved connections with their protocol, e.g. `backup (SFTP)`. Use the arrow keys (or click) to show one in the fields on the right. `Tab` / `Shift+Tab` walk through the list, the fields and the buttons. Only the fields the protocol uses are shown: **Key Path** for SFTP only, **Port** for every protocol but S3.
 
 | Field | Meaning |
 | :--- | :--- |
@@ -24,7 +24,8 @@ The left column lists the saved connections with their protocol, e.g. `backup (S
 | **Host** (**Bucket** for S3) | The server name or IP address; for S3, the bucket. |
 | **Port** | Empty uses the protocol's default (22, 21, 80 or 443). Not used by S3. |
 | **User** (**Access key** for S3) | The login name. FTP and WebDAV log in anonymously without one; S3 then uses `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. |
-| **Password** (**Secret key** for S3) | Stored in the system keyring when saved (see §5). It may stay empty: Pairee asks for it when connecting. For SFTP it is also the passphrase of the key file. |
+| **Password** (**Secret key** for S3; **Passphrase** for SFTP with a Key Path) | Kept where **Save password** says (see §5). It may stay empty: Pairee asks for it when connecting. For SFTP with a key file it is the key's passphrase. |
+| **Save password** | `[x]` (the default): the password is saved with the connection, and the row says where: `in Secret Service` (the system keyring; *macOS Keychain*, *Credential Manager* on Windows), `in config.toml (plain text)` when there is no keyring and you opted in, or `can't: no keyring found` (kept until Pairee closes). `[ ]` (`Space` toggles it): the password is not saved anywhere, a password saved before is removed from the keyring, and it is asked on each connect. |
 | **Key Path** | SFTP only: your private key file. Empty: ssh-agent and the default keys in `~/.ssh` are tried. |
 | **Folder** | The folder opened after connecting (empty: your home folder on an SFTP server, the root on the others). For WebDAV and S3 it is the root of the panel (an S3 key prefix). |
 | **S3 options** | S3 only: `endpoint=https://minio.local:9000&region=eu-west-1&path_style=true`. Without an endpoint, AWS is used. |
@@ -47,7 +48,7 @@ Use `←` / `→` to pick and `Enter` to confirm. Compare the fingerprint with t
 
 A server whose key is in `known_hosts` but **different** is always refused, with a warning that names the new key's fingerprint: someone may be intercepting the connection. Only if the administrator confirms the key changed, remove the old line from `known_hosts` (`ssh-keygen -R host`) and connect again.
 
-Buttons: **Connect**, **Save** (stores the fields under their name, replacing a connection with the same name), **Delete** and **Cancel**. Connecting does not save.
+Buttons: **Connect**, **Save** (updates the shown connection, renamed if you changed its name; a new one is added when none is shown), **Save as** (adds the fields as a new connection under a new name, leaving the shown one as it was), **Delete** and **Cancel**. Connecting does not save.
 
 ---
 
@@ -79,7 +80,7 @@ The panel title shows the protocol and the server, e.g. `[FTP: user@host]`. An S
 
 ## 5. Where Secrets Are Kept
 
-Passwords and S3 secret keys are stored in the system keyring (Windows Credential Manager, macOS Keychain, Secret Service on Linux), never in `config.toml`. If the keyring cannot be used they are kept for the session only, unless `passwords_in_config = true` is set under `[security]` in `config.toml`. If the keyring cannot be read at startup (locked, temporarily unavailable), the saved password is left untouched and read again when you connect.
+Passwords, key passphrases typed in the Password field and S3 secret keys of connections with **Save password** on are stored in the system keyring (Windows Credential Manager, macOS Keychain, Secret Service on Linux), never in `config.toml`; the dialog's **Save password** row names the place. If the keyring cannot be used they are kept for the session only, unless `passwords_in_config = true` is set under `[security]` in `config.toml`. With **Save password** off (`save_password = false` in the connection's `[[connections]]` entry) nothing is stored and the password is asked on each connect. Connections saved by earlier releases keep saving their password, as before. If the keyring cannot be read at startup (locked, temporarily unavailable), the saved password is left untouched and read again when you connect.
 
 Connections saved by older releases (`[[ssh_presets]]`) are read as SFTP connections and their keyring entries are moved automatically.
 

@@ -22,6 +22,11 @@
 //! * Without a usable keyring, passwords are only written to `config.toml`
 //!   when the user opted in (`[security] passwords_in_config = true`);
 //!   otherwise they are kept for the session only and a warning is shown.
+//! * A connection whose `save_password` is off keeps no password anywhere:
+//!   a plain-text one in `config.toml` is dropped, its keyring entry
+//!   deleted, and the password is asked on each connect.
+//! * Where a saved password goes ([`secret_home`]) is shown in the
+//!   connection dialog.
 //! * Passwords held in memory are [`Secret`]s, wiped when dropped.
 //!
 //! Tests use an in-memory store, never the real keyring.
@@ -63,6 +68,40 @@ fn old_accounts(conn: &Connection) -> Vec<String> {
     let mut old = vec![name_account(&conn.name), legacy_account(&conn.name)];
     old.retain(|a| *a != account(conn));
     old
+}
+
+/// Where the password of a connection that saves it is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SecretHome {
+    /// The system keyring (see [`keyring_name_key`]).
+    Keyring,
+    /// `config.toml`, in plain text: there is no keyring and the user
+    /// opted in (`[security] passwords_in_config`).
+    ConfigFile,
+    /// Nowhere: there is no keyring and no opt-in, so it is kept until
+    /// Pairee closes.
+    SessionOnly,
+}
+
+/// Where saved passwords go now: the keyring while it answers (or before
+/// it was asked), else `config.toml` with the opt-in `passwords_in_config`.
+pub fn secret_home(passwords_in_config: bool) -> SecretHome {
+    match store().usable() {
+        Some(false) if passwords_in_config => SecretHome::ConfigFile,
+        Some(false) => SecretHome::SessionOnly,
+        _ => SecretHome::Keyring,
+    }
+}
+
+/// Translation key of the name of this system's keyring.
+pub fn keyring_name_key() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "keyring_name_windows"
+    } else if cfg!(target_os = "macos") {
+        "keyring_name_macos"
+    } else {
+        "keyring_name_secret_service"
+    }
 }
 
 /// What loading the passwords found.
@@ -124,6 +163,12 @@ pub fn load_passwords(settings: &mut Settings) -> LoadOutcome {
     let opt_in = settings.security.passwords_in_config;
     let mut moved = Vec::new();
     for conn in &mut settings.connections {
+        if !conn.save_password {
+            // Not to be kept: a password still in the file goes (the file
+            // is rewritten), the keyring is not read.
+            outcome.migrated |= conn.password.take().is_some();
+            continue;
+        }
         match conn.secret() {
             Some(plain) => match store().set(&account(conn), plain) {
                 Ok(()) => outcome.migrated = true,
@@ -191,9 +236,17 @@ pub fn for_disk(settings: &Settings) -> Settings {
 }
 
 /// Moves the password of `conn` (a copy being written to disk) into the
-/// keyring, or removes the entry of a password the user cleared.
+/// keyring, or removes the entry of a password the user cleared or chose
+/// not to save.
 fn store_password(conn: &mut Connection, opt_in: bool) {
     let account = account(conn);
+    if !conn.save_password {
+        conn.password = None;
+        if let Err(e) = store().delete(&account) {
+            tracing::debug!("Keyring entry of {:?} not removed: {e}", conn.name);
+        }
+        return;
+    }
     let stored = match conn.secret() {
         Some(secret) => store().set(&account, secret),
         // Unknown, not cleared: the entry may hold the real password.

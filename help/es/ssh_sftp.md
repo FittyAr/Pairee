@@ -15,7 +15,7 @@ La conexión se abre en el panel que estaba activo.
 
 ## 2. El diálogo de conexión
 
-La columna izquierda lista las conexiones guardadas con su protocolo, p. ej. `backup (SFTP)`. Use las flechas (o haga clic) para mostrar una en los campos de la derecha. `Tab` / `Mayús+Tab` recorren la lista, los campos y los botones.
+La columna izquierda lista las conexiones guardadas con su protocolo, p. ej. `backup (SFTP)`. Use las flechas (o haga clic) para mostrar una en los campos de la derecha. `Tab` / `Mayús+Tab` recorren la lista, los campos y los botones. Solo se muestran los campos que usa el protocolo: **Ruta de clave** solo en SFTP, **Puerto** en todos salvo S3.
 
 | Campo | Significado |
 | :--- | :--- |
@@ -24,7 +24,8 @@ La columna izquierda lista las conexiones guardadas con su protocolo, p. ej. `ba
 | **Host** (**Bucket** en S3) | El nombre o la IP del servidor; en S3, el bucket. |
 | **Puerto** | Vacío usa el predeterminado del protocolo (22, 21, 80 o 443). S3 no lo usa. |
 | **Usuario** (**Clave de acceso** en S3) | El nombre de inicio de sesión. FTP y WebDAV entran de forma anónima sin él; S3 usa entonces `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. |
-| **Contraseña** (**Clave secreta** en S3) | Se guarda en el llavero del sistema (ver §5). Puede quedar vacía: Pairee la pide al conectar. En SFTP es también la frase de contraseña del archivo de clave. |
+| **Contraseña** (**Clave secreta** en S3; **Frase de clave** en SFTP con Ruta de clave) | Se guarda donde dice **Guardar clave** (ver §5). Puede quedar vacía: Pairee la pide al conectar. En SFTP con archivo de clave es la frase de contraseña de la clave. |
+| **Guardar clave** | `[x]` (lo predeterminado): la contraseña se guarda con la conexión y la fila dice dónde: `en Secret Service` (el llavero del sistema; *Llavero de macOS*, *Admin. de credenciales* en Windows), `en config.toml (texto plano)` cuando no hay llavero y lo autorizó, o `imposible: no hay llavero` (se conserva hasta cerrar Pairee). `[ ]` (`Espacio` la cambia): la contraseña no se guarda en ningún sitio, la que se guardó antes se borra del llavero y se pide en cada conexión. |
 | **Ruta de clave** | Solo SFTP: su archivo de clave privada. Vacío: se prueban el ssh-agent y las claves predeterminadas de `~/.ssh`. |
 | **Carpeta** | La carpeta que se abre al conectar (vacío: tu carpeta personal en un servidor SFTP, la raíz en los demás). En WebDAV y S3 es la raíz del panel (un prefijo de claves en S3). |
 | **Opciones S3** | Solo S3: `endpoint=https://minio.local:9000&region=eu-west-1&path_style=true`. Sin endpoint se usa AWS. |
@@ -47,7 +48,7 @@ Elija con `←` / `→` y confirme con `Intro`. Antes, compare la huella con la 
 
 Un servidor cuya clave está en `known_hosts` pero es **distinta** se rechaza siempre, con un aviso que muestra la huella de la clave nueva: alguien podría estar interceptando la conexión. Solo si el administrador confirma que la clave cambió, quite la línea anterior de `known_hosts` (`ssh-keygen -R host`) y vuelva a conectar.
 
-Botones: **Conectar**, **Guardar** (guarda los campos con su nombre y reemplaza una conexión del mismo nombre), **Eliminar** y **Cancelar**. Conectar no guarda.
+Botones: **Conectar**, **Guardar** (actualiza la conexión mostrada, renombrada si cambió su nombre; si no se muestra ninguna, agrega una nueva), **Guardar como** (agrega los campos como una conexión nueva con otro nombre y deja la mostrada como estaba), **Eliminar** y **Cancelar**. Conectar no guarda.
 
 ---
 
@@ -79,7 +80,7 @@ El título del panel muestra el protocolo y el servidor, p. ej. `[FTP: usuario@h
 
 ## 5. Dónde se guardan los secretos
 
-Las contraseñas y las claves secretas de S3 se guardan en el llavero del sistema (Administrador de credenciales de Windows, Llavero de macOS, Secret Service en Linux), nunca en `config.toml`. Si el llavero no se puede usar se conservan solo durante la sesión, salvo que ponga `passwords_in_config = true` en la sección `[security]` de `config.toml`. Si el llavero no se puede leer al iniciar (bloqueado, no disponible momentáneamente), la contraseña guardada no se toca y se vuelve a leer al conectar.
+Las contraseñas, las frases de clave escritas en el campo Contraseña y las claves secretas de S3 de las conexiones con **Guardar clave** activado se guardan en el llavero del sistema (Administrador de credenciales de Windows, Llavero de macOS, Secret Service en Linux), nunca en `config.toml`; la fila **Guardar clave** del diálogo nombra el sitio. Si el llavero no se puede usar se conservan solo durante la sesión, salvo que ponga `passwords_in_config = true` en la sección `[security]` de `config.toml`. Con **Guardar clave** desactivado (`save_password = false` en la entrada `[[connections]]`) no se guarda nada y la contraseña se pide en cada conexión. Las conexiones guardadas por versiones anteriores siguen guardando su contraseña, como antes. Si el llavero no se puede leer al iniciar (bloqueado, no disponible momentáneamente), la contraseña guardada no se toca y se vuelve a leer al conectar.
 
 Las conexiones guardadas por versiones anteriores (`[[ssh_presets]]`) se leen como conexiones SFTP y sus entradas del llavero se mueven automáticamente.
 
