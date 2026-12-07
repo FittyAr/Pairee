@@ -83,3 +83,4 @@
 - Copy conflict dialog: the `r` answer is labelled *Rename copy* (it said *Rename both*): it gives the incoming file a free name such as `same (1).txt` and leaves the file already there as it is.
 - 7z archives: a 7z error is described in words (for example "it is not a 7z archive (its first bytes are not the 7z signature)", "the archive is encrypted and needs a password", "the archive is damaged (a checksum does not match)") instead of an internal code such as `BadSignature([45, 173, …])`.
 - Hex viewer: `End` shows a full last screen instead of only the last row, and paging down stops there. The status line shows the range of bytes on screen (*Offset 0x40–0x7F of 300*), and in text mode the line the cursor is on.
+- Terminal screens: a command stopped with *Kill* is titled "(killed)" instead of "(failed)", and in the output of a job that is not a full terminal (a transfer) long lines wrap instead of being cut at the right edge.

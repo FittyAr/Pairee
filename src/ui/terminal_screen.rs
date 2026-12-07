@@ -13,7 +13,7 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 
 /// The close box drawn at the right of the bottom border.
 const CLOSE_BOX: &str = "[×]";
@@ -97,6 +97,7 @@ fn title(ts: &TerminalState) -> String {
         },
         TermStatus::Exited(true) => t("terminal_status_done"),
         TermStatus::Exited(false) => t("terminal_status_failed"),
+        TermStatus::Killed => t("terminal_status_killed"),
     };
     let mut title = format!(
         "{}({status}) ",
@@ -145,9 +146,14 @@ pub fn render(f: &mut Frame, area: Rect, ts: &TerminalState, view: &TerminalView
             }
         }
         None => {
+            // Long lines wrap; the last rows stay at the bottom.
             let lines = ts.output.window(usize::from(inner.height), ts.scroll);
             let text = terminal_output_text(&lines, usize::from(inner.height));
-            f.render_widget(Paragraph::new(text).block(block), area);
+            let para = Paragraph::new(text).wrap(Wrap { trim: false });
+            let rows = para.line_count(inner.width);
+            let hidden = rows.saturating_sub(usize::from(inner.height));
+            let para = para.scroll((u16::try_from(hidden).unwrap_or(u16::MAX), 0));
+            f.render_widget(para.block(block), area);
         }
     }
     hit::register(area, HitTarget::TerminalOutput(id));

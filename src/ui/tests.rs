@@ -223,6 +223,32 @@ fn terminal_output_limits_to_last_max_lines() {
     );
 }
 
+/// A line longer than the screen wraps instead of being cut, and the
+/// newest line stays at the bottom.
+#[test]
+fn terminal_output_lines_wrap() {
+    let (context, mut state) = test_app();
+    let mut ts = TerminalState::for_job("echo".into(), uuid::Uuid::new_v4(), 100);
+    ts.output.push(format!("{}TAIL", "x".repeat(200)));
+    ts.output.push("last line".into());
+    ts.job_finished();
+    state.push_screen(Screen::Terminal(ts));
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).expect("test terminal");
+    terminal
+        .draw(|f| draw_ui(f, &context, &state))
+        .expect("draw terminal screen");
+    let painted: String = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect();
+    assert!(painted.contains("TAIL"), "the end of the long line shows");
+    assert!(painted.contains("last line"));
+}
+
 #[test]
 fn draw_ui_terminal_screen_renders_ansi_without_escape_codes() {
     let (context, mut state) = test_app();

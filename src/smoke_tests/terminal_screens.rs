@@ -61,6 +61,12 @@ fn input_reaches_the_process_and_kill_stops_it() {
 
     h.keys("F8");
     h.wait_until("killed", |h| !terminal(h, id).is_running());
+    // Stopped by the user: "(killed)", not "(failed)".
+    assert_eq!(
+        terminal(&h, id).status,
+        crate::app::state::terminal::TermStatus::Killed
+    );
+    h.assert_screen("(killed)");
     h.keys("F10");
     assert_eq!(h.state.screens.len(), 1, "F10 closes the terminal screen");
 }
@@ -151,4 +157,14 @@ fn the_screens_list_shows_every_screen_and_its_whole_hint() {
     h.assert_screen("Panels");
     h.assert_screen(&format!("Term: {ECHO_INPUT}"));
     h.assert_screen("[Esc] Back");
+}
+
+/// A program's long line wraps at the screen's width (the emulated
+/// terminal is as wide as the screen), so its end can be read.
+#[test]
+fn a_long_output_line_wraps() {
+    let mut h = Harness::new();
+    let id = run_in_background(&mut h, &format!("echo {}TAIL", "y".repeat(300)));
+    h.wait_until("exit", |h| !terminal(h, id).is_running());
+    h.wait_for_text("TAIL");
 }

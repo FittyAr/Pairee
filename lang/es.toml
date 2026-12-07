@@ -288,6 +288,7 @@ telemetry_never_sent = "Nunca se envía: nombres de archivos o carpetas, rutas, 
 telemetry_section = "Diagnóstico (opcional)"
 telemetry_title = " Diagnóstico "
 telemetry_usage_stats = "Enviar un aviso diario anónimo (versión, sistema, idioma)"
+terminal_status_killed = "interrumpido"
 transfer_part_size_mismatch = "El servidor conservó {} bytes del archivo y se esperaban {}: la copia no se confirmó"
 remote_invalid_name = "El nombre no se puede usar en este servidor (salto de línea o carácter NUL): {}"
 remote_invalid_url ="Dirección no válida: {} ({})"

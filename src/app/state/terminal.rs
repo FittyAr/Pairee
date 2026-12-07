@@ -80,6 +80,8 @@ pub enum TermStatus {
     Running,
     /// Exited (`true` when it succeeded).
     Exited(bool),
+    /// Ended after the user stopped it (Kill, or closing the screen).
+    Killed,
 }
 
 #[derive(Debug)]
@@ -99,6 +101,8 @@ pub struct TerminalState {
     /// Waits for the process; its result is the exit status.
     run: JobSlot<Result<bool, String>>,
     seen_version: u64,
+    /// The user asked the process to stop.
+    kill_requested: std::sync::atomic::AtomicBool,
 }
 
 impl TerminalState {
@@ -113,6 +117,7 @@ impl TerminalState {
             process: Arc::default(),
             run: JobSlot::default(),
             seen_version: 0,
+            kill_requested: Default::default(),
         }
     }
 
@@ -211,6 +216,8 @@ impl TerminalState {
         if self.is_running()
             && let Some(process) = self.process.get()
         {
+            self.kill_requested
+                .store(true, std::sync::atomic::Ordering::Relaxed);
             process.kill();
         }
     }
@@ -243,7 +250,15 @@ impl TerminalState {
             if let Err(e) = &result {
                 self.output.push(e.clone());
             }
-            self.status = TermStatus::Exited(result.unwrap_or(false));
+            let succeeded = result.unwrap_or(false);
+            let killed = self
+                .kill_requested
+                .load(std::sync::atomic::Ordering::Relaxed);
+            // A process the user stopped is not reported as failed.
+            self.status = match (succeeded, killed) {
+                (false, true) => TermStatus::Killed,
+                _ => TermStatus::Exited(succeeded),
+            };
             changed = true;
         }
         let version = self.output.version() + self.vt.as_ref().map_or(0, VtScreen::version);

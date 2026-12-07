@@ -288,6 +288,7 @@ telemetry_never_sent = "Never sent: file or folder names, paths, file contents, 
 telemetry_section = "Diagnostics (opt-in)"
 telemetry_title = " Diagnostics "
 telemetry_usage_stats = "Send an anonymous daily ping (version, system, language)"
+terminal_status_killed = "killed"
 transfer_part_size_mismatch = "The server kept {} bytes of the file, expected {}: the copy was not committed"
 remote_invalid_name = "The name cannot be used on this server (line break or NUL character): {}"
 remote_invalid_url ="Not a usable address: {} ({})"
