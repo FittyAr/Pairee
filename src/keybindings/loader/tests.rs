@@ -114,7 +114,7 @@ fn base_layer_reaches_every_preset() {
             map.panels
                 .rows()
                 .iter()
-                .any(|r| r.origin == Origin::Preset("base".into()))
+                .any(|r| matches!(&r.origin, Origin::Inherited { layer, .. } if layer == "base"))
         );
     }
 }

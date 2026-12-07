@@ -58,9 +58,9 @@ pub fn interface(ctx: &RowCtx) -> Vec<Row> {
         status_row,
         Row::Hint(Label::Key("int_keymap_gray")),
         action("int_keymap_view", |s, context| {
-            Some(PopupType::InfoPanel(InfoPanel {
-                lines: keymap_report(s, &context.config.keybindings).detail_lines(),
-            }))
+            Some(PopupType::InfoPanel(InfoPanel::keymap_issues(
+                keymap_report(s, &context.config.keybindings).detail_lines(),
+            )))
         }),
         action("int_keymap_shortcuts", |s, context| {
             let preset = crate::keybindings::embedded::normalize_preset_name(&s.keymap_preset);

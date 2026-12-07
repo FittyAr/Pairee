@@ -103,9 +103,10 @@ fn view_keymap_issues_opens_info_panel() {
     let mut s = draft();
     match activate(2, "int_keymap_view", &mut s) {
         Activation::Open(popup) => {
-            let PopupType::InfoPanel(InfoPanel { lines }) = *popup else {
+            let PopupType::InfoPanel(InfoPanel { title, lines }) = *popup else {
                 panic!("expected InfoPanel");
             };
+            assert_eq!(title, t("keymap_issues_title"));
             assert!(
                 lines
                     .iter()

@@ -12,8 +12,10 @@ const MAX_CHAIN: usize = 8;
 /// Where a binding came from, for reports and the shortcuts modal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Origin {
-    /// A preset file (`base`, `norton`, a user preset…).
+    /// The selected preset's own file (`norton`, a user preset…).
     Preset(String),
+    /// A file the selected `preset` extends (`base`, the shared `vi` layer…).
+    Inherited { layer: String, preset: String },
     /// A setting that adds bindings (e.g. the yazi letter keys).
     Setting(&'static str),
     /// `[overrides.<key>]` of `keybindings.toml` (`all` or a preset).
@@ -26,6 +28,9 @@ impl fmt::Display for Origin {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Preset(name) => f.write_str(&fill("keymap_origin_preset", &[name])),
+            Self::Inherited { layer, preset } => {
+                f.write_str(&fill("keymap_origin_inherited", &[preset, layer]))
+            }
             Self::Setting(key) => f.write_str(&fill("keymap_origin_setting", &[key])),
             Self::Override(key) => write!(f, "overrides.{key}"),
             Self::Plugin(name) => f.write_str(&fill("keymap_origin_plugin", &[name])),
@@ -158,10 +163,20 @@ pub fn resolve_chain(
         files.push((current, file));
     }
     let mut chain = PresetChain::default();
-    for (name, file) in files.into_iter().rev() {
+    for (layer, file) in files.into_iter().rev() {
         chain.options.overlay(&file.options);
+        // Name the preset the user chose, and the layer only when it is not
+        // that preset's own file: "neovim" binds through the "vi" layer.
+        let origin = if layer == name {
+            Origin::Preset(layer)
+        } else {
+            Origin::Inherited {
+                layer,
+                preset: name.to_string(),
+            }
+        };
         chain.layers.push(FileLayer {
-            origin: Origin::Preset(name),
+            origin,
             sections: file.into_sections(),
         });
     }
@@ -196,7 +211,14 @@ mod tests {
         let mut report = KeymapLoadReport::default();
         let chain = resolve_chain("top", &src, &mut report).unwrap();
         let names: Vec<String> = chain.layers.iter().map(|l| l.origin.to_string()).collect();
-        assert_eq!(names, ["preset 'root'", "preset 'mid'", "preset 'top'"]);
+        assert_eq!(
+            names,
+            [
+                "preset 'top' (its 'root' layer)",
+                "preset 'top' (its 'mid' layer)",
+                "preset 'top'"
+            ]
+        );
         assert_eq!(chain.layers[1].section("panels").bindings["move"], "F6");
         assert_eq!(chain.options.leader.as_deref(), Some("Space"));
         assert!(report.errors.is_empty(), "{:?}", report.errors);

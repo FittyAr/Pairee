@@ -15,7 +15,19 @@ pub struct InfoMessage(pub String);
 /// Several lines of information (keymap reports, plugin notices).
 #[derive(Debug, Clone)]
 pub struct InfoPanel {
+    /// Title of the box (" File Information ", " Keymap issues "...).
+    pub title: String,
     pub lines: Vec<String>,
+}
+
+impl InfoPanel {
+    /// The keymap validation report (Settings › Interface › View keymap issues).
+    pub fn keymap_issues(lines: Vec<String>) -> Self {
+        Self {
+            title: crate::config::localization::t("keymap_issues_title"),
+            lines,
+        }
+    }
 }
 
 /// The About box.

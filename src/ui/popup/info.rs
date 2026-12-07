@@ -18,7 +18,7 @@ impl DialogView for InfoPanel {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(cx.theme.ui.accent))
-            .title(t("info_panel_title"))
+            .title(self.title.as_str())
             .style(Style::default().bg(cx.theme.popup_bg));
 
         let text_lines: Vec<Line> = self

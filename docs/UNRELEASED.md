@@ -48,3 +48,4 @@
 - Menus and dialogs: an `&` that is part of a text is shown as written, so the Settings tab reads *Language & Plugins*, and the hotkey marker no longer shows in *Edit user menu* (F2) or in the drive selector title (*Select Drive (Left)*).
 - Files › Redo and its confirmation name the operation that will be done again (*Redo: Send to trash «a.txt»*), not the undo it reverses (*Restore from trash*).
 - Settings › System: *Use Windows registered types* is shown only on Windows, where it has an effect, and the dialog no longer shows the "* Unimplemented/Future feature" legend, which no setting used.
+- Settings › Interface › *View keymap issues…*: the window is titled *Keymap issues* (it said *File Information*), and a key that comes from a layer the preset builds on names the chosen preset: `preset 'neovim' (its 'vi' layer)` instead of `preset 'vi'`, which is not a preset you can pick.

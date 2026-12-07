@@ -36,9 +36,9 @@ pub fn apply_settings(state: &mut AppState, context: &mut AppContext, draft: Con
     if !report.ok() {
         state
             .dialogs
-            .replace(crate::app::state::PopupType::InfoPanel(InfoPanel {
-                lines: report.detail_lines(),
-            }));
+            .replace(crate::app::state::PopupType::InfoPanel(
+                InfoPanel::keymap_issues(report.detail_lines()),
+            ));
     } else {
         state.dialogs.clear();
     }

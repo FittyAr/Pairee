@@ -79,7 +79,10 @@ fn app_control_action(state: &mut AppState, action: &Action, context: &mut AppCo
         }
         Action::InfoPanel => {
             let lines = build_info_panel_lines(state);
-            state.dialogs.replace(InfoPanel { lines });
+            state.dialogs.replace(InfoPanel {
+                title: crate::config::localization::t("info_panel_title"),
+                lines,
+            });
         }
         _ => return false,
     }
