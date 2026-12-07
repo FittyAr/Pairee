@@ -61,8 +61,8 @@ impl ListCtx<'_> {
     pub fn name(&self, entry: &FileEntry, width: Option<usize>) -> String {
         let git = self.git_status(entry);
         match width {
-            Some(width) => entry_display_name_truncated(&entry.name, entry.is_dir, width, git),
-            None => entry_display_name(&entry.name, entry.is_dir, git),
+            Some(width) => entry_display_name_truncated(entry, width, git),
+            None => entry_display_name(entry, git),
         }
     }
 
@@ -92,6 +92,10 @@ impl ListCtx<'_> {
                 .map(|kind| theme.git_status(&kind))
         {
             style = style.fg(color);
+        }
+        // A link whose target is gone shows as an error, like `ls` does.
+        if entry.broken_link {
+            style = style.fg(theme.ui.danger);
         }
         if self.is_dimmed(entry) {
             style = style.fg(theme.ui.muted);

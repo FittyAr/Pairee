@@ -14,6 +14,8 @@ pub struct VfsEntry {
     /// when it follows links in listings).
     pub is_dir: bool,
     pub is_symlink: bool,
+    /// A link whose target is missing (adapters that can tell).
+    pub broken_link: bool,
     /// Size in bytes (meaningless for folders; walkers ignore it).
     pub size: u64,
     pub modified: Option<SystemTime>,
@@ -62,6 +64,7 @@ impl VfsEntry {
             size: self.size,
             is_dir: self.is_dir,
             is_symlink: self.is_symlink,
+            broken_link: self.broken_link,
             modified: self.modified,
             created: self.created,
             accessed: self.accessed,

@@ -56,8 +56,11 @@ pub(super) fn load_settings(settings_path: &Path) -> Result<(Settings, Option<St
         // load guard backs it up and keeps it from being overwritten.
         Err(e) => return Ok((Settings::default(), Some(e.to_string()))),
     };
-    match toml::from_str(&content) {
-        Ok(s) => Ok((s, None)),
+    match toml::from_str::<Settings>(&content) {
+        Ok(mut s) => {
+            crate::ui::highlight::upgrade_saved_rules(&mut s.highlight_rules);
+            Ok((s, None))
+        }
         Err(e) => {
             // Keep the user's language if the file is still valid TOML
             // so the error below is shown in the language they chose.

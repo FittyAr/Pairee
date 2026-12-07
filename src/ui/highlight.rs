@@ -8,6 +8,13 @@ use serde::{Deserialize, Serialize};
 /// Mask of the rule that colors folders.
 const DIR_MASK: &str = "[DIR]";
 
+/// Archives, compressed tarballs under their short names included.
+const ARCHIVE_MASK: &str =
+    "*.{zip,tar,gz,tgz,bz2,tbz,tbz2,xz,txz,7z,rar,zst,tzst,lz,tlz,lzma,lz4,cab,jar}";
+
+/// The archive mask of earlier releases: it left out `.tgz`, `.tbz2`...
+const OLD_ARCHIVE_MASK: &str = "*.{zip,tar,gz,bz2,xz,7z,rar,zst}";
+
 /// A file highlight rule: files matching the glob mask get a specific foreground color.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HighlightRule {
@@ -35,7 +42,7 @@ pub fn default_highlight_rules() -> Vec<HighlightRule> {
         // Source code — green
         HighlightRule::new("*.{rs,py,js,ts,c,cpp,h,go,java,kt,rb,swift}", "LightGreen"),
         // Archives — red / magenta
-        HighlightRule::new("*.{zip,tar,gz,bz2,xz,7z,rar,zst}", "LightRed"),
+        HighlightRule::new(ARCHIVE_MASK, "LightRed"),
         // Images — yellow
         HighlightRule::new("*.{jpg,jpeg,png,gif,bmp,svg,webp,ico}", "LightYellow"),
         // Documents
@@ -45,6 +52,15 @@ pub fn default_highlight_rules() -> Vec<HighlightRule> {
         // Config / data
         HighlightRule::new("*.{toml,yaml,yml,json,ini,cfg,conf}", "Cyan"),
     ]
+}
+
+/// Upgrades rules saved by earlier releases: the default archive rule,
+/// still as it was shipped, gets the archive types it left out (`.tgz`,
+/// `.tbz2`, `.txz`...). Rules the user edited are left alone.
+pub fn upgrade_saved_rules(rules: &mut [HighlightRule]) {
+    for rule in rules.iter_mut().filter(|r| r.mask == OLD_ARCHIVE_MASK) {
+        rule.mask = ARCHIVE_MASK.to_string();
+    }
 }
 
 /// Highlight rules with masks expanded and colors parsed once (when the
@@ -114,6 +130,32 @@ mod tests {
     fn test_rs_file_highlight() {
         let rules = default_highlight_rules();
         assert_eq!(style(&rules, "main.rs", false).fg, Some(Color::LightGreen));
+    }
+
+    #[test]
+    fn compressed_tarballs_are_archives() {
+        let rules = default_highlight_rules();
+        for name in [
+            "left.tgz", "a.tar.gz", "a.tar.xz", "a.tbz2", "a.txz", "a.7z", "A.ZIP",
+        ] {
+            assert_eq!(
+                style(&rules, name, false).fg,
+                Some(Color::LightRed),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_old_default_archive_rule_is_upgraded_and_edited_ones_kept() {
+        let mut rules = vec![
+            HighlightRule::new(OLD_ARCHIVE_MASK, "Magenta"),
+            HighlightRule::new("*.{zip,gz}", "Red"),
+        ];
+        upgrade_saved_rules(&mut rules);
+        assert_eq!(rules[0], HighlightRule::new(ARCHIVE_MASK, "Magenta"));
+        assert_eq!(rules[1].mask, "*.{zip,gz}");
+        assert_eq!(style(&rules, "left.tgz", false).fg, Some(Color::Magenta));
     }
 
     #[test]

@@ -55,3 +55,32 @@ fn panel_footer_rows_are_filled_with_the_panel_colors() {
         assert_eq!(h.cell_style(45, row).bg, blue, "row {row}");
     }
 }
+
+/// Links show what they are before their name (`~` to a folder, `@` to a
+/// file, `!` broken, which is also red), and `.tgz` is colored as an
+/// archive like `.zip`.
+#[cfg(unix)]
+#[test]
+fn links_are_marked_and_tarballs_colored_as_archives() {
+    use std::os::unix::fs::symlink;
+    let mut h = Harness::new();
+    h.write("work/left/target.txt", "x");
+    h.mkdir("work/left/dir");
+    h.write("work/left/left.tgz", "x");
+    h.write("work/left/b.zip", "x");
+    let left = h.left();
+    symlink(left.join("target.txt"), left.join("to_file")).unwrap();
+    symlink(left.join("dir"), left.join("to_dir")).unwrap();
+    symlink(left.join("missing"), left.join("dangling")).unwrap();
+    h.reread().focus("..");
+    h.assert_screen("@to_file");
+    h.assert_screen("~to_dir");
+    h.assert_screen("!dangling");
+    let (col, row) = h.locate("!dangling");
+    assert_eq!(h.cell_style(col, row).fg, Some(h.ctx.theme().ui.danger));
+    let (col, row) = h.locate("left.tgz");
+    let tgz = h.cell_style(col, row).fg;
+    let (col, row) = h.locate("b.zip");
+    assert_eq!(tgz, h.cell_style(col, row).fg);
+    assert_eq!(tgz, Some(Color::LightRed));
+}

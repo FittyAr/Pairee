@@ -4,6 +4,7 @@
 
 ### Improved
 
+- Panels: symbolic links are told apart as in Midnight Commander: `~` before a link to a folder, `@` before a link to a file and `!` before a broken link, which is also shown in the error color. Compressed tarballs under their short names (`.tgz`, `.tbz2`, `.txz`, `.tzst`...) and other archive types (`.lz`, `.lzma`, `.cab`, `.jar`) are colored as archives like `.zip` and `.7z`; a saved configuration with the previous default rule gets them too.
 - Refresh (`Ctrl+R`; `Ctrl+L` in the Neovim and yazi presets) also clears and repaints the whole screen, so it wipes what an external program left on it, besides rereading both panels.
 - `< value >` selectors change with `←` and `→` as well as `Space`: every one of the Settings dialog (Mouse, keymap preset, theme, language, sizes...), the direction of *Synchronize folders* and the hash of *Find duplicates*. `→` steps forward and `←` back. In *Synchronize folders*, `Enter` on an option row now starts the comparison, as in the other dialogs, instead of changing it.
 - Self-update: the dialog shows each phase of the update (download in MB with a percentage even when the server sends no size, then checksum and signature verification, then install), and a failed check says why. Closing the dialog while an update runs no longer hides it: the update badge or "Check for updates" reopens it with its progress.

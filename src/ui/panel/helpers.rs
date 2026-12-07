@@ -140,26 +140,34 @@ pub(crate) fn visible_slice(panel: &PanelState, start: usize, end: usize) -> &[F
     panel.entries.get(start..end).unwrap_or_default()
 }
 
-pub(crate) fn entry_display_name(name: &str, is_dir: bool, git_status: Option<&str>) -> String {
+/// The mark before a name, as Midnight Commander shows it: `/` a folder,
+/// `~` a link to a folder, `@` a link to a file, `!` a broken link.
+pub(crate) fn entry_kind_mark(entry: &FileEntry) -> &'static str {
+    match (entry.is_symlink, entry.broken_link, entry.is_dir) {
+        _ if entry.name == ".." => "",
+        (true, true, _) => "!",
+        (true, false, true) => "~",
+        (true, false, false) => "@",
+        (false, _, true) => "/",
+        (false, _, false) => "",
+    }
+}
+
+pub(crate) fn entry_display_name(entry: &FileEntry, git_status: Option<&str>) -> String {
     let prefix = match git_status {
         Some(st) => format!("[{}] ", st),
         None => String::new(),
     };
-    if is_dir && name != ".." {
-        format!("{}/{}", prefix, name)
-    } else {
-        format!("{}{}", prefix, name)
-    }
+    format!("{prefix}{}{}", entry_kind_mark(entry), entry.name)
 }
 
 /// Display name truncated to `max_width` terminal columns (Unicode-aware).
 pub(crate) fn entry_display_name_truncated(
-    name: &str,
-    is_dir: bool,
+    entry: &FileEntry,
     max_width: usize,
     git_status: Option<&str>,
 ) -> String {
-    truncate_to_width(&entry_display_name(name, is_dir, git_status), max_width)
+    truncate_to_width(&entry_display_name(entry, git_status), max_width)
 }
 
 /// A size in binary units (KiB, MiB, GiB...), the units Pairee shows
@@ -321,15 +329,44 @@ mod tests {
         assert!(title.contains(&mode), "{title}");
     }
 
+    fn entry(name: &str, is_dir: bool) -> FileEntry {
+        FileEntry {
+            name: name.into(),
+            is_dir,
+            ..Default::default()
+        }
+    }
+
     #[test]
     fn test_entry_display_name_git_status() {
-        assert_eq!(entry_display_name("file.txt", false, None), "file.txt");
         assert_eq!(
-            entry_display_name("file.txt", false, Some("M")),
+            entry_display_name(&entry("file.txt", false), None),
+            "file.txt"
+        );
+        assert_eq!(
+            entry_display_name(&entry("file.txt", false), Some("M")),
             "[M] file.txt"
         );
-        assert_eq!(entry_display_name("sub", true, Some("?")), "[?] /sub");
-        assert_eq!(entry_display_name("..", true, None), "..");
+        assert_eq!(
+            entry_display_name(&entry("sub", true), Some("?")),
+            "[?] /sub"
+        );
+        assert_eq!(entry_display_name(&entry("..", true), None), "..");
+    }
+
+    /// Links are told apart as in Midnight Commander: `~` to a folder, `@`
+    /// to a file, `!` when the target is missing.
+    #[test]
+    fn links_and_broken_links_have_their_own_mark() {
+        let link = |is_dir, broken_link| FileEntry {
+            is_symlink: true,
+            broken_link,
+            ..entry("l", is_dir)
+        };
+        assert_eq!(entry_display_name(&link(true, false), None), "~l");
+        assert_eq!(entry_display_name(&link(false, false), None), "@l");
+        assert_eq!(entry_display_name(&link(false, true), None), "!l");
+        assert_eq!(entry_display_name(&link(false, false), Some("M")), "[M] @l");
     }
 
     #[test]

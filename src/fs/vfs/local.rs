@@ -40,10 +40,11 @@ fn local_entry(name: String, path: std::path::PathBuf, link: Option<fs::Metadata
     let link_size = link.as_ref().filter(|_| is_symlink).map(fs::Metadata::len);
     let hard_link = link.as_ref().filter(|m| m.is_file()).and_then(hard_link_id);
     let unreadable = link.is_none();
-    let meta = if is_symlink {
-        fs::metadata(&path).ok().or(link)
-    } else {
-        link
+    let target = is_symlink.then(|| fs::metadata(&path).ok());
+    let broken_link = matches!(target, Some(None));
+    let meta = match target {
+        Some(target) => target.or(link),
+        None => link,
     };
     let is_dir = meta.as_ref().is_some_and(|m| m.is_dir());
     VfsEntry {
@@ -51,6 +52,7 @@ fn local_entry(name: String, path: std::path::PathBuf, link: Option<fs::Metadata
         path,
         is_dir,
         is_symlink,
+        broken_link,
         size: meta.as_ref().map_or(0, fs::Metadata::len),
         modified: meta.as_ref().and_then(|m| m.modified().ok()),
         created: meta.as_ref().and_then(|m| m.created().ok()),

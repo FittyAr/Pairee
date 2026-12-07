@@ -13,6 +13,9 @@ pub struct FileEntry {
     pub is_dir: bool,
     /// True if the entry is a symbolic link
     pub is_symlink: bool,
+    /// A symbolic link whose target does not exist (where the source can
+    /// tell: local panels).
+    pub broken_link: bool,
     /// The last modification time, if available
     pub modified: Option<SystemTime>,
     /// Creation time, where the file system records it (listing).
