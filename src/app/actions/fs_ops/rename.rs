@@ -112,22 +112,22 @@ pub fn commit(
                 }],
                 remote: None,
             });
-            if context.config.settings.req_admin_modification {
-                state.redraw.needs_clear = true;
-            }
             state.dialogs.clear();
             state.refresh_both_panels(context.config.settings.show_hidden);
         }
         Err(e) => {
-            let denied = e.kind() == std::io::ErrorKind::PermissionDenied;
-            if denied && !context.config.settings.req_admin_modification {
-                state.dialogs.replace(ConfirmRetryAsAdmin {
+            // Refused for lack of permission: repeated as administrator
+            // (at once with "admin for modification" on, else if wanted).
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                let retry = ConfirmRetryAsAdmin {
                     paths: vec![src_path.clone()],
                     op_kind: crate::app::state::AdminOpKind::Rename {
                         src: src_path,
                         target,
                     },
-                });
+                };
+                state.dialogs.clear();
+                crate::app::input_popup::confirm_dialogs::offer_elevation(state, context, retry);
             } else {
                 state.dialogs.replace(PopupType::error(format!(
                     "{} {}",

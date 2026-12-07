@@ -141,16 +141,41 @@ impl Confirmation for ConfirmClearHistory {
 
 impl Confirmation for ConfirmRetryAsAdmin {
     fn confirm(self, state: &mut AppState, context: &mut AppContext) {
-        if let AdminOpKind::List { tab } = self.op_kind {
-            let folder = self.paths.into_iter().next().unwrap_or_default();
-            read_as_admin(state, context, tab, folder);
-            return;
-        }
-        if let Err(e) = retry_as_admin(state, self.paths, self.op_kind) {
-            state.dialogs.replace(PopupType::error(e));
-        } else {
-            state.refresh_both_panels(context.config.settings.show_hidden);
-        }
+        elevate(state, context, self);
+    }
+}
+
+/// What every modifying operation does when the system refused it for
+/// lack of permission: with "Request administrator rights: For
+/// modification" on, it is repeated as administrator at once; otherwise
+/// the user is asked first.
+pub(crate) fn offer_elevation(
+    state: &mut AppState,
+    context: &AppContext,
+    retry: ConfirmRetryAsAdmin,
+) {
+    if context.config.settings.req_admin_modification {
+        elevate(state, context, retry);
+    } else {
+        state.dialogs.replace(retry);
+    }
+}
+
+/// Repeats `retry` as administrator: an error says why it failed, success
+/// rereads the panels.
+fn elevate(state: &mut AppState, context: &AppContext, retry: ConfirmRetryAsAdmin) {
+    if tests_record(&retry) {
+        return;
+    }
+    if let AdminOpKind::List { tab } = retry.op_kind {
+        let folder = retry.paths.into_iter().next().unwrap_or_default();
+        read_as_admin(state, context, tab, folder);
+        return;
+    }
+    if let Err(e) = retry_as_admin(state, retry.paths, retry.op_kind) {
+        state.dialogs.replace(PopupType::error(e));
+    } else {
+        state.refresh_both_panels(context.config.settings.show_hidden);
     }
 }
 
@@ -193,6 +218,26 @@ fn cancel_transfers(state: &AppState) {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The elevations asked for on this thread: tests record them instead
+    /// of running the real `sudo` (or UAC).
+    pub(crate) static ELEVATED: std::cell::RefCell<Vec<AdminOpKind>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Tests never elevate: `retry` is recorded in [`ELEVATED`].
+#[cfg(test)]
+fn tests_record(retry: &ConfirmRetryAsAdmin) -> bool {
+    ELEVATED.with(|done| done.borrow_mut().push(retry.op_kind.clone()));
+    true
+}
+
+#[cfg(not(test))]
+fn tests_record(_retry: &ConfirmRetryAsAdmin) -> bool {
+    false
+}
+
 /// Gets the sudo password (asked by sudo itself, outside the interface,
 /// which is painted again afterwards), then shows `folder` in tab `tab`:
 /// its listing runs as administrator with the credentials sudo keeps.
@@ -231,7 +276,7 @@ fn read_as_admin(
     state.refresh_tab(tab, context.config.settings.show_hidden, true);
 }
 
-/// Repeats the failed mkdir / rename / delete in the elevated helper (sudo
+/// Repeats the failed mkdir / rename / delete / copy / move in the elevated helper (sudo
 /// on Linux and macOS, UAC on Windows). Returns the error message.
 fn retry_as_admin(
     state: &mut AppState,
@@ -262,6 +307,16 @@ fn retry_as_admin(
                 .map(|path| FsOperation::Delete { path })
                 .collect(),
             "error_delete_as_admin_failed",
+        ),
+        AdminOpKind::Transfer { moving, pairs, .. } => (
+            pairs
+                .into_iter()
+                .map(|(src, dst)| match moving {
+                    true => FsOperation::Move { src, dst },
+                    false => FsOperation::Copy { src, dst },
+                })
+                .collect(),
+            "error_transfer_as_admin_failed",
         ),
         // Reading is not repeated: the panel reads again.
         AdminOpKind::List { .. } => return Ok(()),

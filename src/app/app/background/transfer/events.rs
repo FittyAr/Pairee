@@ -61,8 +61,16 @@ pub fn handle_transfer_event(
             let failure = transfer.engine.queue.get(job_id).and_then(|job| {
                 crate::app::actions::fs_ops::delete::failure_popup(&job, &results.failed_files)
             });
-            if let Some(popup) = failure {
-                show_failure(state, popup);
+            match failure {
+                // Refused for lack of permission: repeated as administrator
+                // (at once with "admin for modification" on, else if wanted).
+                Some(PopupType::ConfirmRetryAsAdmin(retry)) => {
+                    crate::app::input_popup::confirm_dialogs::offer_elevation(
+                        state, context, retry,
+                    );
+                }
+                Some(popup) => show_failure(state, popup),
+                None => {}
             }
             let Some(transfer) = state.transfer.as_mut() else {
                 return;

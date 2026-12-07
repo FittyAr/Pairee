@@ -130,6 +130,15 @@ impl DialogView for ConfirmRetryAsAdmin {
                 (70, 13),
                 t("prompt_sudo_delete_text").replacen("{}", reason, 1),
             ),
+            AdminOpKind::Transfer { moving, reason, .. } => (
+                (70, 13),
+                t(if *moving {
+                    "prompt_sudo_move_text"
+                } else {
+                    "prompt_sudo_copy_text"
+                })
+                .replacen("{}", reason, 1),
+            ),
             AdminOpKind::List { .. } => {
                 let folder = self.paths.first().map(|p| p.to_string_lossy());
                 (

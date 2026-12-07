@@ -131,7 +131,15 @@ impl<'a> CopyJob<'a> {
         let start = Instant::now();
         let transfer = self.transfer(&src, &dst).await?;
         if !transfer.success {
-            return self.fail(failure(&src, &dst, transfer.last_error, transfer.retries));
+            // A local source that opens was read fine: the destination
+            // refused the file.
+            let at_destination =
+                transfer.denied && self.fs.local && std::fs::File::open(&src).is_ok();
+            return self.fail(FailedFile {
+                denied: transfer.denied,
+                at_destination,
+                ..failure(&src, &dst, transfer.last_error, transfer.retries)
+            });
         }
         self.copy_metadata(&src, &dst);
         if self.operation == TransferOperation::Move
@@ -140,7 +148,10 @@ impl<'a> CopyJob<'a> {
             let error = t("error_delete_source_failed")
                 .replacen("{}", &src.to_string_lossy(), 1)
                 .replacen("{}", &e.to_string(), 1);
-            return self.fail(failure(&src, &dst, error, 0));
+            return self.fail(FailedFile {
+                denied: e.kind() == std::io::ErrorKind::PermissionDenied,
+                ..failure(&src, &dst, error, 0)
+            });
         }
         let done = FileTransferResult {
             size,

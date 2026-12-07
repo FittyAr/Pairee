@@ -217,6 +217,7 @@ pub fn failed(src: &Path, dst: PathBuf, error: String) -> FailedFile {
         error,
         retries: 0,
         denied: false,
+        at_destination: false,
     }
 }
 

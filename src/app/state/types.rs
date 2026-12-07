@@ -256,6 +256,14 @@ pub enum AdminOpKind {
     Delete {
         reason: String,
     },
+    /// Copy (or move, with `moving`) each `(source, destination)` of
+    /// `pairs`, what a copy or move job could not write, shown with
+    /// `reason`, the failure the job reported.
+    Transfer {
+        moving: bool,
+        pairs: Vec<(std::path::PathBuf, std::path::PathBuf)>,
+        reason: String,
+    },
     /// Read the folder (the only path) as administrator in tab `tab`,
     /// once sudo has the password.
     List {

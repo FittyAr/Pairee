@@ -91,6 +91,11 @@ fn copy_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
 /// One file, through the atomic write every local copy uses, with its
 /// times and attributes.
 fn copy_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    // A file retried alone (a copy refused part way) may go into a
+    // folder the refused copy could not create.
+    if let Some(parent) = dst.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
     LocalVfs.write_file(dst, &mut std::fs::File::open(src)?)?;
     let options = crate::fs::transfer::options::TransferOptions::default();
     crate::fs::transfer::metadata::preserve_metadata(src, dst, &options)
@@ -154,5 +159,17 @@ mod tests {
             std::fs::read(moved.join("sub").join("f.txt")).unwrap(),
             b"data"
         );
+    }
+
+    /// QA-25: a refused file of a copy is retried alone, into the folder
+    /// the refused copy could not create.
+    #[test]
+    fn a_file_is_copied_into_missing_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("f.txt");
+        std::fs::write(&src, b"data").unwrap();
+        let dst = dir.path().join("a").join("b").join("f.txt");
+        copy_recursive(&src, &dst).unwrap();
+        assert_eq!(std::fs::read(&dst).unwrap(), b"data");
     }
 }

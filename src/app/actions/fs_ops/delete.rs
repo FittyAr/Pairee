@@ -173,33 +173,85 @@ pub fn submit_keeping_dialogs(
 }
 
 /// What the user sees when `job` ends with `failed` items: the count, the
-/// first refused path and its reason. A permanent local delete that the
-/// system refused for lack of permission offers to delete what is left
-/// with administrator rights (unless Pairee already has them); everything
-/// else shows the reason.
+/// first refused path and its reason. A permanent local delete, copy or
+/// move that the system refused for lack of permission offers to repeat
+/// what is left with administrator rights (unless Pairee already has
+/// them); everything else shows the reason.
 pub fn failure_popup(job: &TransferJob, failed: &[FailedFile]) -> Option<PopupType> {
     let message = failure_message(job.operation, failed)?;
+    let retry = match job.operation {
+        TransferOperation::Delete => delete_retry(job, failed, &message),
+        TransferOperation::Copy | TransferOperation::Move => transfer_retry(job, failed, &message),
+        _ => None,
+    };
+    Some(match retry {
+        Some(retry) => PopupType::ConfirmRetryAsAdmin(retry),
+        None => PopupType::error(message),
+    })
+}
+
+/// The elevated retry of a refused permanent delete: the sources still
+/// there, each deleted whole by the elevated helper.
+fn delete_retry(
+    job: &TransferJob,
+    failed: &[FailedFile],
+    message: &str,
+) -> Option<ConfirmRetryAsAdmin> {
     if !may_retry_as_admin(job, failed) {
-        return Some(PopupType::error(message));
+        return None;
     }
-    // The sources still there: the elevated helper deletes each whole.
     let paths: Vec<PathBuf> = job
         .sources
         .iter()
         .filter(|p| crate::fs::stamp::entry_exists(p))
         .cloned()
         .collect();
-    if paths.is_empty() {
-        return Some(PopupType::error(message));
-    }
-    Some(PopupType::ConfirmRetryAsAdmin(ConfirmRetryAsAdmin {
+    (!paths.is_empty()).then(|| ConfirmRetryAsAdmin {
         paths,
-        op_kind: AdminOpKind::Delete { reason: message },
-    }))
+        op_kind: AdminOpKind::Delete {
+            reason: message.to_string(),
+        },
+    })
+}
+
+/// The elevated retry of a local copy or move: each file the system
+/// refused, copied (or moved) by the elevated helper to where it was
+/// going. Files that failed for other reasons are not repeated, nor are
+/// sources this user may not read: root would copy them into the user's
+/// folders as files the user cannot read either.
+fn transfer_retry(
+    job: &TransferJob,
+    failed: &[FailedFile],
+    message: &str,
+) -> Option<ConfirmRetryAsAdmin> {
+    use crate::fs::archive::split_archive_path;
+    if job.remote.is_some() || crate::fs::is_elevated() {
+        return None;
+    }
+    let pairs: Vec<(PathBuf, PathBuf)> = failed
+        .iter()
+        .filter(|f| f.denied && !f.dst.as_os_str().is_empty())
+        // Archives are written by Pairee's own backends, not the helper.
+        .filter(|f| split_archive_path(&f.src).is_none() && split_archive_path(&f.dst).is_none())
+        .filter(|f| std::fs::File::open(&f.src).is_ok())
+        .map(|f| (f.src.clone(), f.dst.clone()))
+        .collect();
+    if pairs.is_empty() {
+        return None;
+    }
+    Some(ConfirmRetryAsAdmin {
+        paths: pairs.iter().map(|(src, _)| src.clone()).collect(),
+        op_kind: AdminOpKind::Transfer {
+            moving: job.operation == TransferOperation::Move,
+            pairs,
+            reason: message.to_string(),
+        },
+    })
 }
 
 /// "N items could not be deleted (transferred). First: path: reason",
-/// naming the first refused permission when there is one.
+/// naming the first refused permission when there is one, and the path
+/// that refused it (the destination when a copy could not be written).
 fn failure_message(operation: TransferOperation, failed: &[FailedFile]) -> Option<String> {
     let first = failed.iter().find(|f| f.denied).or(failed.first())?;
     let key = match operation {
@@ -209,7 +261,7 @@ fn failure_message(operation: TransferOperation, failed: &[FailedFile]) -> Optio
     Some(
         t(key)
             .replacen("{}", &failed.len().to_string(), 1)
-            .replacen("{}", &first.src.to_string_lossy(), 1)
+            .replacen("{}", &first.refused_path().to_string_lossy(), 1)
             .replacen("{}", &first.error, 1),
     )
 }

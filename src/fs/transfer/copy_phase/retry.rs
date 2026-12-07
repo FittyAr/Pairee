@@ -19,6 +19,8 @@ const MAX_BACKOFF_MS: u64 = 30_000;
 pub struct TransferOutcome {
     pub success: bool,
     pub last_error: String,
+    /// The last failure was the system refusing permission.
+    pub denied: bool,
     pub retries: u32,
     pub src_hash: Option<String>,
     pub dst_hash: Option<String>,
@@ -101,6 +103,7 @@ where
             Err(e) => {
                 outcome.retries += 1;
                 outcome.last_error = e.to_string();
+                outcome.denied = crate::fs::is_permission_denied(&e);
                 if is_permanent(&e) {
                     break;
                 }

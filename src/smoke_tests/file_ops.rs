@@ -220,3 +220,169 @@ fn a_refused_delete_says_why_and_offers_the_elevated_retry() {
     assert!(h.state.dialogs.is_empty());
     assert!(locked.join("victim").join("f.txt").exists());
 }
+
+/// A folder of the left panel made read-only (0555) for as long as it
+/// lives, as a folder of root's looks to a user; the left panel shows it.
+#[cfg(unix)]
+struct ReadOnly(std::path::PathBuf);
+
+#[cfg(unix)]
+impl ReadOnly {
+    fn enter(h: &mut Harness, name: &str, file: &str) -> Self {
+        use std::os::unix::fs::PermissionsExt;
+        h.write(&format!("work/left/{name}/{file}"), "x");
+        let folder = h.left().join(name);
+        h.reread().focus(name).keys("Enter");
+        h.wait_until("inside the folder", |h| {
+            h.names().contains(&file.to_string())
+        });
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+        crate::app::input_popup::confirm_dialogs::ELEVATED.take();
+        Self(folder)
+    }
+}
+
+#[cfg(unix)]
+impl Drop for ReadOnly {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+    }
+}
+
+/// The elevations asked for since the last call (tests never run sudo).
+#[cfg(unix)]
+fn elevated() -> Vec<crate::app::state::AdminOpKind> {
+    crate::app::input_popup::confirm_dialogs::ELEVATED.take()
+}
+
+/// QA-25: a rename the system refuses is repeated as administrator at
+/// once with "Request administrator rights: For modification" on, and
+/// offered (Enter repeats it) with it off. It was the other way round.
+#[cfg(unix)]
+#[test]
+fn a_refused_rename_is_elevated_as_the_setting_says() {
+    use crate::app::state::AdminOpKind;
+    if crate::fs::is_elevated() {
+        return;
+    }
+    for auto in [true, false] {
+        let mut h = Harness::builder()
+            .settings(|s| s.req_admin_modification = auto)
+            .build();
+        let locked = ReadOnly::enter(&mut h, "locked", "root.txt");
+        h.focus("root.txt").keys("@rename");
+        clear_field(&mut h, "root.txt".len());
+        h.text("renamed.txt").keys("Enter");
+        if !auto {
+            assert!(elevated().is_empty(), "asked first");
+            match h.state.dialogs.top() {
+                Some(PopupType::ConfirmRetryAsAdmin(_)) => {}
+                other => panic!("expected the elevated retry, got {other:?}"),
+            }
+            h.keys("Enter");
+        }
+        assert!(h.state.dialogs.is_empty(), "{:?}", h.state.dialogs.top());
+        match elevated().as_slice() {
+            [AdminOpKind::Rename { src, target }] => {
+                assert_eq!(src, &locked.0.join("root.txt"));
+                assert_eq!(target, &locked.0.join("renamed.txt"));
+            }
+            other => panic!("auto={auto}: expected one elevated rename, got {other:?}"),
+        }
+    }
+}
+
+/// QA-25: with "admin for modification" on, a refused permanent delete is
+/// repeated as administrator at once instead of being offered.
+#[cfg(unix)]
+#[test]
+fn a_refused_delete_is_elevated_at_once_with_admin_modification_on() {
+    use crate::app::state::AdminOpKind;
+    if crate::fs::is_elevated() {
+        return;
+    }
+    let mut h = Harness::builder()
+        .settings(|s| s.req_admin_modification = true)
+        .build();
+    let locked = ReadOnly::enter(&mut h, "locked", "root.txt");
+    h.focus("root.txt").keys("@delete Enter");
+    h.wait_until("the elevated delete", |h| {
+        h.state
+            .transfer
+            .as_ref()
+            .is_some_and(|t| !t.engine.queue.has_active())
+            && !crate::app::input_popup::confirm_dialogs::ELEVATED.with(|e| e.borrow().is_empty())
+    });
+    match elevated().as_slice() {
+        [AdminOpKind::Delete { reason }] => assert!(reason.contains("root.txt"), "{reason}"),
+        other => panic!("expected one elevated delete, got {other:?}"),
+    }
+    assert!(
+        !matches!(
+            h.state.dialogs.top(),
+            Some(PopupType::ConfirmRetryAsAdmin(_))
+        ),
+        "not asked"
+    );
+    assert!(locked.0.join("root.txt").exists());
+}
+
+/// QA-25: a copy (or move) into a folder the user may not write offers to
+/// repeat it as administrator, and the error names the destination that
+/// refused the file, not the source.
+#[cfg(unix)]
+#[test]
+fn a_refused_copy_names_the_destination_and_offers_the_elevated_retry() {
+    use crate::app::state::AdminOpKind;
+    use std::os::unix::fs::PermissionsExt;
+    if crate::fs::is_elevated() {
+        return;
+    }
+    for moving in [false, true] {
+        let mut h = Harness::new();
+        h.write("work/left/mine.txt", "data");
+        let target = h.right().join("root-only");
+        std::fs::create_dir(&target).unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let _restore = ReadOnly(target.clone());
+        h.keys("Tab").reread().focus("root-only").keys("Enter");
+        h.wait_until("inside root-only", |h| {
+            h.state.get_active_panel().current_path == target
+        });
+        h.keys("Tab").reread().focus("mine.txt");
+        h.keys(if moving { "@move Enter" } else { "@copy Enter" });
+        h.wait_until("the refusal", |h| {
+            matches!(
+                h.state.dialogs.top(),
+                Some(PopupType::ConfirmRetryAsAdmin(_) | PopupType::Error(_))
+            )
+        });
+        let Some(PopupType::ConfirmRetryAsAdmin(retry)) = h.state.dialogs.top() else {
+            panic!(
+                "expected the elevated retry, got {:?}",
+                h.state.dialogs.top()
+            );
+        };
+        let AdminOpKind::Transfer {
+            moving: was_move,
+            pairs,
+            reason,
+        } = &retry.op_kind
+        else {
+            panic!("not a transfer: {:?}", retry.op_kind);
+        };
+        assert_eq!(*was_move, moving);
+        let src = h.left().join("mine.txt");
+        let dst = target.join("mine.txt");
+        assert_eq!(pairs, &[(src.clone(), dst.clone())]);
+        assert!(reason.contains(&*dst.to_string_lossy()), "{reason}");
+        assert!(reason.contains("ermission denied"), "{reason}");
+        h.keys("Enter");
+        assert!(matches!(
+            elevated().as_slice(),
+            [AdminOpKind::Transfer { .. }]
+        ));
+        assert!(src.exists(), "nothing moved without the helper");
+    }
+}

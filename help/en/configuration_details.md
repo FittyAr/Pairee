@@ -40,7 +40,7 @@ This tab controls file processing, history recording, escalation permissions, an
 
 ### Permissions & Elevation
 * **Request admin modification:**
-  - *Description:* Automatically prompts for root/administrator privilege elevation (sudo/UAC) when writing or renaming system files.
+  - *Description:* An operation the system refuses for lack of permission (create folder, rename, permanent delete, copy, move) is retried at once with administrator rights (sudo/UAC). When off, Pairee asks first.
 * **Request admin reading:**
   - *Description:* A folder you may not read can be read as administrator: Pairee asks first, then `sudo` asks for your password (Linux and macOS; only `sudo` is needed). See *Reading folders as administrator* in the features guide.
 

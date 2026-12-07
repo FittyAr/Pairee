@@ -259,6 +259,7 @@ mod tests {
                 error: "boom".into(),
                 retries: 2,
                 denied: false,
+                at_destination: false,
             }],
             ..TransferResults::default()
         }

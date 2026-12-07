@@ -363,6 +363,20 @@ pub struct FailedFile {
     /// The system refused it for lack of permission: retrying with
     /// administrator rights may work.
     pub denied: bool,
+    /// The refusal came from the destination (`dst`), not from `src`.
+    pub at_destination: bool,
+}
+
+impl FailedFile {
+    /// The path the failure is about: the destination when it refused
+    /// the file, otherwise the source.
+    pub fn refused_path(&self) -> &std::path::Path {
+        if self.at_destination {
+            &self.dst
+        } else {
+            &self.src
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
