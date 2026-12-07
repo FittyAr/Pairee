@@ -14,6 +14,7 @@ pub mod helper;
 pub mod link;
 pub mod mkdir;
 pub mod multi_rename;
+pub mod print;
 pub mod rename;
 pub mod transfer;
 pub mod undo;
@@ -59,6 +60,7 @@ pub fn handle_fs_action(
         Action::WipeFile => wipe::handle(state, context),
         Action::CreateLink => link::handle(state),
         Action::FileAttributes => attributes::handle(state),
+        Action::PrintFile => print::handle(state),
         Action::ApplyCommand => apply::handle(state),
         Action::DescribeFile => describe::handle(state),
         Action::ArchiveCommands => archive_cmd::handle(state),

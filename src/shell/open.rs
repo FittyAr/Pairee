@@ -21,13 +21,21 @@ pub fn open_with_system_handler(path: &Path) {
 
 #[cfg(windows)]
 fn open_blocking(path: &Path) -> std::io::Result<()> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    shell_execute(path, "open", SW_SHOWNORMAL)
+        .map_err(|code| std::io::Error::other(format!("ShellExecuteW failed with code {code}")))
+}
+
+/// Runs the shell `verb` ("open", "print"...) of `path` with the program
+/// registered for it; the `ShellExecuteW` error code on failure.
+#[cfg(windows)]
+pub(super) fn shell_execute(path: &Path, verb: &str, show: i32) -> Result<(), usize> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
-    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
     let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain(Some(0)).collect() };
     let file = wide(path.as_os_str());
-    let verb = wide(std::ffi::OsStr::new("open"));
+    let verb = wide(std::ffi::OsStr::new(verb));
     // SAFETY: both strings are NUL-terminated UTF-16 buffers that outlive
     // the call; null hwnd / parameters / directory are documented as valid.
     let result = unsafe {
@@ -37,17 +45,13 @@ fn open_blocking(path: &Path) -> std::io::Result<()> {
             file.as_ptr(),
             std::ptr::null(),
             std::ptr::null(),
-            SW_SHOWNORMAL,
+            show,
         )
     };
     // Values <= 32 are error codes (documented HINSTANCE compatibility).
-    if result as usize > 32 {
-        Ok(())
-    } else {
-        Err(std::io::Error::other(format!(
-            "ShellExecuteW failed with code {}",
-            result as usize
-        )))
+    match result as usize {
+        code if code > 32 => Ok(()),
+        code => Err(code),
     }
 }
 

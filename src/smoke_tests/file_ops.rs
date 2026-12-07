@@ -55,6 +55,20 @@ fn make_nested_folders_then_undo() {
     h.wait_until("undo of X1", |h| !h.left().join("X1").exists());
 }
 
+/// QA-19: "Print file" is never silent: with only a folder under the
+/// cursor it says there is nothing to print.
+#[test]
+fn print_file_on_a_folder_says_why() {
+    let mut h = Harness::new();
+    std::fs::create_dir(h.left().join("dir")).unwrap();
+    h.reread().focus("dir").keys("@print_file");
+    match h.state.dialogs.top() {
+        Some(PopupType::Error(_)) => {}
+        other => panic!("expected an error, got {other:?}"),
+    }
+    assert!(!h.state.vfs_op.is_running());
+}
+
 /// QA-03: a folder that exists is reported as such, without offering to
 /// retry as administrator.
 #[test]
