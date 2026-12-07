@@ -5,7 +5,9 @@ use std::path::Path;
 use unicode_width::UnicodeWidthStr;
 
 /// Builds info panel lines for the currently highlighted entry.
-pub fn build_info_panel_lines(state: &AppState) -> Vec<String> {
+/// Lines of the file information window; `toggle_key`, the key that opens
+/// it, is named as closing it too.
+pub fn build_info_panel_lines(state: &AppState, toggle_key: Option<&str>) -> Vec<String> {
     let panel = state.get_active_panel();
     let labels: Vec<String> = INFO_LABELS.iter().map(|key| t(key)).collect();
     let width = labels.iter().map(|l| l.width()).max().unwrap_or(0);
@@ -55,7 +57,10 @@ pub fn build_info_panel_lines(state: &AppState) -> Vec<String> {
     lines.push(row(FOLDERS, total_dirs.to_string()));
     lines.push(row(TOTAL, format_file_size(total_size)));
     lines.push(String::new());
-    lines.push(t("info_panel_close"));
+    lines.push(match toggle_key {
+        Some(key) => t("info_panel_close_key").replace("{}", key),
+        None => t("info_panel_close"),
+    });
     lines
 }
 
@@ -140,7 +145,7 @@ mod tests {
     #[test]
     fn info_panel_labels_come_from_the_translations_and_align() {
         let state = AppState::new(PathBuf::from("."), PathBuf::from("."));
-        let lines = build_info_panel_lines(&state);
+        let lines = build_info_panel_lines(&state, None);
         let dir = lines
             .iter()
             .find(|l| l.contains(&t("info_panel_dir")))
@@ -165,7 +170,7 @@ mod tests {
         let panel = state.get_active_panel_mut();
         panel.entries = vec![entry("small", 48)];
         panel.cursor_index = 0;
-        let lines = build_info_panel_lines(&state);
+        let lines = build_info_panel_lines(&state, None);
         let total = lines
             .iter()
             .find(|l| l.contains(&t("info_panel_total")))
@@ -174,7 +179,7 @@ mod tests {
 
         let panel = state.get_active_panel_mut();
         panel.entries = vec![entry("big", 3 * 1_048_576)];
-        let lines = build_info_panel_lines(&state);
+        let lines = build_info_panel_lines(&state, None);
         assert!(lines.iter().any(|l| l.ends_with(" : 3.0 MiB")), "{lines:?}");
         assert!(
             !lines.iter().any(|l| l.contains("KB") || l.contains(" MB")),

@@ -101,6 +101,13 @@ impl KeybindingResolver {
             .filter(|action| is_global(*action))
     }
 
+    /// The panel action bound to exactly the single chord `key`, without
+    /// feeding it to the dispatcher (a dialog asks whether its own key was
+    /// pressed again).
+    pub fn single_action(&self, key: KeyEvent) -> Option<Action> {
+        self.panels.peek_single(key)
+    }
+
     /// The chord to show for `action` (a terminal-robust one when there is
     /// one), or `None` if unbound.
     pub fn key_for_action(&self, action: Action) -> Option<&str> {

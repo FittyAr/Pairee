@@ -4,6 +4,7 @@
 
 ### Improved
 
+- File information (`Ctrl+L` in Norton, `K` in Neovim, `i` in yazi): the key that opens the window closes it again, and its last line names that key with `Enter` / `Esc`.
 - Quick filter: the panel title shows it while it is on (`[quick: rep]`), and `Esc` in its prompt now clears it, also a filter kept earlier with `Enter`, instead of bringing back the previous one. It still dims the entries it does not match and lists its matches first, as the help now describes.
 - Panels: a tagged (and so measured) folder that holds no bytes, such as an empty one, keeps its `<DIR>` label in the size column and the status line instead of showing "0 B" like a file; a folder with content shows its computed size as before.
 - Panels: symbolic links are told apart as in Midnight Commander: `~` before a link to a folder, `@` before a link to a file and `!` before a broken link, which is also shown in the error color. Compressed tarballs under their short names (`.tgz`, `.tbz2`, `.txz`, `.tzst`...) and other archive types (`.lz`, `.lzma`, `.cab`, `.jar`) are colored as archives like `.zip` and `.7z`; a saved configuration with the previous default rule gets them too.

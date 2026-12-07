@@ -21,6 +21,15 @@ pub fn handle(state: &mut AppState, key: KeyEvent, _context: &mut AppContext) ->
     Ok(None)
 }
 
+/// Keys of the file information window (`Ctrl+L`): it closes like a
+/// message, and also with the key that opened it, so that key toggles it.
+fn handle_info_panel(state: &mut AppState, key: KeyEvent, context: &mut AppContext) -> KeyOutcome {
+    if context.resolver.single_action(key) == Some(crate::keybindings::Action::InfoPanel) {
+        return handle(state, KeyEvent::from(KeyCode::Esc), context);
+    }
+    handle(state, key, context)
+}
+
 /// Keys of the Compare folders results: the list keys (arrows, PgUp / PgDn,
 /// Home / End) move the cursor through the differences, Esc / Enter close.
 fn handle_compare_results(
@@ -107,7 +116,19 @@ macro_rules! message_dialog {
         }
     )*};
 }
-message_dialog!(ErrorMessage: resizable false, InfoMessage: resizable false, InfoPanel: resizable true);
+message_dialog!(ErrorMessage: resizable false, InfoMessage: resizable false);
+
+impl Dialog for InfoPanel {
+    fn key_handler(&self) -> KeyHandler {
+        handle_info_panel
+    }
+    fn closes_on_outside_click(&self) -> bool {
+        true
+    }
+    fn resizable(&self) -> bool {
+        true
+    }
+}
 
 impl Dialog for CompareFoldersResult {
     fn key_handler(&self) -> KeyHandler {

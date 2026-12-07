@@ -79,7 +79,8 @@ fn app_control_action(state: &mut AppState, action: &Action, context: &mut AppCo
             state.force_refresh_both_panels(context.config.settings.show_hidden);
         }
         Action::InfoPanel => {
-            let lines = build_info_panel_lines(state);
+            let key = context.resolver.key_for_action(Action::InfoPanel);
+            let lines = build_info_panel_lines(state, key);
             state.dialogs.replace(InfoPanel {
                 title: crate::config::localization::t("info_panel_title"),
                 lines,

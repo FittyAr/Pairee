@@ -25,6 +25,7 @@ En todas las vistas una marca antes del nombre dice qué es cada entrada, como e
 * **Alternar Panel Izquierdo/Derecho:** Muestra u oculta de manera individual el panel izquierdo o derecho para centrarse en una sola ruta de directorio.
 * **Alternar Ambos Paneles:** Oculta ambos paneles para inspeccionar la salida en consola de comandos en segundo plano o ejecuciones previas.
 * **Intercambiar Paneles:** Intercambia instantáneamente las rutas de los paneles izquierdo y derecho.
+* **Información de archivo** (*Panel de info.* en el menú Izquierda / Derecha; `Ctrl+L` en Norton, `K` en Neovim, `i` en yazi): una ventana con el nombre, tipo, tamaño, fecha y ruta de la entrada bajo el cursor y los totales de la carpeta. La misma tecla vuelve a cerrarla, igual que `Enter`, `Esc` o un clic fuera de ella.
 * **Historial de Navegación:** Muestra una lista de directorios visitados recientemente. Selecciona una fila y presiona `Enter` para saltar directamente a ella.
 * **Lista de Favoritos (Hotlist):** Marcadores personalizados para añadir, eliminar y seleccionar tus carpetas más visitadas.
 
