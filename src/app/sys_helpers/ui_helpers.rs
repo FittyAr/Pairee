@@ -103,19 +103,16 @@ pub fn build_tree_nodes(root: &Path, depth: usize, max_depth: usize) -> Vec<Tree
 
     if let Ok(read_dir) = std::fs::read_dir(root) {
         let mut entries: Vec<_> = read_dir.flatten().collect();
-        entries.sort_by_key(|e| {
-            let is_file = e.file_type().map(|ft| !ft.is_dir()).unwrap_or(false);
-            (is_file, e.file_name())
-        });
+        entries.sort_by_key(|e| e.file_name());
 
         for entry in entries {
             let path = entry.path();
             let name = entry.file_name().to_string_lossy().to_string();
-            // Skip hidden files/system dirs
-            if name.starts_with('.') {
+            // Folders only (a tree picks a folder), hidden ones left out.
+            let is_dir = path.is_dir();
+            if name.starts_with('.') || !is_dir {
                 continue;
             }
-            let is_dir = path.is_dir();
 
             nodes.push(TreeNode {
                 depth: depth + 1,

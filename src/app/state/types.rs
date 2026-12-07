@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -165,6 +165,23 @@ pub struct TreeNode {
     pub name: String,
     pub path: PathBuf,
     pub is_dir: bool,
+}
+
+impl TreeNode {
+    /// The `..` row at the top of a tree: choosing it shows the tree of
+    /// `parent`, the folder above the tree's root.
+    pub fn parent_row(parent: &Path) -> Self {
+        Self {
+            depth: 0,
+            name: "..".into(),
+            path: parent.to_path_buf(),
+            is_dir: true,
+        }
+    }
+
+    pub fn is_parent_row(&self) -> bool {
+        self.name == ".."
+    }
 }
 
 #[derive(Debug, Clone)]

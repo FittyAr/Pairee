@@ -26,7 +26,76 @@ fn tree_view_reads_its_folders_in_the_background() {
     let tree = h.state.dialogs.top_as::<TreeView>().expect("tree view");
     assert!(!tree.loading);
     let names: Vec<&str> = tree.nodes.iter().map(|n| n.name.as_str()).collect();
-    assert_eq!(names[1..], ["sub", "deep"]);
+    assert_eq!(names, ["..", "left", "sub", "deep"]);
+    assert_eq!(tree.cursor_idx, 1, "the cursor starts on the root");
+}
+
+/// The tree lists folders only, and goes up from its root: Backspace or
+/// Enter on `..` show the tree of the folder above, the cursor on the
+/// folder it came from.
+#[test]
+fn the_tree_lists_folders_and_goes_up() {
+    use crate::app::state::popup::TreeView;
+    let mut h = Harness::new();
+    h.mkdir("work/left/sub");
+    h.write("work/left/file.txt", "x");
+    h.write("work/left/sub/inner.txt", "x");
+    h.reread().keys("@tree_view");
+    h.settle();
+    let names = |h: &Harness| -> Vec<String> {
+        let tree = h.state.dialogs.top_as::<TreeView>().expect("tree view");
+        tree.nodes.iter().map(|n| n.name.clone()).collect()
+    };
+    assert_eq!(names(&h), ["..", "left", "sub"], "no files");
+
+    h.keys("Backspace");
+    h.settle();
+    let tree = h.state.dialogs.top_as::<TreeView>().expect("tree view");
+    assert_eq!(tree.root, h.root().join("work"));
+    assert_eq!(tree.nodes[tree.cursor_idx].path, h.left());
+    assert!(names(&h).contains(&"right".to_string()), "{:?}", names(&h));
+
+    let ups = tree.cursor_idx;
+    h.keys(&"Up ".repeat(ups)).keys("Enter");
+    h.settle();
+    let tree = h.state.dialogs.top_as::<TreeView>().expect("tree view");
+    assert_eq!(tree.root, h.root().to_path_buf(), "Enter on .. goes up");
+    assert_eq!(tree.nodes[tree.cursor_idx].path, h.root().join("work"));
+}
+
+/// F10 in the Copy dialog: a folder tree that can go above the
+/// destination; Enter fills the destination with the chosen folder.
+#[test]
+fn the_copy_dialog_tree_can_pick_a_folder_above_the_destination() {
+    use crate::app::state::popup::TreeView;
+    let mut h = Harness::new();
+    h.write("work/left/a.txt", "a");
+    h.mkdir("work/other");
+    h.reread().focus("a.txt").keys("@copy F10");
+    h.settle();
+    let tree = h.state.dialogs.top_as::<TreeView>().expect("tree view");
+    assert_eq!(tree.root, h.right());
+    h.keys("Backspace");
+    h.settle();
+    let tree = h.state.dialogs.top_as::<TreeView>().expect("tree view");
+    let other = tree
+        .nodes
+        .iter()
+        .position(|n| n.name == "other")
+        .expect("a sibling of the destination");
+    let up = other as i64 - tree.cursor_idx as i64;
+    let key = if up > 0 { "Down " } else { "Up " };
+    h.keys(&key.repeat(up.unsigned_abs() as usize))
+        .keys("Enter");
+    let prompt = h
+        .state
+        .dialogs
+        .top_as::<crate::app::state::CopyMovePromptState>()
+        .expect("back in the copy dialog");
+    assert_eq!(
+        prompt.input.text(),
+        h.root().join("work/other").to_string_lossy()
+    );
 }
 
 /// The user menu reads `usermenu.toml` when it opens.

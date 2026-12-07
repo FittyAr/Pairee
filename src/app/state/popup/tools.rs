@@ -77,6 +77,9 @@ pub struct FileAssociationsDialog {
 pub struct TreeView {
     /// The folder the tree starts at.
     pub root: PathBuf,
+    /// The folder the cursor goes to once the tree is read: the root, or
+    /// after going up the folder whose tree was shown.
+    pub select: PathBuf,
     pub nodes: Vec<TreeNode>,
     /// The nodes are still being read (`app::dialog_loads`).
     pub loading: bool,

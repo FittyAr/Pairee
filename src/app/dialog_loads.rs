@@ -9,7 +9,7 @@ use crate::app::state::popup::{InfoMessage, TreeView};
 use crate::app::state::types::{TreeNode, TreeViewCaller};
 use crate::app::state::{AppState, PopupType, Screen};
 use crate::config::localization::t;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// What a background read produced.
 #[derive(Debug)]
@@ -55,6 +55,7 @@ impl DialogLoads {
 pub fn open_tree(state: &mut AppState, root: PathBuf, caller: TreeViewCaller, push: bool) {
     let tree = TreeView {
         root: root.clone(),
+        select: root.clone(),
         nodes: Vec::new(),
         loading: true,
         cursor_idx: 0,
@@ -65,8 +66,37 @@ pub fn open_tree(state: &mut AppState, root: PathBuf, caller: TreeViewCaller, pu
     } else {
         state.dialogs.replace(tree);
     }
+    read_tree(state, root);
+}
+
+/// Shows the tree of the folder above the open tree's root (Backspace, or
+/// Enter on `..`), the cursor on the folder it showed until now.
+pub fn tree_up(state: &mut AppState) {
+    let Some(tree) = state.dialogs.top_mut_as::<TreeView>() else {
+        return;
+    };
+    let Some(parent) = tree.root.parent().map(Path::to_path_buf) else {
+        return;
+    };
+    tree.select = std::mem::replace(&mut tree.root, parent.clone());
+    tree.nodes.clear();
+    tree.loading = true;
+    tree.cursor_idx = 0;
+    read_tree(state, parent);
+}
+
+/// Reads the folders of the tree at `root` in the background: a `..` row
+/// when there is a folder above it, then `root` and its folders.
+fn read_tree(state: &mut AppState, root: PathBuf) {
     state.dialog_loads.job.start(move |_| {
-        let nodes = crate::app::sys_helpers::build_tree_nodes(&root, 0, TREE_DEPTH);
+        let mut nodes: Vec<TreeNode> = root
+            .parent()
+            .map(TreeNode::parent_row)
+            .into_iter()
+            .collect();
+        nodes.extend(crate::app::sys_helpers::build_tree_nodes(
+            &root, 0, TREE_DEPTH,
+        ));
         Loaded::Tree { root, nodes }
     });
 }
@@ -107,6 +137,10 @@ pub fn poll(state: &mut AppState) -> bool {
     match loaded {
         Loaded::Tree { root, nodes } => {
             if let Some(tree) = loading_tree(state, &root) {
+                tree.cursor_idx = nodes
+                    .iter()
+                    .position(|n| !n.is_parent_row() && n.path == tree.select)
+                    .unwrap_or(0);
                 tree.nodes = nodes;
                 tree.loading = false;
             }

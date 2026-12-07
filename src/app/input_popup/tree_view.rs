@@ -2,7 +2,7 @@ use crate::app::context::AppContext;
 use crate::app::list_nav::{ListKey, ListKeys, list_key};
 use crate::app::state::popup::TreeView;
 use crate::app::state::popup::{Dialog, KeyHandler};
-use crate::app::state::types::TreeViewCaller;
+use crate::app::state::types::{TreeNode, TreeViewCaller};
 use crate::app::state::{AppState, CopyMovePromptState};
 use crate::keybindings::Action;
 use crossterm::event::{KeyCode, KeyEvent};
@@ -20,6 +20,9 @@ pub fn handle(
     };
     match list_key(ListKeys::ARROWS, key.code, cursor_idx, nodes.len()) {
         ListKey::Moved => {}
+        ListKey::Other if key.code == KeyCode::Backspace => {
+            crate::app::dialog_loads::tree_up(state);
+        }
         ListKey::Close | ListKey::Other if matches!(key.code, KeyCode::Esc | KeyCode::F(10)) => {
             if let Some(caller) = take_caller(state) {
                 close(state, caller);
@@ -32,6 +35,10 @@ pub fn handle(
             else {
                 return Err(());
             };
+            if nodes.get(*cursor_idx).is_some_and(TreeNode::is_parent_row) {
+                crate::app::dialog_loads::tree_up(state);
+                return Ok(None);
+            }
             let Some(target) = nodes.get(*cursor_idx).map(|node| {
                 if node.is_dir {
                     node.path.clone()

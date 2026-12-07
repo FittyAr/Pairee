@@ -8,6 +8,7 @@
 - Self-update: the dialog shows each phase of the update (download in MB with a percentage even when the server sends no size, then checksum and signature verification, then install), and a failed check says why. Closing the dialog while an update runs no longer hides it: the update badge or "Check for updates" reopens it with its progress.
 - Text fields in every dialog: a proposed value (the Copy and Move destination, the name of a new archive or link, *Save as*, the text to find in the editor) opens selected, so the first character typed replaces it instead of being added to it; an arrow, `Home` or `End` keeps it and moves the cursor. The shell's line-editing keys work in every field, the viewer's search included: `Ctrl+A` selects all, `Ctrl+U` / `Ctrl+K` delete to the start / end, `Ctrl+W` the previous word, `Ctrl+Backspace` and `Alt+D` / `Ctrl+Delete` the previous / next word or path component.
 - Folder tree (`Alt+F10`, and `F10` in the Copy / Move dialog): it lists folders only, and goes up: `Backspace` or `Enter` on `..` show the tree of the folder above, up to the root, with the cursor on the folder it came from. A copy destination can now be picked outside the folder the tree opened at.
+- Folder tree (`Alt+F10`, and `F10` in the Copy / Move dialog): it lists folders only, and goes up: `Backspace` or `Enter` on `..` show the tree of the folder above, up to the root, with the cursor on the folder it came from. A copy destination can now be picked outside the folder the tree opened at.
 
 ### Changed
 
