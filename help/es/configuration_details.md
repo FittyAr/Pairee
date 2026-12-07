@@ -2,6 +2,8 @@
 
 Este manual proporciona una descripción exhaustiva de todas las opciones de configuración disponibles en el Diálogo de Configuración de Pairee (`F2 -> Opciones -> Configuración` o `Comandos -> Configuración`).
 
+Teclas: `Tab` pasa de la lista de pestañas a los ajustes y vuelve, `↑`/`↓` mueven, `Espacio` o `Enter` marcan una casilla o editan un valor, y `←`/`→` recorren un selector `< valor >` hacia atrás y hacia adelante. `F9` guarda, `Esc` cancela.
+
 > **Nota:** solo se ofrecen las opciones que tienen efecto. Las opciones de versiones anteriores que nunca hicieron nada (por ejemplo descripciones de archivos, formatos de nombre del panel de información, indicadores de compatibilidad del gestor de plugins, páginas de códigos del editor o el comando de editor externo) se eliminaron; si tu `config.toml` todavía las contiene, se ignoran.
 
 ---
@@ -31,7 +33,7 @@ Esta pestaña controla el procesamiento de archivos, el registro del historial, 
 
 ### Entorno y Registro
 * **Use Windows registered types (Usar tipos registrados de Windows):**
-  - *Descripción:* (Solo Windows) Consulta el registro del shell de Windows para determinar las asociaciones y descripciones por defecto.
+  - *Descripción:* (Solo Windows; no aparece en otros sistemas) Consulta el registro del shell de Windows para determinar las asociaciones y descripciones por defecto.
 * **Automatic update env variables (Actualizar variables de entorno automáticamente):**
   - *Descripción:* Recarga variables del sistema (como PATH) dinámicamente si se detectan cambios.
 

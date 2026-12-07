@@ -3,7 +3,7 @@
 use super::{CycleFormat, Label, Row, cycle, title_key, toggle};
 
 pub fn system() -> Vec<Row> {
-    vec![
+    let mut rows = vec![
         title_key("cfg_title_file_operations"),
         toggle!("sys_delete_recycle", delete_to_recycle_bin),
         toggle!("sys_trash_replaced", transfer.trash_replaced),
@@ -53,7 +53,17 @@ pub fn system() -> Vec<Row> {
         super::title_key("telemetry_section"),
         toggle!("telemetry_crash_reports", telemetry_crash_reports),
         toggle!("telemetry_usage_stats", telemetry_usage_stats),
-    ]
+    ];
+    // Registered file types exist only on Windows; elsewhere the box does nothing.
+    if !cfg!(windows) {
+        rows.retain(|row| {
+            !matches!(
+                row.setting().map(|s| &s.label),
+                Some(Label::Key("sys_windows_types"))
+            )
+        });
+    }
+    rows
 }
 
 pub fn panel() -> Vec<Row> {

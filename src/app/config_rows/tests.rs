@@ -161,3 +161,59 @@ fn mouse_rows_cycle_their_options() {
     activate(2, "int_double_click_ms", &mut s);
     assert_eq!(s.mouse_double_click_ms, 250);
 }
+
+/// The setting row whose label key is `key` on `tab`.
+fn setting(tab: usize, key: &str, settings: &ConfigDraft) -> Setting {
+    ctx_rows(tab, settings)
+        .iter()
+        .filter_map(Row::setting)
+        .find(|s| matches!(s.label, Label::Key(k) if k == key))
+        .unwrap_or_else(|| panic!("no row {key} on tab {tab}"))
+        .clone()
+}
+
+#[test]
+fn arrows_step_a_cycled_value_both_ways() {
+    let mut s = draft();
+    let mouse = setting(2, "int_mouse", &s);
+    let start = s.mouse;
+    assert!(mouse.step(&mut s, true));
+    let after = s.mouse;
+    assert_ne!(after, start);
+    assert!(mouse.step(&mut s, false));
+    assert_eq!(s.mouse, start, "← undoes →");
+    assert!(mouse.step(&mut s, false));
+    assert!(mouse.step(&mut s, true));
+    assert_eq!(s.mouse, start, "→ undoes ←, also across the wrap");
+
+    s.mouse_double_click_ms = 400;
+    let double_click = setting(2, "int_double_click_ms", &s);
+    double_click.step(&mut s, false);
+    assert_eq!(s.mouse_double_click_ms, 250);
+    double_click.step(&mut s, false);
+    assert_eq!(s.mouse_double_click_ms, 900, "wraps backwards");
+    s.mouse_double_click_ms = 300;
+    double_click.step(&mut s, false);
+    assert_eq!(
+        s.mouse_double_click_ms, 400,
+        "a value off the list moves on"
+    );
+}
+
+#[test]
+fn arrows_leave_other_rows_alone() {
+    let mut s = draft();
+    let toggle = setting(0, "feature_ssh", &s);
+    assert!(!toggle.step(&mut s, true));
+    assert!(s.ssh_enabled);
+}
+
+#[test]
+fn the_windows_types_box_is_offered_only_on_windows() {
+    let rows = ctx_rows(0, &draft());
+    let shown = rows
+        .iter()
+        .filter_map(Row::setting)
+        .any(|s| matches!(s.label, Label::Key("sys_windows_types")));
+    assert_eq!(shown, cfg!(windows));
+}

@@ -2,6 +2,8 @@
 
 This manual provides an exhaustive, field-by-field description of all interactive options available in Pairee's Setup Dialog (`F2 -> Options -> Configuration` or `Commands -> Configuration`).
 
+Keys: `Tab` switches between the tab list and the settings, `↑`/`↓` move, `Space` or `Enter` toggles a box or edits a value, and `←`/`→` step a `< value >` selector back and forth. `F9` saves, `Esc` cancels.
+
 > **Note:** only options that have an effect are offered. Options from older releases that never did anything (for example file descriptions, info panel name formats, plugin manager compatibility flags, editor code pages or the external editor command) were removed; if your `config.toml` still contains them they are ignored.
 
 ---
@@ -34,7 +36,7 @@ This tab controls file processing, history recording, escalation permissions, an
 
 ### Environment & Registry
 * **Use Windows registered types:**
-  - *Description:* (Windows only) Queries the system registry to load associations and descriptions.
+  - *Description:* (Windows only; not shown on other systems) Queries the system registry to load associations and descriptions.
 * **Automatic update env variables:**
   - *Description:* Updates terminal environment variables (like PATH) dynamically when modifications are made in the system.
 

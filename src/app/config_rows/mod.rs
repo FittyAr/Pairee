@@ -52,7 +52,8 @@ pub enum CycleFormat {
     Bracket,
 }
 
-/// What a setting row shows and does on Enter / Space.
+/// What a setting row shows and does on Enter / Space (and ← / → for a
+/// cycled value).
 #[derive(Clone, Copy)]
 pub enum Kind {
     /// `[x] label`; flips the flag.
@@ -156,6 +157,9 @@ pub fn tab_rows(tab: usize, ctx: &RowCtx) -> Vec<Row> {
     }
 }
 
+/// Longest cycle of values searched for the value before the current one.
+const MAX_CYCLE: usize = 64;
+
 /// What activating a setting row asks the dialog to do.
 pub enum Activation {
     /// The value changed in place.
@@ -183,6 +187,33 @@ impl Setting {
             }
         }
         Activation::Changed
+    }
+
+    /// ← / → on the row: the previous or next value of a cycled setting.
+    /// `false` for any other row. A cycle only knows the value after each
+    /// one, so the previous value is the one the cycle reaches just before
+    /// the current value comes round again; a value off the cycle (edited by
+    /// hand in the file) moves to the next one either way.
+    pub fn step(&self, settings: &mut ConfigDraft, forward: bool) -> bool {
+        let Kind::Cycle { show, next, .. } = self.kind else {
+            return false;
+        };
+        if forward {
+            next(settings);
+            return true;
+        }
+        let current = show(settings);
+        let mut probe = settings.clone();
+        for _ in 0..MAX_CYCLE {
+            let before = probe.clone();
+            next(&mut probe);
+            if show(&probe) == current {
+                *settings = before;
+                return true;
+            }
+        }
+        next(settings);
+        true
     }
 
     /// Enter while editing: store `text`.

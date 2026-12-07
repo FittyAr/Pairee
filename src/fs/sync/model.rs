@@ -37,8 +37,18 @@ impl SyncDirection {
 
     /// The next direction (cycling).
     pub fn next(self) -> Self {
+        self.cycle(true)
+    }
+
+    /// The next (`forward`) or previous direction, wrapping.
+    pub fn cycle(self, forward: bool) -> Self {
+        let len = Self::ALL.len();
         let i = Self::ALL.iter().position(|d| *d == self).unwrap_or(0);
-        Self::ALL[(i + 1) % Self::ALL.len()]
+        Self::ALL[if forward {
+            (i + 1) % len
+        } else {
+            (i + len - 1) % len
+        }]
     }
 }
 

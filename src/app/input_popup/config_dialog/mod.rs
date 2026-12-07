@@ -42,6 +42,16 @@ pub fn handle(
     match key.code {
         KeyCode::Esc => state.dialogs.clear(),
         KeyCode::Tab => dlg.focus_on_tabs = !dlg.focus_on_tabs,
+        // ← / → change a `< value >` row; elsewhere they move between the
+        // tabs and the rows.
+        KeyCode::Left | KeyCode::Right
+            if !dlg.focus_on_tabs
+                && rows
+                    .get(dlg.cursor_idx)
+                    .and_then(Row::setting)
+                    .is_some_and(|setting| {
+                        setting.step(&mut dlg.draft, key.code == KeyCode::Right)
+                    }) => {}
         KeyCode::BackTab | KeyCode::Left => dlg.focus_on_tabs = true,
         KeyCode::Right => dlg.focus_on_tabs = false,
         KeyCode::Up | KeyCode::Down if dlg.focus_on_tabs => {

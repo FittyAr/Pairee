@@ -86,8 +86,8 @@ impl SyncDialog {
     }
 
     /// Changes the direction; in the review the default actions follow it.
-    pub fn cycle_direction(&mut self) {
-        self.options.direction = self.options.direction.next();
+    pub fn cycle_direction(&mut self, forward: bool) {
+        self.options.direction = self.options.direction.cycle(forward);
         if let Some(review) = &mut self.review {
             apply_direction(&mut review.items, self.options.direction);
         }

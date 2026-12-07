@@ -134,3 +134,21 @@ async fn nothing_to_apply_says_so() {
     press(&mut state, &mut context, KeyCode::Enter);
     assert!(matches!(state.dialogs.top(), Some(PopupType::Info(_))));
 }
+
+#[tokio::test]
+async fn arrows_change_the_direction_and_enter_compares() {
+    let (l, r) = two_trees();
+    let mut state = AppState::new(l.path().to_path_buf(), r.path().to_path_buf());
+    let mut context = AppContext::new(AppConfig::default());
+    crate::app::sync::open_dialog(&mut state, &context);
+    press(&mut state, &mut context, KeyCode::Left);
+    assert_eq!(dialog(&state).options.direction, SyncDirection::Mirror);
+    press(&mut state, &mut context, KeyCode::Right);
+    press(&mut state, &mut context, KeyCode::Right);
+    assert_eq!(dialog(&state).options.direction, SyncDirection::RightToLeft);
+    // Enter on the Direction row runs the comparison; it does not cycle.
+    press(&mut state, &mut context, KeyCode::Enter);
+    finish_scan(&mut state).await;
+    assert_eq!(dialog(&state).options.direction, SyncDirection::RightToLeft);
+    assert!(dialog(&state).review.is_some());
+}

@@ -103,6 +103,18 @@ impl HashAlgorithm {
             HashAlgorithm::Sha256 => HashAlgorithm::Blake3,
         }
     }
+
+    /// The next (`forward`) or previous algorithm in that order.
+    pub fn cycle(self, forward: bool) -> Self {
+        if forward {
+            return self.next();
+        }
+        let mut previous = self;
+        while previous.next() != self {
+            previous = previous.next();
+        }
+        previous
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

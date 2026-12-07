@@ -30,16 +30,15 @@ fn handle_options(
     let Some(prompt) = state.dialogs.top_mut_as::<DupeOptionsPrompt>() else {
         return Err(());
     };
+    // The form swallows ← / → on option rows: the selector takes them first.
+    if prompt.cursor_idx == ROW_ALGORITHM && matches!(key.code, KeyCode::Left | KeyCode::Right) {
+        prompt.algorithm = prompt.algorithm.cycle(key.code == KeyCode::Right);
+        return Ok(None);
+    }
     let field = (prompt.cursor_idx == 0).then_some(&mut prompt.min_size);
     match DUPE_OPTIONS_FORM.handle(&mut prompt.cursor_idx, field, &key) {
         FormKey::Toggle(ROW_ALGORITHM) => prompt.algorithm = prompt.algorithm.next(),
         FormKey::Toggle(ROW_FOLLOW_LINKS) => prompt.follow_links = !prompt.follow_links,
-        FormKey::Other
-            if prompt.cursor_idx == ROW_ALGORITHM
-                && matches!(key.code, KeyCode::Left | KeyCode::Right) =>
-        {
-            prompt.algorithm = prompt.algorithm.next();
-        }
         FormKey::Activate(BUTTON_CANCEL) | FormKey::Cancel => state.dialogs.clear(),
         FormKey::Activate(_) => start(state),
         FormKey::Toggle(_) | FormKey::Handled | FormKey::Other => {}

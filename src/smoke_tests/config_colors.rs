@@ -49,3 +49,32 @@ fn color_dialogs_open_over_the_configuration_and_update_its_draft() {
             .is_some()
     );
 }
+
+#[test]
+fn left_and_right_change_a_selector_and_keep_the_focus_on_the_rows() {
+    use crate::config::settings::MouseMode;
+    let mut h = Harness::new();
+    // Interface tab, Mouse row (after its title and the clock box).
+    let config = ConfigurationDialogState::new(&h.ctx.config, 2, 2, false);
+    h.state.dialogs.replace(config);
+    let dialog = |h: &Harness| {
+        h.state
+            .dialogs
+            .top_as::<ConfigurationDialogState>()
+            .expect("configuration")
+            .clone()
+    };
+    assert_eq!(dialog(&h).draft.mouse, MouseMode::Auto);
+    h.keys("Right");
+    assert_eq!(dialog(&h).draft.mouse, MouseMode::On);
+    h.keys("Left Left");
+    assert_eq!(
+        dialog(&h).draft.mouse,
+        MouseMode::Off,
+        "← goes back and wraps"
+    );
+    assert!(!dialog(&h).focus_on_tabs);
+    // On a box ← still moves to the tabs.
+    h.keys("Up Left");
+    assert!(dialog(&h).focus_on_tabs);
+}

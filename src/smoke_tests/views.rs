@@ -213,6 +213,21 @@ fn duplicate_finder_marks_and_deletes_copies() {
         h.state.dialogs.top(),
         Some(PopupType::DupeOptionsPrompt(_))
     ));
+    // ← / → step the hash algorithm both ways.
+    let algorithm = |h: &Harness| {
+        h.state
+            .dialogs
+            .top_as::<DupeOptionsPrompt>()
+            .unwrap()
+            .algorithm
+    };
+    let first = algorithm(&h);
+    h.keys("Down Right");
+    assert_eq!(algorithm(&h), first.next());
+    h.keys("Left Left");
+    assert_eq!(algorithm(&h).next(), first, "← goes back");
+    h.keys("Right Up");
+    assert_eq!(algorithm(&h), first);
     // The follow-links checkbox toggles (on and off again).
     h.keys("Down Down Space");
     let prompt = h.state.dialogs.top_as::<DupeOptionsPrompt>().unwrap();

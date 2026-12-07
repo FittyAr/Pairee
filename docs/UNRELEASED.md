@@ -4,6 +4,7 @@
 
 ### Improved
 
+- `< value >` selectors change with `←` and `→` as well as `Space`: every one of the Settings dialog (Mouse, keymap preset, theme, language, sizes...), the direction of *Synchronize folders* and the hash of *Find duplicates*. `→` steps forward and `←` back. In *Synchronize folders*, `Enter` on an option row now starts the comparison, as in the other dialogs, instead of changing it.
 - Self-update: the dialog shows each phase of the update (download in MB with a percentage even when the server sends no size, then checksum and signature verification, then install), and a failed check says why. Closing the dialog while an update runs no longer hides it: the update badge or "Check for updates" reopens it with its progress.
 
 ### Changed
@@ -46,3 +47,4 @@
 - Administrator mode for modification: every operation the system refuses for lack of permission behaves the same way. With *Request administrator rights: For modification* on, a refused rename, permanent delete, copy or move is retried with administrator rights at once (rename used to fail with a plain error, and only with the setting off was it offered); with it off, Pairee asks first. Copy and move can now be retried as administrator at all (only the refused files), and their error names the destination that refused the file instead of the source.
 - Menus and dialogs: an `&` that is part of a text is shown as written, so the Settings tab reads *Language & Plugins*, and the hotkey marker no longer shows in *Edit user menu* (F2) or in the drive selector title (*Select Drive (Left)*).
 - Files › Redo and its confirmation name the operation that will be done again (*Redo: Send to trash «a.txt»*), not the undo it reverses (*Restore from trash*).
+- Settings › System: *Use Windows registered types* is shown only on Windows, where it has an effect, and the dialog no longer shows the "* Unimplemented/Future feature" legend, which no setting used.

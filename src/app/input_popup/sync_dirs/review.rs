@@ -37,7 +37,7 @@ pub(super) fn handle(state: &mut AppState, key: KeyEvent, context: &AppContext) 
 /// Per-item keys (and the review-wide toggles).
 fn item_key(dialog: &mut SyncDialog, code: KeyCode) {
     if code == KeyCode::Tab {
-        dialog.cycle_direction();
+        dialog.cycle_direction(true);
         return;
     }
     let Some(review) = dialog.review.as_mut() else {
