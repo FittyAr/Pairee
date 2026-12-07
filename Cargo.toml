@@ -57,10 +57,10 @@ shlex = "2.0"
 ansi-to-tui = "8.0"
 # Text only: no clipboard images (their image-data feature pulls in image codecs).
 arboard = { version = "3.6.1", default-features = false }
-sevenz-rust2 = "0.24"
+sevenz-rust2 = "0.27"
 # tar.bz2 / tar.xz: pure-Rust decoders (static musl builds keep working).
 bzip2 = "0.6.1"
-lzma-rust2 = { version = "0.23", default-features = false, features = ["std", "xz", "encoder"] }
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz", "encoder"] }
 nucleo-matcher = "0.3.1"
 # Line diffs of two files (Compare files).
 similar = "3.2.0"
@@ -82,7 +82,7 @@ notify = "8.2"
 # Remote backends (src/fs/remote): FTP/FTPS over rustls (ring), S3 request
 # signing (sans-IO, sent with reqwest), WebDAV PROPFIND parsing, URLs and
 # the streamed request bodies of uploads.
-suppaftp = { version = "12.2.0", features = ["rustls-ring"] }
+suppaftp = { version = "13.0.0", features = ["rustls-ring"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7.1"
 rusty-s3 = "0.12.0"
@@ -123,10 +123,10 @@ assert_cmd = "2.2"
 # In-process servers the remote backends run their Vfs contract tests
 # against (src/fs/remote/tests): WebDAV, S3 (checks request signatures)
 # and FTP, all serving temporary folders.
-dav-server = { version = "0.11", default-features = false, features = ["localfs"] }
+dav-server = { version = "0.12", default-features = false, features = ["localfs"] }
 s3s = "0.17"
 s3s-fs = "0.17"
-libunftp = { version = "0.23", default-features = false, features = ["ring"] }
+libunftp = { version = "0.25", default-features = false, features = ["ring"] }
 unftp-sbe-fs = "0.4"
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio", "server", "http1"] }
