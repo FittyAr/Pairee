@@ -5,14 +5,16 @@ use super::listing::{child_suffix, normalize};
 use crate::fs::FileEntry;
 use std::path::Path;
 
-/// Applies the permanent glob mask and the quick-filter partition.
+/// Applies the permanent glob mask and the quick-filter partition. The mask
+/// filters files only: folders stay listed so the panel can still be
+/// navigated while it is set.
 pub fn apply_masks(
     mut entries: Vec<FileEntry>,
     filter_mask: Option<&str>,
     quick_filter_mask: Option<&str>,
 ) -> Vec<FileEntry> {
     if let Some(mask) = filter_mask.filter(|m| !m.is_empty()) {
-        entries.retain(|e| e.name == ".." || crate::app::state::glob::glob_matches(mask, &e.name));
+        entries.retain(|e| e.is_dir || crate::app::state::glob::glob_matches(mask, &e.name));
     }
     match quick_filter_mask.filter(|m| !m.is_empty()) {
         Some(qmask) => partition_entries_by_mask(entries, qmask),

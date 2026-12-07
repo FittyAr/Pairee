@@ -18,7 +18,7 @@ use ratatui::{
 };
 
 use brief::render_brief;
-use helpers::{build_panel_title, entry_size_text, format_file_size, free_space_text};
+use helpers::{entry_size_text, fit_panel_title, format_file_size, free_space_text};
 use list_ctx::ListCtx;
 use table_view::render_table;
 
@@ -56,7 +56,8 @@ pub fn render_panel(
         theme.ui.muted
     };
 
-    let title = build_panel_title(panel, settings);
+    // Inside the corners of the top border.
+    let title = fit_panel_title(panel, settings, usize::from(area.width.saturating_sub(2)));
 
     // ── Count optional footer rows ────────────────────────────────────────────
     let show_status = settings.show_status_line;

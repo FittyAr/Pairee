@@ -2,10 +2,19 @@ use crate::app::state::{PanelState, PanelViewMode};
 use crate::config::localization::t;
 use crate::config::settings::Settings;
 use crate::fs::FileEntry;
-use crate::ui::text_width::truncate_to_width;
+use crate::ui::text_width::{display_width, shorten_left, truncate_to_width};
 use std::time::SystemTime;
 
+/// The whole panel title (path, badges, view mode and sort letter).
+#[cfg(test)]
 pub(crate) fn build_panel_title(panel: &PanelState, settings: &Settings) -> String {
+    fit_panel_title(panel, settings, usize::MAX)
+}
+
+/// The panel title in at most `width` columns where possible: a long path
+/// is cut from the left so the badges after it (server, git branch, panel
+/// filter, view mode, loading) stay visible.
+pub(crate) fn fit_panel_title(panel: &PanelState, settings: &Settings, width: usize) -> String {
     let mode_label = match panel.view_mode {
         PanelViewMode::Brief => t("panel_mode_brief"),
         PanelViewMode::Medium => t("panel_mode_medium"),
@@ -49,6 +58,13 @@ pub(crate) fn build_panel_title(panel: &PanelState, settings: &Settings) -> Stri
         String::new()
     };
 
+    // The panel filter persists across folders, so the title always says
+    // when it hides files.
+    let filter = match panel.filter_mask.as_deref().filter(|m| !m.is_empty()) {
+        Some(mask) => format!(" {}", t("panel_filter_badge").replace("{}", mask)),
+        None => String::new(),
+    };
+
     let found = panel.branch_progress().filter(|_| panel.is_loading());
     let loading = if let Some(status) = panel.restore_status() {
         use crate::app::state::restore_check::RestoreStatus;
@@ -72,16 +88,12 @@ pub(crate) fn build_panel_title(panel: &PanelState, settings: &Settings) -> Stri
         String::new()
     };
 
-    format!(
-        " {}{}{}{} [{}{}]{} ",
-        panel.path_text(),
-        remote_suffix,
-        git_suffix,
-        branch,
-        mode_label,
-        sort_letter,
-        loading,
-    )
+    let badges = format!(
+        "{}{}{}{} [{}{}]{} ",
+        remote_suffix, git_suffix, branch, filter, mode_label, sort_letter, loading,
+    );
+    let room = width.saturating_sub(display_width(&badges) + 1);
+    format!(" {}{}", shorten_left(&panel.path_text(), room), badges)
 }
 
 /// The shown entries: from `peek` when a file drag scrolled the view (see
@@ -225,6 +237,33 @@ mod tests {
         settings.git_enabled = false;
         let title_disabled = build_panel_title(&panel, &settings);
         assert!(!title_disabled.contains("[git:"));
+    }
+
+    #[test]
+    fn title_shows_the_panel_filter_while_it_is_set() {
+        let mut panel = PanelState::new(PathBuf::from("/test/pics"));
+        let settings = Settings::default();
+        assert!(!build_panel_title(&panel, &settings).contains("*.jpg"));
+
+        panel.filter_mask = Some("*.jpg".to_string());
+        let title = build_panel_title(&panel, &settings);
+        let badge = t("panel_filter_badge").replace("{}", "*.jpg");
+        assert!(title.contains(&badge), "{title}");
+    }
+
+    #[test]
+    fn a_long_path_gives_way_to_the_title_badges() {
+        let mut panel = PanelState::new(PathBuf::from("/a/very/long/path/to/some/pictures"));
+        panel.filter_mask = Some("*.jpg".to_string());
+        let settings = Settings::default();
+        let title = fit_panel_title(&panel, &settings, 40);
+        assert_eq!(display_width(&title), 40, "{title}");
+        assert!(title.starts_with(" …"), "{title}");
+        assert!(title.contains("/pictures"), "{title}");
+        assert!(title.contains("*.jpg"), "{title}");
+        // A title that fits is left alone.
+        let wide = fit_panel_title(&panel, &settings, 200);
+        assert_eq!(wide, build_panel_title(&panel, &settings));
     }
 
     #[test]

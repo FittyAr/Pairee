@@ -1,5 +1,5 @@
 use super::apply_listing;
-use super::filter::{git_pathspec_for, partition_entries_by_mask, skip_auto_update};
+use super::filter::{apply_masks, git_pathspec_for, partition_entries_by_mask, skip_auto_update};
 use super::listing::PanelListing;
 use crate::app::state::{ActivePanel, AppState, PanelState};
 use crate::fs::FileEntry;
@@ -55,6 +55,20 @@ fn partition_keeps_dotdot_then_matches() {
     let partitioned = partition_entries_by_mask(entries, "rust");
     let got: Vec<_> = partitioned.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(got, ["..", "rust_code.rs", "rust_dir", "other_file.txt"]);
+}
+
+#[test]
+fn panel_mask_hides_files_but_keeps_folders() {
+    let root = PathBuf::from("/pics");
+    let entries = vec![
+        entry("..", &root, true),
+        entry("holidays", &root, true),
+        entry("a.jpg", &root, false),
+        entry("notes.txt", &root, false),
+    ];
+    let filtered = apply_masks(entries, Some("*.jpg"), None);
+    let got: Vec<_> = filtered.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(got, ["..", "holidays", "a.jpg"]);
 }
 
 #[test]

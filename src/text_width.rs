@@ -56,6 +56,17 @@ pub fn truncate_to_width(s: &str, max_width: usize) -> String {
     out
 }
 
+/// `text` cut from the left to `max` columns, with `…` in front when cut
+/// (the end of a long path is the part that tells folders apart).
+pub fn shorten_left(text: &str, max: usize) -> String {
+    let width = display_width(text);
+    if width <= max {
+        return text.to_string();
+    }
+    let keep = max.saturating_sub(1);
+    format!("…{}", skip_columns(text, width - keep))
+}
+
 /// Suffix of `s` after the first `cols` display columns (horizontal
 /// scrolling). A wide grapheme cut by the boundary is dropped whole.
 pub fn skip_columns(s: &str, cols: usize) -> &str {
@@ -117,6 +128,12 @@ pub fn expand_tabs(s: &str, tab_size: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_prompts_keep_their_end() {
+        assert_eq!(shorten_left("/very/long/path>", 8), "…g/path>");
+        assert_eq!(shorten_left("short>", 8), "short>");
+    }
 
     #[test]
     fn expand_tabs_aligns_to_tab_stops() {

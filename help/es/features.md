@@ -59,7 +59,7 @@ Las operaciones de archivo en Pairee son asíncronas, procesándose en una cola 
 * Utiliza la tecla `+` (Teclado numérico) para marcar un grupo de archivos según un patrón de máscara (ej. `*.rs` o `temp_*`).
 * Utiliza la tecla `-` (Teclado numérico) para desmarcar archivos que coincidan con el patrón.
 * Utiliza la tecla `*` (Teclado numérico) para invertir la selección del panel activo.
-* **Filtro del Panel:** Aplica un filtro comodín activo (ej. `*.rs`) para restringir los elementos visibles en el listado del panel actual.
+* **Filtro del Panel:** Aplica un filtro comodín activo (ej. `*.rs`) para restringir los archivos visibles en el panel actual. Las carpetas siguen visibles para poder navegar, el filtro se mantiene en todas las carpetas que abra el panel (y en la sesión guardada) y el título del panel lo muestra, ej. `[filtro: *.rs]`. Aplica una máscara vacía para volver a ver todo.
 
 ### 2.2 Copiar y Mover/Renombrar
 * **Procesamiento en Segundo Plano:** Las tareas de copia y movimiento se ejecutan de forma asíncrona, mostrando barras de progreso en tiempo real, bytes transferidos, nombres de archivos y porcentajes.

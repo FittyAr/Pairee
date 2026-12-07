@@ -7,7 +7,7 @@ use crate::app::state::AppState;
 use crate::app::state::file_clipboard::ClipMode;
 use crate::config::localization::t;
 use crate::ui::popup::kit::FieldView;
-use crate::ui::text_width::{display_width, skip_columns};
+use crate::ui::text_width::{display_width, shorten_left};
 use ratatui::{
     Frame,
     layout::Rect,
@@ -19,8 +19,6 @@ use ratatui::{
 /// The prompt never takes more than this share (1/N) of the line while the
 /// line is in use, so the text always has room.
 const PROMPT_SHARE: usize = 2;
-
-const ELLIPSIS: &str = "…";
 
 pub fn render_cli(f: &mut Frame, area: Rect, state: &AppState, context: &AppContext) {
     let theme = &context.theme();
@@ -77,26 +75,4 @@ fn prompt(state: &AppState) -> String {
         "{screen_indicator}{clipboard_indicator}{}{prompt_symbol}",
         state.get_active_panel().path_text()
     )
-}
-
-/// `text` cut from the left to `max` columns, with `…` in front when cut
-/// (the end of a long path is the part that tells folders apart).
-fn shorten_left(text: &str, max: usize) -> String {
-    let width = display_width(text);
-    if width <= max {
-        return text.to_string();
-    }
-    let keep = max.saturating_sub(display_width(ELLIPSIS));
-    format!("{ELLIPSIS}{}", skip_columns(text, width - keep))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn long_prompts_keep_their_end() {
-        assert_eq!(shorten_left("/very/long/path>", 8), "…g/path>");
-        assert_eq!(shorten_left("short>", 8), "short>");
-    }
 }

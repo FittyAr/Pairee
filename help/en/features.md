@@ -59,7 +59,7 @@ File operations in Pairee are asynchronous, running on a background worker queue
 * Use `+` (Keypad) to tag files using wildcard patterns (e.g. `*.rs` or `temp_*`).
 * Use `-` (Keypad) to untag files using wildcard patterns.
 * Use `*` (Keypad) to invert the selection state of the entire panel.
-* **File Panel Filter:** Apply an active glob filter (e.g., `*.rs`) to restrict visible items in the current panel list.
+* **File Panel Filter:** Apply an active glob filter (e.g., `*.rs`) to restrict the files shown in the current panel. Folders stay visible so you can keep navigating, the filter stays on in every folder the panel opens (and in the saved session), and the panel title shows it, e.g. `[filter: *.rs]`. Apply an empty mask to show everything again.
 
 ### 2.2 Copy & Move/Rename
 * **Background Processing:** Both copy and move tasks run asynchronously, showing real-time progress bars, byte transfer counts, file names, and percentages.

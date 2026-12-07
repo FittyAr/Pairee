@@ -95,3 +95,29 @@ fn quick_filter_brings_matches_first_and_esc_restores() {
         );
     }
 }
+
+#[test]
+fn panel_filter_keeps_folders_and_shows_in_the_title() {
+    let mut h = sandbox_with_tree("norton");
+    h.write("work/left/docs/inner/notes.log", "n");
+    h.reread();
+    h.keys("@file_panel_filter").text("*.txt").keys("Enter");
+    // Files outside the mask go, folders stay so the panel can be walked.
+    assert_eq!(listed(&h), ["docs", "alpha.txt"]);
+    let badge = crate::config::localization::t("panel_filter_badge").replace("{}", "*.txt");
+    h.assert_screen(&badge);
+    // The filter belongs to the panel: it follows into other folders and
+    // the title keeps saying so.
+    h.focus("docs").keys("Enter");
+    h.focus("inner").keys("Enter");
+    assert_eq!(listed(&h), ["deep.txt"]);
+    h.assert_screen(&badge);
+    // An empty mask clears it.
+    h.keys("@file_panel_filter");
+    for _ in 0.."*.txt".len() {
+        h.keys("Backspace");
+    }
+    h.keys("Enter");
+    assert_eq!(listed(&h), ["deep.txt", "notes.log"]);
+    h.assert_no_screen(&badge);
+}
