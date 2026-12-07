@@ -136,6 +136,11 @@ const USER_MENU_TEMPLATE: &str = r#"# Pairee User Custom Commands Menu
 # "2" = "git status"
 # "3" = "echo 'Hello World!'"
 # "4" = "systemctl status docker"
+#
+# Your commands are listed first, then the built-in entries (Refresh, Swap
+# panels, Git...); a command with the key of a built-in entry replaces it.
+# To list only your commands, put this line at the top of the file:
+# show_defaults = false
 "#;
 
 /// Opens `usermenu.toml` in the editor, creating it from the template.

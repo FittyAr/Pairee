@@ -284,6 +284,21 @@ Todos los cambios se guardan automáticamente en tu archivo de configuración `a
 
 ---
 
+## 📋 Menú de usuario (usermenu.toml)
+
+El menú de usuario (`F2` en Norton) muestra tus propios comandos, después las entradas incorporadas (refrescar, mostrar archivos ocultos, intercambiar paneles, lista de tareas, Git, nueva carpeta, pestañas, filtro rápido, ayuda) y *Editar menú de usuario*, que abre `usermenu.toml` en la carpeta de configuración (creado desde una plantilla comentada la primera vez). Cada comando tiene una tecla que lo ejecuta desde el menú; `{f}` es el archivo bajo el cursor y `{p}` su ruta completa, ambos entrecomillados para el shell:
+
+```toml
+# show_defaults = false   # sólo tus comandos (debe ir primero)
+[commands]
+"1" = "cargo build"
+"G" = "git log --oneline {f}"
+```
+
+Un comando con la tecla de una entrada incorporada la reemplaza. Agregar comandos conserva las entradas incorporadas; `show_defaults = false` al principio del archivo las oculta.
+
+---
+
 ## ⚙️ Archivo de Configuración (settings.toml)
 
 Algunos parámetros avanzados se pueden configurar directamente dentro del archivo `settings.toml` (ubicado en tu directorio de configuración):

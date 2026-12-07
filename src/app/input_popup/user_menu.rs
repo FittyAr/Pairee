@@ -13,7 +13,9 @@ pub fn open(state: &mut AppState) {
     });
 }
 
-/// The menu shown while `usermenu.toml` defines no commands: key, label, action.
+/// The built-in entries: key, label, action. They follow the commands of
+/// `usermenu.toml` unless it says `show_defaults = false`; a command with
+/// the same key replaces the entry.
 const DEFAULT_ITEMS: [(&str, &str, Action); 11] = [
     ("1", "user_cmd_refresh", Action::Refresh),
     ("2", "user_cmd_toggle_hidden", Action::ToggleHidden),
@@ -29,21 +31,28 @@ const DEFAULT_ITEMS: [(&str, &str, Action); 11] = [
 ];
 
 fn get_user_menu_items() -> Vec<UserMenuItem> {
-    let custom_cmds = crate::app::sys_helpers::load_user_menu_commands();
-    let mut items = Vec::new();
-    if !custom_cmds.is_empty() {
-        for (k, v) in custom_cmds {
-            items.push(UserMenuItem {
-                key: k.clone(),
-                label: v.clone(),
-                command: Some(v),
-                action: None,
-            });
-        }
-    } else {
+    menu_items(crate::app::sys_helpers::load_user_menu())
+}
+
+/// The menu for `config`: its commands, then the built-in entries they do
+/// not replace, then "Edit user menu".
+fn menu_items(config: crate::app::sys_helpers::UserMenuConfig) -> Vec<UserMenuItem> {
+    let mut items: Vec<UserMenuItem> = config
+        .commands
+        .into_iter()
+        .map(|(key, command)| UserMenuItem {
+            key,
+            label: command.clone(),
+            command: Some(command),
+            action: None,
+        })
+        .collect();
+    if config.show_defaults {
+        let taken: Vec<String> = items.iter().map(|it| it.key.to_uppercase()).collect();
         items.extend(
             DEFAULT_ITEMS
                 .iter()
+                .filter(|(key, ..)| !taken.contains(&key.to_uppercase()))
                 .map(|&(key, label, action)| UserMenuItem {
                     key: key.to_string(),
                     label: crate::config::localization::t(label),
@@ -154,5 +163,35 @@ impl Dialog for UserMenu {
     }
     fn closes_on_outside_click(&self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::sys_helpers::UserMenuConfig;
+
+    fn keys(items: &[UserMenuItem]) -> Vec<String> {
+        items.iter().map(|it| it.key.clone()).collect()
+    }
+
+    /// Adding `[commands]` keeps the built-in entries (it used to drop all
+    /// of them); a command takes the key of an entry it replaces, and
+    /// `show_defaults = false` lists only the commands.
+    #[test]
+    fn commands_join_the_built_in_entries_unless_turned_off() {
+        let none = menu_items(UserMenuConfig::parse(""));
+        assert_eq!(none.len(), DEFAULT_ITEMS.len() + 1, "defaults and Edit");
+
+        let config = UserMenuConfig::parse("[commands]\nX = \"echo x\"\nh = \"htop\"\n");
+        let items = menu_items(config);
+        assert_eq!(items[0].command.as_deref(), Some("echo x"));
+        assert_eq!(items[1].command.as_deref(), Some("htop"));
+        assert_eq!(items.len(), 2 + DEFAULT_ITEMS.len() - 1 + 1);
+        assert!(!items.iter().any(|it| it.action == Some(Action::Help)));
+        assert!(items.iter().any(|it| it.action == Some(Action::SwapPanels)));
+
+        let only = UserMenuConfig::parse("show_defaults = false\n[commands]\nX = \"echo x\"\n");
+        assert_eq!(keys(&menu_items(only)), ["X", "E"]);
     }
 }

@@ -287,6 +287,21 @@ All changes are automatically saved to your `associations.toml` file (a rule mar
 
 ---
 
+## 📋 User Menu (usermenu.toml)
+
+The user menu (`F2` in Norton) lists your own commands, then built-in entries (refresh, show hidden files, swap panels, task list, Git, new folder, tabs, quick filter, help) and *Edit user menu*, which opens `usermenu.toml` in the configuration folder (created from a commented template the first time). Each command has a key that runs it from the menu; `{f}` in it is the file under the cursor and `{p}` its full path, both quoted for the shell:
+
+```toml
+# show_defaults = false   # list only your commands (must come first)
+[commands]
+"1" = "cargo build"
+"G" = "git log --oneline {f}"
+```
+
+A command whose key is the key of a built-in entry replaces that entry. Adding commands keeps the built-in entries; `show_defaults = false` at the top of the file hides them.
+
+---
+
 ## ⚙️ Configuration File Settings (settings.toml)
 
 Some advanced parameters can be configured directly inside your `settings.toml` file (located in your configuration folder):

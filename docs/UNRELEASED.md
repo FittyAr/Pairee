@@ -27,6 +27,8 @@
 
 ### Changed
 
+- User menu (`F2`): the `[commands]` of `usermenu.toml` are listed together with the built-in entries instead of replacing all of them. A command with the key of a built-in entry replaces that entry, and `show_defaults = false` at the top of the file lists only your commands, as before.
+
 ### Deprecated
 
 ### Removed
