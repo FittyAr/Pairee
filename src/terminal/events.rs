@@ -26,8 +26,12 @@ pub struct EventHandler {
 
 impl EventHandler {
     /// Starts a background thread polling Crossterm input events and returns the handler.
-    pub fn new(tick_rate: Duration) -> Self {
+    /// `legacy_keys`: the terminal has no kitty keyboard protocol, so
+    /// `F3` with modifiers comes as a position report ([`super::legacy_f3`]).
+    pub fn new(tick_rate: Duration, legacy_keys: bool) -> Self {
         let (sender, receiver) = mpsc::channel(100);
+        #[cfg(not(unix))]
+        let _ = legacy_keys;
 
         #[cfg(unix)]
         {
@@ -46,6 +50,8 @@ impl EventHandler {
                 sender,
                 last_modifiers: KeyModifiers::empty(),
                 has_focus: true,
+                #[cfg(unix)]
+                legacy_f3: legacy_keys.then(LegacyF3::new).flatten(),
             }
             .run(tick_rate)
         });
@@ -67,6 +73,31 @@ struct InputPump {
     // Only read by the Windows/Linux modifier polling.
     #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
     has_focus: bool,
+    /// Recovers `F3` with modifiers on legacy terminals; dropped when the
+    /// terminal does not answer position requests.
+    #[cfg(unix)]
+    legacy_f3: Option<LegacyF3>,
+}
+
+/// What the input thread needs to recover `F3` with modifiers.
+#[cfg(unix)]
+struct LegacyF3 {
+    input: super::legacy_f3::InputWatch,
+    terminal: super::legacy_f3::Terminal,
+}
+
+#[cfg(unix)]
+impl LegacyF3 {
+    fn new() -> Option<Self> {
+        let made = super::legacy_f3::InputWatch::new().and_then(|input| {
+            Ok(Self {
+                input,
+                terminal: super::legacy_f3::Terminal::new()?,
+            })
+        });
+        made.inspect_err(|e| log::debug!("Legacy F3 keys not recovered: {e}"))
+            .ok()
+    }
 }
 
 impl InputPump {
@@ -77,6 +108,13 @@ impl InputPump {
             // prompt) owns the terminal, its input is left to it.
             if child_owns_terminal() {
                 std::thread::sleep(tick_rate);
+                continue;
+            }
+            #[cfg(unix)]
+            if self.legacy_f3.is_some() {
+                if !self.pump_legacy(tick_rate) {
+                    break;
+                }
                 continue;
             }
             // Poll for new input event with timeout
@@ -95,6 +133,67 @@ impl InputPump {
             };
             if !keep_going {
                 break;
+            }
+        }
+    }
+
+    /// One round on a legacy terminal: waits for input itself, forwards
+    /// every event crossterm makes of it and, when input gave no event at
+    /// all, looks for `F3` keys crossterm took for position reports.
+    /// Returns whether to keep reading.
+    #[cfg(unix)]
+    fn pump_legacy(&mut self, tick_rate: Duration) -> bool {
+        use crate::terminal::suspend::child_owns_terminal;
+        let Some(legacy) = &self.legacy_f3 else {
+            return true;
+        };
+        // crossterm notices a resize by a signal, not on the terminal:
+        // it is picked up below at the next tick at the latest.
+        let input = legacy.input.wait(tick_rate);
+        let mut events = false;
+        loop {
+            match event::poll(Duration::ZERO) {
+                Ok(true) if child_owns_terminal() => return true,
+                Ok(true) => match event::read() {
+                    Ok(ev) => {
+                        events = true;
+                        if !self.forward(ev) {
+                            return false;
+                        }
+                    }
+                    Err(e) => return self.read_failed(&e),
+                },
+                Ok(false) => break,
+                Err(e) => {
+                    self.read_failed(&e);
+                    return false;
+                }
+            }
+        }
+        if !input {
+            return self.tick();
+        }
+        if events || child_owns_terminal() {
+            return true;
+        }
+        self.recover_f3_keys()
+    }
+
+    /// Sends the `F3` keys queued as position reports. A terminal that
+    /// does not answer a position request turns the recovery off.
+    #[cfg(unix)]
+    fn recover_f3_keys(&mut self) -> bool {
+        let Some(legacy) = &mut self.legacy_f3 else {
+            return true;
+        };
+        match super::legacy_f3::drain(&mut legacy.terminal) {
+            Ok(keys) => keys
+                .into_iter()
+                .all(|key| self.sender.blocking_send(Event::Key(key)).is_ok()),
+            Err(e) => {
+                log::debug!("No answer to a cursor position request ({e}): F3 keys not recovered");
+                self.legacy_f3 = None;
+                true
             }
         }
     }
@@ -191,6 +290,8 @@ mod tests {
             sender,
             last_modifiers: KeyModifiers::empty(),
             has_focus: true,
+            #[cfg(unix)]
+            legacy_f3: None,
         };
         // A kitty-protocol terminal: Shift+h without the alternate key
         // (`CSI 104;2u`), then Shift+i and Shift+1 with it (`CSI 105:73;2u`,

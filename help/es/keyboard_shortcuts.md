@@ -143,6 +143,12 @@ con `≈`:
 - `Ctrl+Shift+letra`, `Ctrl+Enter`, `Ctrl+Tab` y `Ctrl+dígito` necesitan un
   terminal con el protocolo de teclado de kitty (kitty, WezTerm, foot,
   Ghostty, Windows Terminal).
+- Los terminales antiguos envían `Ctrl+Alt+1`…`9` igual que `Alt+1`…`9` (ir
+  a una pestaña): los accesos a carpetas son también `Ctrl+Alt+H` y luego el
+  dígito.
+- Los terminales antiguos envían `Shift+F3`, `Ctrl+F3` y `Alt+F3` como una
+  respuesta sobre la posición del cursor; en Linux y macOS Pairee las
+  distingue y funcionan.
 - `Ctrl+i`, `Ctrl+m`, `Ctrl+h` y `Ctrl+[` son lo mismo que `Tab`, `Enter`,
   `Retroceso` y `Esc` en terminales antiguos.
 - En Windows `Ctrl+Alt` es `AltGr`: con algunas distribuciones de teclado

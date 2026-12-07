@@ -19,15 +19,15 @@ This page lists the keys the preset ships with; your own changes are not shown h
 | `Alt+F10` | Folder tree |
 | `L` | Forward |
 | `Home` · `g g` | Go to first item |
-| `Ctrl+Alt+1` | Go to folder shortcut 1 |
-| `Ctrl+Alt+2` | Go to folder shortcut 2 |
-| `Ctrl+Alt+3` | Go to folder shortcut 3 |
-| `Ctrl+Alt+4` | Go to folder shortcut 4 |
-| `Ctrl+Alt+5` | Go to folder shortcut 5 |
-| `Ctrl+Alt+6` | Go to folder shortcut 6 |
-| `Ctrl+Alt+7` | Go to folder shortcut 7 |
-| `Ctrl+Alt+8` | Go to folder shortcut 8 |
-| `Ctrl+Alt+9` | Go to folder shortcut 9 |
+| `Ctrl+Alt+1` · `Ctrl+Alt+h 1` | Go to folder shortcut 1 |
+| `Ctrl+Alt+2` · `Ctrl+Alt+h 2` | Go to folder shortcut 2 |
+| `Ctrl+Alt+3` · `Ctrl+Alt+h 3` | Go to folder shortcut 3 |
+| `Ctrl+Alt+4` · `Ctrl+Alt+h 4` | Go to folder shortcut 4 |
+| `Ctrl+Alt+5` · `Ctrl+Alt+h 5` | Go to folder shortcut 5 |
+| `Ctrl+Alt+6` · `Ctrl+Alt+h 6` | Go to folder shortcut 6 |
+| `Ctrl+Alt+7` · `Ctrl+Alt+h 7` | Go to folder shortcut 7 |
+| `Ctrl+Alt+8` · `Ctrl+Alt+h 8` | Go to folder shortcut 8 |
+| `Ctrl+Alt+9` · `Ctrl+Alt+h 9` | Go to folder shortcut 9 |
 | `g h` | Go to home folder |
 | `End` · `G` | Go to last item |
 | `Backspace` · `Ctrl+PageUp` · `h` | Go to parent folder |

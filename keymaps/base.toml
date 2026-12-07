@@ -88,15 +88,17 @@ compare_files   = "Ctrl+Alt+c"
 find_duplicates = "Ctrl+Alt+u"
 
 # ── Folder shortcuts (set them in Commands → Folder shortcuts) ───────────────
-go_folder_shortcut_1 = "Ctrl+Alt+1"
-go_folder_shortcut_2 = "Ctrl+Alt+2"
-go_folder_shortcut_3 = "Ctrl+Alt+3"
-go_folder_shortcut_4 = "Ctrl+Alt+4"
-go_folder_shortcut_5 = "Ctrl+Alt+5"
-go_folder_shortcut_6 = "Ctrl+Alt+6"
-go_folder_shortcut_7 = "Ctrl+Alt+7"
-go_folder_shortcut_8 = "Ctrl+Alt+8"
-go_folder_shortcut_9 = "Ctrl+Alt+9"
+# Terminals without the kitty keyboard protocol send Ctrl+Alt+1 exactly like
+# Alt+1 (go to tab 1), so each also has Ctrl+Alt+h then the digit.
+go_folder_shortcut_1 = "Ctrl+Alt+1, Ctrl+Alt+h 1"
+go_folder_shortcut_2 = "Ctrl+Alt+2, Ctrl+Alt+h 2"
+go_folder_shortcut_3 = "Ctrl+Alt+3, Ctrl+Alt+h 3"
+go_folder_shortcut_4 = "Ctrl+Alt+4, Ctrl+Alt+h 4"
+go_folder_shortcut_5 = "Ctrl+Alt+5, Ctrl+Alt+h 5"
+go_folder_shortcut_6 = "Ctrl+Alt+6, Ctrl+Alt+h 6"
+go_folder_shortcut_7 = "Ctrl+Alt+7, Ctrl+Alt+h 7"
+go_folder_shortcut_8 = "Ctrl+Alt+8, Ctrl+Alt+h 8"
+go_folder_shortcut_9 = "Ctrl+Alt+9, Ctrl+Alt+h 9"
 
 # ── System ────────────────────────────────────────────────────────────────────
 # Ctrl+Shift+P needs the kitty keyboard protocol; Ctrl+Alt+p always arrives.

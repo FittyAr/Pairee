@@ -2,6 +2,7 @@ pub mod backend;
 pub mod events;
 pub mod key_input;
 pub mod keys;
+pub mod legacy_f3;
 pub mod mouse;
 pub mod panic_hook;
 pub mod pty;

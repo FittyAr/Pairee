@@ -20,15 +20,15 @@ Esta página lista las teclas con las que viene el preset; tus cambios no aparec
 | `Ctrl+\` | Ir a la carpeta raíz |
 | `Backspace` · `Ctrl+PageUp` | Ir a la carpeta superior |
 | `Ctrl+Alt+z` | Ir a una carpeta frecuente |
-| `Ctrl+Alt+1` | Ir al acceso a carpeta 1 |
-| `Ctrl+Alt+2` | Ir al acceso a carpeta 2 |
-| `Ctrl+Alt+3` | Ir al acceso a carpeta 3 |
-| `Ctrl+Alt+4` | Ir al acceso a carpeta 4 |
-| `Ctrl+Alt+5` | Ir al acceso a carpeta 5 |
-| `Ctrl+Alt+6` | Ir al acceso a carpeta 6 |
-| `Ctrl+Alt+7` | Ir al acceso a carpeta 7 |
-| `Ctrl+Alt+8` | Ir al acceso a carpeta 8 |
-| `Ctrl+Alt+9` | Ir al acceso a carpeta 9 |
+| `Ctrl+Alt+1` · `Ctrl+Alt+h 1` | Ir al acceso a carpeta 1 |
+| `Ctrl+Alt+2` · `Ctrl+Alt+h 2` | Ir al acceso a carpeta 2 |
+| `Ctrl+Alt+3` · `Ctrl+Alt+h 3` | Ir al acceso a carpeta 3 |
+| `Ctrl+Alt+4` · `Ctrl+Alt+h 4` | Ir al acceso a carpeta 4 |
+| `Ctrl+Alt+5` · `Ctrl+Alt+h 5` | Ir al acceso a carpeta 5 |
+| `Ctrl+Alt+6` · `Ctrl+Alt+h 6` | Ir al acceso a carpeta 6 |
+| `Ctrl+Alt+7` · `Ctrl+Alt+h 7` | Ir al acceso a carpeta 7 |
+| `Ctrl+Alt+8` · `Ctrl+Alt+h 8` | Ir al acceso a carpeta 8 |
+| `Ctrl+Alt+9` · `Ctrl+Alt+h 9` | Ir al acceso a carpeta 9 |
 | `Home` | Ir al primer elemento |
 | `End` | Ir al último elemento |
 | `PageDown` | Página abajo |

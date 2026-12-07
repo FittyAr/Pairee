@@ -143,6 +143,11 @@ such keys with `≈`:
 - `Ctrl+Shift+letter`, `Ctrl+Enter`, `Ctrl+Tab` and `Ctrl+digit` need a
   terminal with the kitty keyboard protocol (kitty, WezTerm, foot, Ghostty,
   Windows Terminal).
+- Older terminals send `Ctrl+Alt+1`…`9` exactly like `Alt+1`…`9` (go to
+  tab): the folder shortcuts are also `Ctrl+Alt+H` then the digit.
+- Older terminals send `Shift+F3`, `Ctrl+F3` and `Alt+F3` like an answer
+  about the cursor position; on Linux and macOS Pairee tells them apart and
+  they work.
 - `Ctrl+i`, `Ctrl+m`, `Ctrl+h` and `Ctrl+[` are the same as `Tab`, `Enter`,
   `Backspace` and `Esc` on older terminals.
 - On Windows `Ctrl+Alt` is `AltGr`: with some keyboard layouts

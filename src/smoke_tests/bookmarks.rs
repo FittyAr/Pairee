@@ -68,3 +68,23 @@ fn folder_shortcuts_assign_jump_and_persist() {
     let h = h.restart(|b| b);
     assert_eq!(h.state.folder_shortcuts.get(&3), Some(&target));
 }
+
+/// Terminals without the kitty keyboard protocol send `Ctrl+Alt+3` as
+/// `ESC 3`, which is `Alt+3` (go to tab 3); `Ctrl+Alt+h` (`ESC ^H`) then
+/// the digit jumps in every preset.
+#[test]
+fn ctrl_alt_h_then_a_digit_jumps_to_a_folder_shortcut() {
+    for keymap in ["norton", "standard", "vi", "neovim", "yazi"] {
+        let mut h = Harness::builder().keymap(keymap).build();
+        h.mkdir("work/left/destino");
+        let target = h.left().join("destino");
+        h.state.folder_shortcuts.insert(3, target.clone());
+        h.keys("Ctrl+Alt+h 3");
+        assert_eq!(
+            h.state.get_active_panel().current_path,
+            target,
+            "{keymap}\n{}",
+            h.screen_text()
+        );
+    }
+}

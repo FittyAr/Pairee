@@ -25,7 +25,8 @@ pub async fn run(mut context: AppContext, mut state: AppState) -> Result<Option<
     let mouse_probe = crate::terminal::mouse::EnvProbe::current();
     let mut terminal_backend =
         TerminalBackend::init(mouse_probe.captures(context.config.settings.mouse))?;
-    let mut event_handler = EventHandler::new(Duration::from_millis(50));
+    let mut event_handler =
+        EventHandler::new(Duration::from_millis(50), terminal_backend.legacy_keys());
     prepare_first_frame(&mut state, &mut context);
 
     // Launch background external tools download/check
@@ -108,6 +109,9 @@ async fn main_loop(
         if state.needs_redraw() && !crate::terminal::suspend::child_owns_terminal() {
             // DEC 2026 synchronized update: present clear+frame atomically when supported.
             let mut stdout = io::stdout();
+            // Held for the whole frame: the input thread's position
+            // requests (`terminal::legacy_f3`) go in between frames.
+            let _frame = io::stdout().lock();
             let _ = stdout.queue(BeginSynchronizedUpdate);
             let _ = stdout.flush();
 

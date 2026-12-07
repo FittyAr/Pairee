@@ -111,6 +111,12 @@ impl TerminalBackend {
         })
     }
 
+    /// The terminal speaks the legacy keyboard protocol (no kitty
+    /// enhancement): keys such as `Shift+F3` need [`super::legacy_f3`].
+    pub fn legacy_keys(&self) -> bool {
+        !self.keyboard_enhancement
+    }
+
     /// Restores the original terminal state by disabling raw mode and leaving alternate screen.
     /// Every step runs even when an earlier one fails; the first error is
     /// returned.
