@@ -11,6 +11,7 @@ use std::io::{self, Read, Seek};
 use std::path::Path;
 
 use super::edit::{ArchiveEdit, Dropper, EntrySource, OnAdded, entry_name, replace_archive};
+use super::sevenz_ops::human;
 
 /// Windows attribute of a folder.
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
@@ -23,8 +24,8 @@ pub(super) const UNIX_EXTENSION: u32 = 0x8000;
 pub fn rewrite_7z(archive: &Path, edit: &ArchiveEdit, on_added: &mut OnAdded) -> Result<()> {
     replace_archive(archive, |tmp| {
         let mut source = fs::File::open(archive)?;
-        let old = Archive::read(&mut source, &Password::empty())?;
-        let mut out = ArchiveWriter::new(tmp)?;
+        let old = Archive::read(&mut source, &Password::empty()).map_err(human)?;
+        let mut out = ArchiveWriter::new(tmp).map_err(human)?;
         copy_kept(&old, &mut source, &mut out, &edit.dropper())?;
         for (rel, entry) in &edit.add {
             add_entry(&mut out, rel, entry)?;
@@ -46,7 +47,8 @@ fn copy_kept<R: Read + Seek, W: io::Write + Seek>(
     // Folders and empty files belong to no block.
     for (index, entry) in old.files.iter().enumerate() {
         if block_of(index).is_none() && !dropper.drops(&entry.name) {
-            out.push_archive_entry(entry.clone(), None::<&[u8]>)?;
+            out.push_archive_entry(entry.clone(), None::<&[u8]>)
+                .map_err(human)?;
         }
     }
     for block in 0..old.blocks.len() {
@@ -54,20 +56,23 @@ fn copy_kept<R: Read + Seek, W: io::Write + Seek>(
             .filter(|&f| block_of(f) == Some(block))
             .all(|f| !dropper.drops(&old.files[f].name));
         if all_kept {
-            out.push_raw_block(old, block, source, |entry| entry.name.clone())?;
+            out.push_raw_block(old, block, source, |entry| entry.name.clone())
+                .map_err(human)?;
             continue;
         }
         let password = Password::empty();
         let decoder = BlockDecoder::new(1, block, old, &password, source);
-        decoder.for_each_entries(&mut |entry, data| {
-            if entry.has_stream && !dropper.drops(&entry.name) {
-                out.push_archive_entry(entry.clone(), Some(data))?;
-            } else {
-                // The block is one stream: skip the data to reach the next.
-                io::copy(data, &mut io::sink())?;
-            }
-            Ok(true)
-        })?;
+        decoder
+            .for_each_entries(&mut |entry, data| {
+                if entry.has_stream && !dropper.drops(&entry.name) {
+                    out.push_archive_entry(entry.clone(), Some(data))?;
+                } else {
+                    // The block is one stream: skip the data to reach the next.
+                    io::copy(data, &mut io::sink())?;
+                }
+                Ok(true)
+            })
+            .map_err(human)?;
     }
     Ok(())
 }
@@ -99,7 +104,8 @@ fn add_entry<W: io::Write + Seek>(
     let name = entry_name(rel, false);
     match source {
         EntrySource::Dir => {
-            out.push_archive_entry(ArchiveEntry::new_directory(&name), None::<&[u8]>)?;
+            out.push_archive_entry(ArchiveEntry::new_directory(&name), None::<&[u8]>)
+                .map_err(human)?;
         }
         EntrySource::File(path) => {
             let meta = fs::metadata(path)?;
@@ -107,7 +113,7 @@ fn add_entry<W: io::Write + Seek>(
             entry.has_windows_attributes = true;
             entry.windows_attributes = attributes(&meta);
             let data = (!meta.is_dir()).then(|| fs::File::open(path)).transpose()?;
-            out.push_archive_entry(entry, data)?;
+            out.push_archive_entry(entry, data).map_err(human)?;
         }
     }
     Ok(())
