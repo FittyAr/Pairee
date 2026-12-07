@@ -93,12 +93,27 @@ async fn test_worker_cancel_during_copy() {
     let job = TransferJob::new(
         TransferOperation::Copy,
         vec![src],
-        dst,
+        dst.clone(),
         TransferOptions::default(),
     );
+    // A timer cannot be trusted to land mid-job (a fast disk copies all of
+    // it first): the job starts paused, so it waits at the first file's
+    // checkpoint, and is cancelled once the scan is reported.
+    job.is_paused
+        .store(true, std::sync::atomic::Ordering::SeqCst);
     let cancel_flag = Arc::clone(&job.is_cancelled);
     tokio::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        let scanned = async {
+            while let Some(event) = rx.recv().await {
+                if matches!(
+                    event,
+                    crate::fs::transfer::events::TransferEvent::ScanComplete { .. }
+                ) {
+                    return;
+                }
+            }
+        };
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(10), scanned).await;
         cancel_flag.store(true, std::sync::atomic::Ordering::SeqCst);
         while rx.recv().await.is_some() {}
     });
@@ -109,4 +124,20 @@ async fn test_worker_cancel_during_copy() {
     assert!(res.is_err(), "expected cancellation error");
     let msg = res.err().unwrap().to_string().to_lowercase();
     assert!(msg.contains("cancel"), "unexpected error: {msg}");
+    let copied = walk_files(&dst);
+    assert!(copied.is_empty(), "nothing is copied: {copied:?}");
+}
+
+/// Regular files under `dir`, at any depth.
+fn walk_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            found.extend(walk_files(&path));
+        } else {
+            found.push(path);
+        }
+    }
+    found
 }

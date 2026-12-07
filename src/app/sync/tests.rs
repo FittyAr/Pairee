@@ -108,25 +108,42 @@ fn open_dialog_starts_with_settings() {
 async fn background_scan_reports_progress_and_can_be_cancelled() {
     let (l, r) = two_trees();
     let mut state = AppState::new(l.path().to_path_buf(), r.path().to_path_buf());
-    start_compare(&mut state, &context());
-    assert!(matches!(
-        state.dialogs.top(),
-        Some(PopupType::FolderScanProgress(FolderScanProgress))
-    ));
-    assert_eq!(state.folder_scan.purpose(), Some(ScanPurpose::Compare));
-    cancel_scan(&mut state);
-    assert!(state.dialogs.top().is_none());
-    assert!(!state.folder_scan.is_running());
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    assert!(
-        !poll_folder_scan(&mut state),
-        "a cancelled result is dropped"
-    );
 
+    // A tree this small can be scanned before `start_compare` returns (its
+    // result then replaces the progress popup at once), so the real run is
+    // only checked for its end result...
     start_compare(&mut state, &context());
     finish_scan(&mut state).await;
     assert!(matches!(
         state.dialogs.top(),
         Some(PopupType::CompareFoldersResult(_))
     ));
+    state.dialogs.clear();
+
+    // ...and progress and cancelling use a scan held open until released,
+    // started the way `start_scan` starts one.
+    let (release, gate) = std::sync::mpsc::channel::<()>();
+    state.folder_scan.purpose = Some(ScanPurpose::Compare);
+    state.dialogs.push(FolderScanProgress);
+    state.folder_scan.job.start(move |_| {
+        let _ = gate.recv();
+        Ok(Vec::new())
+    });
+    assert!(!poll_folder_scan(&mut state), "the held scan is running");
+    assert!(state.folder_scan.is_running());
+    assert!(matches!(
+        state.dialogs.top(),
+        Some(PopupType::FolderScanProgress(FolderScanProgress))
+    ));
+    assert_eq!(state.folder_scan.purpose(), Some(ScanPurpose::Compare));
+
+    cancel_scan(&mut state);
+    assert!(state.dialogs.top().is_none());
+    assert!(!state.folder_scan.is_running());
+    let _ = release.send(());
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    assert!(
+        !poll_folder_scan(&mut state),
+        "a cancelled result is dropped"
+    );
 }
