@@ -201,13 +201,19 @@ fn open_ssh_connect(state: &mut AppState, context: &AppContext) {
     ));
 }
 
-/// Returns a remote panel to the local working directory.
+/// Returns a remote panel to the local working directory and ends the
+/// connection's session when no other panel or tab shows it (a copy or a
+/// command still running keeps what it needs; see `Vfs::disconnect`).
 fn ssh_disconnect(state: &mut AppState, show_hidden: bool) {
     let panel = state.get_active_panel_mut();
-    if panel.source.remote().is_none() {
+    let Some(conn) = panel.source.remote().cloned() else {
         return;
-    }
+    };
     panel.source = crate::fs::vfs::PanelSource::Local;
+    if !state.shows_connection(conn.id()) {
+        conn.disconnect();
+    }
+    let panel = state.get_active_panel_mut();
     panel.current_path = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     panel.cursor_index = 0;
     panel.clear_selection();

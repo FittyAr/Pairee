@@ -31,6 +31,7 @@
 - Connection dialog (`Ctrl+Shift+S`): a new **Save password** row says where a saved password, key passphrase or S3 secret key goes (*in Secret Service*, *macOS Keychain* or *Credential Manager*; *config.toml (plain text)* when there is no keyring and `passwords_in_config` is on; or that it cannot be saved without a keyring). `Space` turns it off for a connection: then nothing is stored, a password saved before is removed from the keyring and it is asked on each connect. It is on for existing connections, as before.
 - SFTP: the passphrase of an encrypted key is asked once per run: connecting again with that key (a new connection, a restored tab) uses it without asking until Pairee closes. To keep it across runs, type it in the connection's *Passphrase* field with *Save password* on.
 - Connection dialog: **Save as** saves the fields as a new connection under a new name and leaves the shown one as it was (**Save** keeps updating, or renaming, the shown connection). Only the fields a protocol uses are shown: **Key Path** for SFTP only and **Port** for every protocol but S3; the password field of an SFTP connection with a key file is labelled **Passphrase**.
+- SFTP: commands run on a remote panel (the command line and its terminal) open a channel on the panel's SSH session instead of logging in again, and **Left** / **Right** → **Disconnect** now has a key, `Ctrl+Alt+Q` (`<leader>sd` in the Neovim preset).
 
 ### Changed
 
@@ -42,6 +43,7 @@
 
 ### Fixed
 
+- SFTP: **Disconnect** closes the SSH session instead of only returning the panel to the local disk, and a session no panel or tab shows any more is closed after 30 seconds without traffic. Before, every connection opened in a run stayed logged in on the server until Pairee closed.
 - Self-update: "Checking for updates..." and "Downloading..." no longer freeze until a key is pressed. The result of the check and the download progress now repaint as they arrive.
 - Terminals with the kitty keyboard protocol (kitty, WezTerm, Ghostty, foot, recent Alacritty): capital letters and the symbols typed with Shift (`A`, `_`, `:`, `!`, `~`...) reach the command line, the editor and every text box again, and Caps Lock works.
 - Terminals without the kitty keyboard protocol: the Norton keys redo with `Ctrl+Alt+Y` too, since those terminals send `Alt+Shift+Backspace` as `Alt+Backspace`, and the F-key bar no longer stays on the Shift or Alt row after a capital letter or an `Alt` shortcut.

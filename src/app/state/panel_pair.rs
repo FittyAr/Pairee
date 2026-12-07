@@ -62,6 +62,17 @@ impl PanelPair {
     }
 
     /// Every tab of both sides, with its side.
+    pub fn all_tabs(&self) -> impl Iterator<Item = (ActivePanel, &Tab)> {
+        let left = self.left.tabs().iter().map(|tab| (ActivePanel::Left, tab));
+        let right = self
+            .right
+            .tabs()
+            .iter()
+            .map(|tab| (ActivePanel::Right, tab));
+        left.chain(right)
+    }
+
+    /// Every tab of both sides, with its side.
     pub fn all_tabs_mut(&mut self) -> impl Iterator<Item = (ActivePanel, &mut Tab)> {
         let left = self.left.tabs_mut().map(|tab| (ActivePanel::Left, tab));
         let right = self.right.tabs_mut().map(|tab| (ActivePanel::Right, tab));

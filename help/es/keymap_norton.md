@@ -186,6 +186,7 @@ Esta página lista las teclas con las que viene el preset; tus cambios no aparec
 | Teclas | Acción |
 | :--- | :--- |
 | `Ctrl+Alt+r` | Remoto: conectar |
+| `Ctrl+Alt+q` | Remoto: desconectar |
 
 ### Herramientas
 

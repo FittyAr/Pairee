@@ -303,6 +303,11 @@ pub trait Vfs: Send + Sync + std::fmt::Debug {
         Err(unsupported())
     }
 
+    /// Ends the network session of a remote adapter (*Disconnect*) without
+    /// waiting for it: work still running keeps what it needs, and a later
+    /// call opens a new session. Nothing to do for the others.
+    fn disconnect(&self) {}
+
     /// Permissions, owner and times of `path` (links followed).
     fn attributes(&self, _path: &Path) -> io::Result<FileAttrs> {
         Err(unsupported())

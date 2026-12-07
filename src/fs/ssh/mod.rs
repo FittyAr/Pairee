@@ -3,6 +3,14 @@
 //! Every method here performs network I/O: call them only from background
 //! jobs / transfer workers, never from the UI thread. Display data (host,
 //! user) lives outside the mutex so the UI can show it without locking.
+//!
+//! One connection serves everything of a panel: its SFTP requests, the
+//! files transfers read and write, and the commands of its command line
+//! (each a channel of the same session, see [`pty`]). All of them take the
+//! client's lock for each call, which keeps libssh2 (one session, several
+//! threads) consistent. The session can be closed ([`SharedSshClient::close`]:
+//! *Disconnect*, or [`close_idle`] once no panel shows it) and is opened
+//! again with the saved login on the next use.
 
 mod connection;
 mod known_hosts;
@@ -19,6 +27,7 @@ use crate::credential_prompt::{Ask, Secret};
 use crate::lock::LockExt;
 use anyhow::Result;
 use ssh2::{Session, Sftp};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -59,10 +68,112 @@ pub struct SshInfo {
 
 #[derive(Clone)]
 pub struct SharedSshClient {
-    inner: Arc<Mutex<SshClient>>,
+    /// The open session, `None` once closed (opened again on next use).
+    inner: Arc<Mutex<Option<SshClient>>>,
     info: Arc<SshInfo>,
     /// What it takes to open the session again after the server dropped it.
     login: Arc<SavedLogin>,
+    use_state: Arc<UseState>,
+}
+
+/// How a client is being used, readable without its lock.
+#[derive(Default)]
+struct UseState {
+    /// When it was last used ([`now_millis`]).
+    last_used: AtomicU64,
+    /// Open remote files and running terminals: they need the session.
+    busy: AtomicUsize,
+    /// Whether a session is open.
+    open: AtomicBool,
+}
+
+impl UseState {
+    /// Whether the session is open, nothing needs it and it was not used
+    /// for `idle_ms` until `now`.
+    fn idle_for(&self, now: u64, idle_ms: u64) -> bool {
+        self.open.load(Ordering::Relaxed)
+            && self.busy.load(Ordering::Relaxed) == 0
+            && now.saturating_sub(self.last_used.load(Ordering::Relaxed)) >= idle_ms
+    }
+}
+
+/// Milliseconds since the first call (a monotonic clock for [`UseState`]).
+fn now_millis() -> u64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let start = START.get_or_init(std::time::Instant::now);
+    u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
+/// What [`close_idle`] needs of a client without holding it alive.
+struct Registered {
+    inner: std::sync::Weak<Mutex<Option<SshClient>>>,
+    use_state: std::sync::Weak<UseState>,
+}
+
+/// The clients connected in this run, to find the idle ones.
+static REGISTERED: Mutex<Vec<Registered>> = Mutex::new(Vec::new());
+
+/// Closes the sessions of clients that no panel shows (`shown` holds the
+/// [`SharedSshClient::id`]s of those that are), that nothing is reading,
+/// writing or running on and that were not used for `idle`. They open
+/// again by themselves when used. Never blocks: the closing happens on a
+/// thread of its own. Returns how many were closed.
+pub fn close_idle(shown: &std::collections::HashSet<usize>, idle: Duration) -> usize {
+    let mut registered = REGISTERED.lock_safe();
+    registered.retain(|r| r.inner.strong_count() > 0);
+    let now = now_millis();
+    let idle_ms = u64::try_from(idle.as_millis()).unwrap_or(u64::MAX);
+    let mut closed = 0;
+    for r in registered.iter() {
+        let (Some(inner), Some(use_state)) = (r.inner.upgrade(), r.use_state.upgrade()) else {
+            continue;
+        };
+        let id = Arc::as_ptr(&inner).addr();
+        if !shown.contains(&id) && use_state.idle_for(now, idle_ms) {
+            close_in_background(inner, use_state, Some(now));
+            closed += 1;
+        }
+    }
+    closed
+}
+
+/// Closes the session of `inner` on a thread of its own (dropping it may
+/// wait for the server). `idle_since`: close only if it was not used after
+/// that moment meanwhile. The SFTP channel is closed under the client's
+/// lock (so no terminal pump sees the session in another mode), and a
+/// session no file or terminal needs is ended with `SSH_MSG_DISCONNECT`.
+fn close_in_background(
+    inner: Arc<Mutex<Option<SshClient>>>,
+    use_state: Arc<UseState>,
+    idle_since: Option<u64>,
+) {
+    let close = move || {
+        let mut guard = inner.lock_safe();
+        let used_since =
+            idle_since.is_some_and(|at| use_state.last_used.load(Ordering::Relaxed) > at);
+        if used_since {
+            return;
+        }
+        let Some(client) = guard.take() else {
+            return;
+        };
+        use_state.open.store(false, Ordering::Relaxed);
+        if use_state.busy.load(Ordering::Relaxed) == 0 {
+            let _ =
+                client
+                    .session
+                    .disconnect(Some(ssh2::DisconnectCode::ByApplication), "bye", None);
+        }
+        drop(client);
+        log::debug!("SSH session closed");
+    };
+    if std::thread::Builder::new()
+        .name("pairee-ssh-close".into())
+        .spawn(close)
+        .is_err()
+    {
+        log::warn!("Could not start the thread that closes an SSH session");
+    }
 }
 
 /// The parts of an [`SshLogin`] kept for [`SharedSshClient::open_session`].
@@ -119,9 +230,50 @@ impl SharedSshClient {
         &self.info
     }
 
-    /// Exclusive access to the session (poison-tolerant).
-    pub fn lock(&self) -> MutexGuard<'_, SshClient> {
-        self.inner.lock_safe()
+    /// Exclusive access to the session, opened again (with the saved login,
+    /// never asking) when it was closed. Marks the client as used.
+    pub fn lock(&self) -> Result<MappedClient<'_>> {
+        let mut guard = self.inner.lock_safe();
+        if guard.is_none() {
+            *guard = Some(self.open_client()?);
+            self.use_state.open.store(true, Ordering::Relaxed);
+            log::debug!("SSH session of {} opened again", self.info.host);
+        }
+        self.touch();
+        Ok(MappedClient(guard))
+    }
+
+    /// The lock alone, open or not: the pumps of terminals and the files of
+    /// transfers hold it around each call on their own session.
+    fn lock_raw(&self) -> MutexGuard<'_, Option<SshClient>> {
+        let guard = self.inner.lock_safe();
+        self.touch();
+        guard
+    }
+
+    fn touch(&self) {
+        self.use_state
+            .last_used
+            .store(now_millis(), Ordering::Relaxed);
+    }
+
+    /// Counts a file or terminal that needs the session until the returned
+    /// guard is dropped (idle sessions are not closed under it).
+    fn busy(&self) -> BusyGuard {
+        self.use_state.busy.fetch_add(1, Ordering::Relaxed);
+        BusyGuard(Arc::clone(&self.use_state))
+    }
+
+    /// Whether a session is open now (closed: it opens on the next use).
+    pub fn is_open(&self) -> bool {
+        self.use_state.open.load(Ordering::Relaxed)
+    }
+
+    /// Closes the session (*Disconnect*), in the background: files being
+    /// copied and commands running keep it until they end; anything else
+    /// opens it again when used.
+    pub fn close(&self) {
+        close_in_background(Arc::clone(&self.inner), Arc::clone(&self.use_state), None);
     }
 
     /// Connects, verifies the host key and authenticates. Blocking calls on
@@ -157,15 +309,23 @@ impl SharedSshClient {
             saved.remember(&request, secret);
         }
 
-        Ok(Self {
-            inner: Arc::new(Mutex::new(SshClient { session, sftp })),
+        let client = Self {
+            inner: Arc::new(Mutex::new(Some(SshClient { session, sftp }))),
             info: Arc::new(SshInfo {
                 host: login.host.to_string(),
                 port: login.port,
                 username: login.username.to_string(),
             }),
             login: Arc::new(saved),
-        })
+            use_state: Arc::default(),
+        };
+        client.use_state.open.store(true, Ordering::Relaxed);
+        client.touch();
+        REGISTERED.lock_safe().push(Registered {
+            inner: Arc::downgrade(&client.inner),
+            use_state: Arc::downgrade(&client.use_state),
+        });
+        Ok(client)
     }
 
     /// A new, separate session to the same server with the saved login
@@ -187,15 +347,43 @@ impl SharedSshClient {
         })
     }
 
-    /// Opens the session again in place (every clone of the client sees the
-    /// new one), with the saved login: a login that failed here reports the
-    /// original error.
-    fn reconnect(&self) -> Result<()> {
+    /// A new session with its SFTP channel, with the saved login.
+    fn open_client(&self) -> Result<SshClient> {
         let session = self.open_session()?;
         let sftp = session
             .sftp()
             .map_err(|e| anyhow::anyhow!("{}: {}", t("error_ssh_init_sftp"), e))?;
-        *self.lock() = SshClient { session, sftp };
+        Ok(SshClient { session, sftp })
+    }
+
+    /// Opens the session again in place (every clone of the client sees the
+    /// new one), with the saved login: a login that failed here reports the
+    /// original error.
+    fn reconnect(&self) -> Result<()> {
+        let client = self.open_client()?;
+        *self.lock_raw() = Some(client);
+        self.use_state.open.store(true, Ordering::Relaxed);
         Ok(())
+    }
+}
+
+/// The locked, open session of a [`SharedSshClient`].
+pub struct MappedClient<'a>(MutexGuard<'a, Option<SshClient>>);
+
+impl std::ops::Deref for MappedClient<'_> {
+    type Target = SshClient;
+
+    fn deref(&self) -> &SshClient {
+        self.0.as_ref().expect("opened by SharedSshClient::lock")
+    }
+}
+
+/// See [`SharedSshClient::busy`].
+struct BusyGuard(Arc<UseState>);
+
+impl Drop for BusyGuard {
+    fn drop(&mut self) {
+        self.0.busy.fetch_sub(1, Ordering::Relaxed);
+        self.0.last_used.store(now_millis(), Ordering::Relaxed);
     }
 }

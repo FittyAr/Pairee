@@ -89,4 +89,6 @@ Las conexiones guardadas por versiones anteriores (`[[ssh_presets]]`) se leen co
 
 ## 6. Desconectar
 
-**`Archivos`** (o **`Comandos`**) → **`Desconectar`** devuelve el panel al disco local, igual que elegir una unidad local en el menú de unidades (`Alt+F1` / `Alt+F2`).
+**`Izquierda`** / **`Derecha`** → **`Desconectar`** (`Ctrl+Alt+Q`; `<leader>sd` en el preset Neovim) devuelve el panel al disco local y cierra la conexión, salvo que otro panel o pestaña todavía la muestre. Elegir una unidad local en el menú de unidades (`Alt+F1` / `Alt+F2`) u otra carpeta también devuelve el panel al disco local; esa conexión se cierra cuando ningún panel ni pestaña la muestra y lleva 30 segundos sin tráfico. Las transferencias y los comandos que siguen en curso la mantienen abierta, y vuelve a abrirse, sin preguntar, si algo la necesita después (deshacer, volver atrás en el historial de carpetas).
+
+En SFTP, los comandos ejecutados en un panel remoto (la línea de comandos y su terminal) usan la propia sesión SSH del panel, como un canal nuevo: no vuelven a iniciar sesión.

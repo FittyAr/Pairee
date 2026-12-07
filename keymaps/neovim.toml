@@ -102,6 +102,7 @@ move_tab_right = "<leader>t>, Alt+Shift+PageDown"
 # ── Git, SSH, tools ───────────────────────────────────────────────────────────
 open_git_panel = "<leader>gg, Ctrl+Alt+g"
 ssh_connect    = "<leader>ss, Ctrl+Alt+r"
+ssh_disconnect = "<leader>sd, Ctrl+Alt+q"
 task_list      = "<leader>w"
 user_menu      = "<leader>u, F2"
 

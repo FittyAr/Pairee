@@ -207,6 +207,7 @@ This page lists the keys the preset ships with; your own changes are not shown h
 | Keys | Action |
 | :--- | :--- |
 | `Ctrl+Alt+r` · `Space s s` | Remote: connect |
+| `Space s d` · `Ctrl+Alt+q` | Remote: disconnect |
 
 ### Tools
 

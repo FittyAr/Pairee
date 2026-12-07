@@ -17,6 +17,7 @@ pub mod update_state;
 
 pub mod quick_view;
 pub mod refresh;
+pub mod remote_sessions;
 pub mod restore_check;
 pub mod screens;
 pub mod selection;
@@ -130,6 +131,8 @@ pub struct AppState {
     /// Background remote connection attempt (target tab, the connection
     /// and the folder to show).
     pub remote_connect: crate::app::jobs::JobSlot<(TabId, RemoteConnectResult)>,
+    /// When idle SSH sessions were last looked for (see `remote_sessions`).
+    pub idle_sessions_checked: Option<std::time::Instant>,
     /// Credential requests of background jobs and their prompts.
     pub credential_requests: crate::app::credential_requests::CredentialRequests,
     /// Background Find file search (matches so far as progress).
@@ -225,6 +228,7 @@ impl AppState {
             dialogs: DialogStack::new(),
             should_quit: false,
             remote_connect: Default::default(),
+            idle_sessions_checked: None,
             credential_requests: Default::default(),
             search: Default::default(),
             plugins: PluginHostState::default(),

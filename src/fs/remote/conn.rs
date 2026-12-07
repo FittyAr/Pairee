@@ -95,6 +95,9 @@ impl RemoteInfo {
 pub struct RemoteConn {
     vfs: Arc<dyn Vfs>,
     info: Arc<RemoteInfo>,
+    /// [`SharedSshClient::id`] of an SFTP connection (for closing idle
+    /// sessions).
+    ssh_id: Option<usize>,
 }
 
 impl std::fmt::Debug for RemoteConn {
@@ -110,7 +113,13 @@ impl RemoteConn {
         Self {
             vfs,
             info: Arc::new(info),
+            ssh_id: None,
         }
+    }
+
+    /// The [`SharedSshClient::id`] of an SFTP connection.
+    pub fn ssh_id(&self) -> Option<usize> {
+        self.ssh_id
     }
 
     /// The adapter serving this connection.
@@ -167,7 +176,11 @@ impl From<SharedSshClient> for RemoteConn {
             username: ssh.username.clone(),
             endpoint: String::new(),
         };
-        Self::new(Arc::new(client), info)
+        let ssh_id = Some(client.id());
+        Self {
+            ssh_id,
+            ..Self::new(Arc::new(client), info)
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 //! The SFTP adapter of the panel source port. The session is locked per
-//! call, so other remote operations can interleave with long walks.
+//! call (file reads and writes too), so other remote operations and the
+//! panel's terminals can interleave with long walks and transfers.
 
 use super::SharedSshClient;
 use super::sftp_ops::{follow_link, sftp_attrs, sftp_entry};
@@ -25,11 +26,41 @@ fn io_err(e: ssh2::Error) -> io::Error {
     io::Error::new(kind, e)
 }
 
-/// A remote file whose `flush` completes it: the data is flushed, synced
-/// where the server has the `fsync` extension, and the handle closed, with
-/// every error returned (a failed close is a failed upload, as a dropped
-/// handle would hide it). Nothing can be written afterwards.
-struct SyncOnFlush(Option<ssh2::File>);
+/// A remote file. Each call takes the client's lock: the session is shared
+/// with the panel's other requests and its terminals (see the module notes
+/// of [`super`]). Written files are completed by `flush`: the data is
+/// flushed, synced where the server has the `fsync` extension, and the
+/// handle closed, with every error returned (a failed close is a failed
+/// upload, as a dropped handle would hide it); nothing can be written
+/// afterwards. While it is open, the session is not closed as idle.
+struct RemoteFile {
+    client: SharedSshClient,
+    file: Option<ssh2::File>,
+    /// Upload: `flush` completes the file.
+    upload: bool,
+    _busy: super::BusyGuard,
+}
+
+impl RemoteFile {
+    fn new(client: &SharedSshClient, file: ssh2::File, upload: bool) -> Self {
+        Self {
+            client: client.clone(),
+            file: Some(file),
+            upload,
+            _busy: client.busy(),
+        }
+    }
+
+    /// Runs `op` on the open file under the client's lock.
+    fn with_file<T>(&mut self, op: impl FnOnce(&mut ssh2::File) -> io::Result<T>) -> io::Result<T> {
+        let _lock = self.client.lock_raw();
+        let file = self
+            .file
+            .as_mut()
+            .ok_or_else(|| io::Error::other("upload already finished"))?;
+        op(file)
+    }
+}
 
 /// The result of the optional `fsync` request: a server that answers with an
 /// SFTP status (no such extension, `SSH_FX_OP_UNSUPPORTED` or a plain
@@ -41,26 +72,44 @@ fn sync_result(result: Result<(), ssh2::Error>) -> io::Result<()> {
     }
 }
 
-impl SyncOnFlush {
-    fn open(&mut self) -> io::Result<&mut ssh2::File> {
-        self.0
-            .as_mut()
-            .ok_or_else(|| io::Error::other("upload already finished"))
+impl Read for RemoteFile {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.with_file(|file| file.read(buf))
     }
 }
 
-impl Write for SyncOnFlush {
+impl Seek for RemoteFile {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.with_file(|file| file.seek(pos))
+    }
+}
+
+impl Write for RemoteFile {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.open()?.write(buf)
+        self.with_file(|file| file.write(buf))
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        let Some(mut file) = self.0.take() else {
+        if !self.upload {
+            return Ok(());
+        }
+        let _lock = self.client.lock_raw();
+        let Some(mut file) = self.file.take() else {
             return Ok(());
         };
         file.flush()?;
         sync_result(file.fsync())?;
         file.close().map_err(io_err)
+    }
+}
+
+impl Drop for RemoteFile {
+    /// Closing the handle talks to the server: under the lock too.
+    fn drop(&mut self) {
+        if let Some(file) = self.file.take() {
+            let _lock = self.client.lock_raw();
+            drop(file);
+        }
     }
 }
 
@@ -93,10 +142,10 @@ impl SharedSshClient {
     /// the user) and `op` retried, so a server that dropped an idle
     /// session does not leave the panel unusable.
     fn with_sftp<T>(&self, op: impl Fn(&ssh2::Sftp) -> Result<T, ssh2::Error>) -> io::Result<T> {
-        let first = op(&self.lock().sftp);
+        let first = op(&self.lock().map_err(io::Error::other)?.sftp);
         match first {
             Err(e) if connection_lost(&e) && self.reconnect().is_ok() => {
-                op(&self.lock().sftp).map_err(io_err)
+                op(&self.lock().map_err(io::Error::other)?.sftp).map_err(io_err)
             }
             other => other.map_err(io_err),
         }
@@ -174,18 +223,19 @@ impl Vfs for SharedSshClient {
 
     fn open_read(&self, path: &Path) -> io::Result<Box<dyn Read + Send>> {
         let file = self.with_sftp(|sftp| sftp.open(path))?;
-        Ok(Box::new(file))
+        Ok(Box::new(RemoteFile::new(self, file, false)))
     }
 
     fn open_read_at(&self, path: &Path, offset: u64) -> io::Result<Box<dyn Read + Send>> {
-        let mut file = self.with_sftp(|sftp| sftp.open(path))?;
+        let file = self.with_sftp(|sftp| sftp.open(path))?;
+        let mut file = RemoteFile::new(self, file, false);
         file.seek(SeekFrom::Start(offset))?;
         Ok(Box::new(file))
     }
 
     fn create_file(&self, path: &Path) -> io::Result<Box<dyn Write + Send>> {
         let file = self.with_sftp(|sftp| sftp.create(path))?;
-        Ok(Box::new(SyncOnFlush(Some(file))))
+        Ok(Box::new(RemoteFile::new(self, file, true)))
     }
 
     /// Opened for writing without truncation, positioned after the last
@@ -193,11 +243,12 @@ impl Vfs for SharedSshClient {
     /// is needed).
     fn append_file(&self, path: &Path) -> io::Result<Box<dyn Write + Send>> {
         let size = self.with_sftp(|sftp| sftp.stat(path))?.size.unwrap_or(0);
-        let mut file = self.with_sftp(|sftp| {
+        let file = self.with_sftp(|sftp| {
             sftp.open_mode(path, ssh2::OpenFlags::WRITE, 0o644, ssh2::OpenType::File)
         })?;
+        let mut file = RemoteFile::new(self, file, true);
         file.seek(SeekFrom::Start(size))?;
-        Ok(Box::new(SyncOnFlush(Some(file))))
+        Ok(Box::new(file))
     }
 
     /// SFTP v3 servers (OpenSSH) refuse to rename over an existing file.
@@ -243,6 +294,10 @@ impl Vfs for SharedSshClient {
         size: crate::terminal::pty::PtySize,
     ) -> io::Result<crate::terminal::pty::RemotePty> {
         super::pty::spawn(self, dir, command, size)
+    }
+
+    fn disconnect(&self) {
+        self.close();
     }
 
     fn attributes(&self, path: &Path) -> io::Result<FileAttrs> {

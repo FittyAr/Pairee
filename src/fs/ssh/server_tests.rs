@@ -125,7 +125,8 @@ fn links_list_as_their_targets() {
     {
         // `ln -s` on the server: SFTP `symlink` argument order differs
         // between servers.
-        let session = &client.lock().session;
+        let open = client.lock().unwrap();
+        let session = &open.session;
         let mut channel = session.channel_session().unwrap();
         let root = folder.path.display();
         channel
@@ -195,4 +196,70 @@ fn a_key_passphrase_is_asked_once_per_run() {
         .unwrap();
     }
     assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+/// Runs `command` in `dir` on a terminal of `client` and returns its
+/// output and exit code.
+fn run(client: &SharedSshClient, dir: &Path, command: &str) -> (String, i32) {
+    let size = crate::terminal::pty::PtySize { rows: 24, cols: 80 };
+    let mut pty = client.spawn_terminal(dir, command, size).unwrap();
+    let mut output = String::new();
+    std::io::Read::read_to_string(&mut pty.reader, &mut output).unwrap();
+    let code = (pty.exit)().unwrap();
+    (output, code)
+}
+
+/// Commands run as channels of the panel's own session: no new login
+/// (the server sees the same client connection), and the panel's SFTP
+/// requests go on while a command runs.
+#[test]
+fn commands_share_the_panel_session() {
+    let folder = ServerFolder::new();
+    let client = client();
+    let (first, code) = run(&client, &folder.path, "echo $SSH_CONNECTION");
+    assert_eq!(code, 0, "{first}");
+    let (second, _) = run(&client, &folder.path, "echo $SSH_CONNECTION");
+    assert!(!first.trim().is_empty());
+    assert_eq!(first.trim(), second.trim(), "one connection");
+
+    let slow = {
+        let client = client.clone();
+        let dir = folder.path.clone();
+        std::thread::spawn(move || run(&client, &dir, "seq 1 50000; sleep 1; echo slept"))
+    };
+    // Big enough to fill windows and socket buffers while the command
+    // writes its output on the same connection.
+    let body: Vec<u8> = (0..512 * 1024).map(|i| (i % 251) as u8).collect();
+    let file = folder.path.join("during.bin");
+    for _ in 0..10 {
+        client.write_file(&file, &mut &body[..]).unwrap();
+        let mut read = Vec::new();
+        std::io::Read::read_to_end(&mut client.open_read(&file).unwrap(), &mut read).unwrap();
+        assert!(read == body, "read back what was written");
+        client.list(&folder.path).unwrap();
+    }
+    let (output, code) = slow.join().unwrap();
+    assert_eq!(code, 0);
+    assert!(output.contains("\n50000\r\n"), "every line arrived");
+    assert!(
+        output.trim_end().ends_with("slept"),
+        "{}",
+        &output[output.len() - 40..]
+    );
+}
+
+/// A closed session (Disconnect, or idle) opens again when used.
+#[test]
+fn a_closed_session_opens_again_when_used() {
+    let folder = ServerFolder::new();
+    let client = client();
+    assert!(client.is_open());
+    client.close();
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while client.is_open() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!client.is_open(), "closed in the background");
+    client.list(&folder.path).unwrap();
+    assert!(client.is_open());
 }

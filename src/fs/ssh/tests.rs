@@ -468,3 +468,22 @@ fn a_host_key_accepted_once_is_remembered_by_the_connection() {
     assert_eq!(saved.trusted_host_key.as_deref(), Some("SHA256:abc"));
     assert!(saved.password.is_none());
 }
+
+/// A session is closed as idle only when open, needed by no file or
+/// terminal, and unused for the whole delay.
+#[test]
+fn idle_sessions_are_open_unneeded_and_unused() {
+    use super::UseState;
+    use std::sync::atomic::Ordering;
+    let state = UseState::default();
+    state.last_used.store(1_000, Ordering::Relaxed);
+    assert!(!state.idle_for(100_000, 30_000), "closed already");
+    state.open.store(true, Ordering::Relaxed);
+    assert!(state.idle_for(31_000, 30_000));
+    assert!(!state.idle_for(30_999, 30_000), "used too recently");
+    state.busy.store(1, Ordering::Relaxed);
+    assert!(
+        !state.idle_for(100_000, 30_000),
+        "a transfer or terminal needs it"
+    );
+}

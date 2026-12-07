@@ -85,6 +85,7 @@ prev_screen    = "Ctrl+Shift+F12"
 # ── Git, SSH, tools ───────────────────────────────────────────────────────────
 open_git_panel = "Alt+g"
 ssh_connect    = "Ctrl+Alt+r"
+ssh_disconnect = "Ctrl+Alt+q"
 task_list      = "Ctrl+Alt+t"
 focus_cli      = "Ctrl+`"
 

@@ -100,6 +100,7 @@ open_in_new_tab = "Ctrl+Alt+o"
 # ── Git, SSH, tools ───────────────────────────────────────────────────────────
 open_git_panel = "Ctrl+Alt+g"
 ssh_connect    = "Ctrl+Alt+r"
+ssh_disconnect = "Ctrl+Alt+q"
 task_list      = "Ctrl+w"
 plugin_menu    = "F11"
 

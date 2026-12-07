@@ -324,6 +324,22 @@ impl Vfs for FtpVfs {
         time
     }
 
+    /// Logs out of the control connection (on a thread of its own: an
+    /// operation may hold it); the next request logs in again.
+    fn disconnect(&self) {
+        let Ok(mut control) = self.control.try_lock() else {
+            // A request is using it: left to the server's idle timeout.
+            return;
+        };
+        if let Some(mut conn) = control.take() {
+            let _ = std::thread::Builder::new()
+                .name("pairee-ftp-quit".into())
+                .spawn(move || {
+                    let _ = conn.quit();
+                });
+        }
+    }
+
     fn mkdir(&self, path: &Path) -> io::Result<()> {
         let full = command_path(path)?;
         self.listings.invalidate();

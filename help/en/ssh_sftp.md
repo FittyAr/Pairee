@@ -89,4 +89,6 @@ Connections saved by older releases (`[[ssh_presets]]`) are read as SFTP connect
 
 ## 6. Disconnecting
 
-**`Files`** (or **`Commands`**) → **`Disconnect`** returns the panel to the local disk, as does choosing a local drive in the drive menu (`Alt+F1` / `Alt+F2`).
+**`Left`** / **`Right`** → **`Disconnect`** (`Ctrl+Alt+Q`; `<leader>sd` in the Neovim preset) returns the panel to the local disk and closes the connection, unless another panel or tab still shows it. Choosing a local drive in the drive menu (`Alt+F1` / `Alt+F2`) or another folder also returns the panel to the local disk; that connection is then closed once no panel or tab has shown it and it has had no traffic for 30 seconds. Transfers and commands still running keep it open, and it opens again, without asking, if something needs it later (an undo, going back in the folder history).
+
+On SFTP, commands run on a remote panel (the command line and its terminal) use the panel's own SSH session, as a new channel: they do not log in again.
