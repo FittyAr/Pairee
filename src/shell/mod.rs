@@ -7,6 +7,7 @@
 #[cfg(windows)]
 mod cmd_env;
 mod command;
+mod detached;
 mod open;
 mod print;
 mod quote;
@@ -14,6 +15,7 @@ mod quote;
 #[cfg(windows)]
 pub use command::shell_command;
 pub use command::shell_invocation;
+pub use detached::spawn_detached;
 pub use open::open_with_system_handler;
 pub use print::print_files;
 #[cfg(windows)]

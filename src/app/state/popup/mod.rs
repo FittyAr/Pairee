@@ -76,7 +76,7 @@ pub use settings::{ColorGroupsDialog, FilesHighlightingDialog, UpdateAvailable};
 pub use sync::{SyncDialog, SyncReview};
 pub use text_search::{SearchKey, TextSearchState};
 pub use tools::{
-    CommandHistoryList, CompareFoldersResult, DiskUsage, FileAssociationsDialog,
+    CommandHistoryList, CompareFoldersResult, ConfirmEndProcess, DiskUsage, FileAssociationsDialog,
     FileAttributesDialog, FileViewHistoryList, FolderScanProgress, FoldersHistoryList,
     TaskListDialog, TransferPanel, TreeView,
 };
@@ -167,6 +167,7 @@ macro_rules! dialog_list {
             FolderScanProgress(FolderScanProgress),
             SyncDirs(Box<SyncDialog>),
             TaskListDialog(TaskListDialog),
+            ConfirmEndProcess(ConfirmEndProcess),
             FileAssociationsDialog(FileAssociationsDialog),
             TreeView(TreeView),
             FileAttributesDialog(FileAttributesDialog),

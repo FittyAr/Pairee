@@ -1,37 +1,96 @@
 use crate::app::state::ProcessEntry;
 use std::path::PathBuf;
 
-/// Suspends raw mode in-place and kills the specified process by PID.
-pub fn kill_process(pid: u32) -> std::io::Result<()> {
+/// How a process is asked to end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EndSignal {
+    /// `SIGTERM` (Windows: `taskkill` without `/F`, a close request): the
+    /// process may save its work and clean up first.
+    Terminate,
+    /// `SIGKILL` (Windows: `taskkill /F`): ends it at once.
+    Kill,
+}
+
+/// Sends `signal` to process `pid`. Does not wait for it to end (see
+/// [`wait_for_exit`]).
+pub fn end_process(pid: u32, signal: EndSignal) -> std::io::Result<()> {
     #[cfg(unix)]
     {
-        let output = std::process::Command::new("kill")
-            .arg("-9")
-            .arg(pid.to_string())
-            .output()?;
-        if output.status.success() {
-            Ok(())
-        } else {
-            let err_msg = String::from_utf8_lossy(&output.stderr);
-            Err(std::io::Error::other(format!("kill failed: {}", err_msg)))
-        }
+        use rustix::process::Signal;
+        let signal = match signal {
+            EndSignal::Terminate => Signal::TERM,
+            EndSignal::Kill => Signal::KILL,
+        };
+        rustix::process::kill_process(unix_pid(pid)?, signal)?;
+        Ok(())
     }
     #[cfg(not(unix))]
     {
-        let output = std::process::Command::new("taskkill")
-            .arg("/F")
-            .arg("/PID")
-            .arg(pid.to_string())
-            .output()?;
+        let mut command = std::process::Command::new("taskkill");
+        if signal == EndSignal::Kill {
+            command.arg("/F");
+        }
+        let output = command.arg("/PID").arg(pid.to_string()).output()?;
         if output.status.success() {
             Ok(())
         } else {
             let err_msg = String::from_utf8_lossy(&output.stderr);
             Err(std::io::Error::other(format!(
                 "taskkill failed: {}",
-                err_msg
+                err_msg.trim()
             )))
         }
+    }
+}
+
+/// `pid` as a Unix process id (never 0, which would mean "my group").
+#[cfg(unix)]
+fn unix_pid(pid: u32) -> std::io::Result<rustix::process::Pid> {
+    i32::try_from(pid)
+        .ok()
+        .and_then(rustix::process::Pid::from_raw)
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidInput))
+}
+
+/// `true` while process `pid` exists (one of another user included).
+pub fn process_exists(pid: u32) -> bool {
+    #[cfg(unix)]
+    {
+        let Ok(pid) = unix_pid(pid) else {
+            return false;
+        };
+        match rustix::process::test_kill_process(pid) {
+            Ok(()) => true,
+            // It exists, but belongs to someone else.
+            Err(e) => e == rustix::io::Errno::PERM,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+            .output()
+            .is_ok_and(|output| {
+                String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .filter_map(parse_tasklist_line)
+                    .any(|p| p.pid == pid)
+            })
+    }
+}
+
+/// Waits up to `timeout` for process `pid` to end. Returns `true` once it
+/// is gone.
+pub fn wait_for_exit(pid: u32, timeout: std::time::Duration) -> bool {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        if !process_exists(pid) {
+            return true;
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }
 
@@ -188,7 +247,14 @@ fn get_process_restart_info(pid: u32) -> Option<(String, Vec<String>, Option<Pat
     None
 }
 
-pub fn restart_process(pid: u32) -> std::io::Result<()> {
+/// How long a restart waits for the old process to end before giving up.
+const RESTART_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Ends process `pid` with `signal` and starts its command line again, in
+/// its folder, detached from Pairee (see [`crate::shell::spawn_detached`]):
+/// it never writes over the interface and outlives Pairee. Nothing is
+/// started when the process does not end in time. Returns the new PID.
+pub fn restart_process(pid: u32, signal: EndSignal) -> std::io::Result<u32> {
     let info = get_process_restart_info(pid).ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::NotFound,
@@ -196,15 +262,20 @@ pub fn restart_process(pid: u32) -> std::io::Result<()> {
         )
     })?;
 
-    kill_process(pid)?;
+    end_process(pid, signal)?;
+    if !wait_for_exit(pid, RESTART_WAIT) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "the process is still running; it was not started again",
+        ));
+    }
 
     let mut cmd = std::process::Command::new(&info.0);
     cmd.args(&info.1);
     if let Some(cwd) = info.2 {
         cmd.current_dir(cwd);
     }
-    cmd.spawn()?;
-    Ok(())
+    crate::shell::spawn_detached(&mut cmd)
 }
 
 /// Refreshes the current process environment variables from the registry on Windows.
@@ -307,5 +378,50 @@ mod env_tests {
                 ("TEMP".to_string(), "C:\\U".to_string()),
             ]
         );
+    }
+}
+
+#[cfg(all(test, unix))]
+mod signal_tests {
+    use super::*;
+    use std::os::unix::process::ExitStatusExt;
+    use std::time::Duration;
+
+    /// The signal that ended a `sleep` sent `signal`.
+    fn ended_by(signal: EndSignal) -> Option<i32> {
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .unwrap();
+        end_process(child.id(), signal).unwrap();
+        child.wait().unwrap().signal()
+    }
+
+    #[test]
+    fn ending_asks_first_and_forcing_kills() {
+        assert_eq!(ended_by(EndSignal::Terminate), Some(15), "SIGTERM");
+        assert_eq!(ended_by(EndSignal::Kill), Some(9), "SIGKILL");
+    }
+
+    #[test]
+    fn pid_zero_is_refused() {
+        // `kill(0, ...)` would signal Pairee's whole process group.
+        assert!(end_process(0, EndSignal::Terminate).is_err());
+        assert!(!process_exists(0));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_restarted_process_runs_detached_with_the_same_command() {
+        let old =
+            crate::shell::spawn_detached(std::process::Command::new("sleep").arg("30")).unwrap();
+        let new = restart_process(old, EndSignal::Terminate).unwrap();
+        assert!(!process_exists(old), "the old one ended first");
+        let cmdline = std::fs::read(format!("/proc/{new}/cmdline")).unwrap();
+        assert_eq!(cmdline, b"sleep\x0030\x00");
+        let raw = rustix::process::Pid::from_raw(new as i32).unwrap();
+        assert_eq!(rustix::process::getsid(Some(raw)).unwrap(), raw);
+        end_process(new, EndSignal::Kill).unwrap();
+        assert!(wait_for_exit(new, Duration::from_secs(5)));
     }
 }

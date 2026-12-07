@@ -51,6 +51,15 @@ pub struct TaskListDialog {
     pub is_filtering: bool,
 }
 
+/// End (or, with `restart`, restart) process `pid` called `name`? Asked
+/// over the task list, which stays open underneath.
+#[derive(Debug, Clone)]
+pub struct ConfirmEndProcess {
+    pub pid: u32,
+    pub name: String,
+    pub restart: bool,
+}
+
 /// Editor of the file associations.
 #[derive(Debug, Clone)]
 pub struct FileAssociationsDialog {

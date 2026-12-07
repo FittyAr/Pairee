@@ -1,7 +1,7 @@
-use crate::app::state::popup::TaskListDialog;
+use crate::app::state::popup::{ConfirmEndProcess, TaskListDialog};
 use crate::config::localization::t;
 use crate::ui::popup::centered_rect_in;
-use crate::ui::popup::kit::{ListPopup, Scroll};
+use crate::ui::popup::kit::{self, ListPopup, Scroll};
 use crate::ui::popup::view::{DialogView, ViewCtx};
 use crate::ui::text_width::pad_to_width;
 use ratatui::{
@@ -36,16 +36,13 @@ impl DialogView for TaskListDialog {
             )));
             header.push(Line::from(""));
         }
+        // A filter hides the processes it does not match (they are listed
+        // after the matching ones): only a shown row can be picked.
         let filter = crate::app::text_filter::TextFilter::new(filter_query.text());
-        let rows = tasks
+        let rows: Vec<(String, Style)> = tasks
             .iter()
+            .take_while(|task| filter.matches(&task.name))
             .map(|task| {
-                let matches = filter.matches(&task.name);
-                let style = if matches {
-                    theme.popup_fg()
-                } else {
-                    Style::default().fg(theme.ui.muted)
-                };
                 let mem_mb = (task.memory_kb as f64) / 1024.0;
                 (
                     format!(
@@ -54,10 +51,17 @@ impl DialogView for TaskListDialog {
                         pad_to_width(&task.name, 35),
                         mem_mb
                     ),
-                    style,
+                    theme.popup_fg(),
                 )
             })
             .collect();
+        let filtered = !filter_query.is_empty();
+        if filtered && rows.is_empty() {
+            header.push(Line::from(Span::styled(
+                format!(" {}", t("task_list_no_match")),
+                Style::default().fg(theme.ui.muted),
+            )));
+        }
         let hint_key = if *is_filtering {
             "task_list_hint_filtering"
         } else if !filter_query.is_empty() {
@@ -69,7 +73,8 @@ impl DialogView for TaskListDialog {
             area: centered_rect_in(70, 60, size),
             title: t("task_list_title"),
             border: theme.ui.accent,
-            empty: Some(t("task_list_empty")),
+            // With a filter the header says that nothing matches.
+            empty: (!filtered).then(|| t("task_list_empty")),
             header,
             rows,
             cursor: *cursor_idx,
@@ -78,5 +83,32 @@ impl DialogView for TaskListDialog {
             scrollbar: None,
         }
         .render(f, theme);
+    }
+}
+
+/// "End «name» (PID n)?" with what Enter and F do.
+impl DialogView for ConfirmEndProcess {
+    fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
+        let (title, question) = if self.restart {
+            ("task_restart_title", "task_restart_text")
+        } else {
+            ("task_end_title", "task_end_text")
+        };
+        let body = format!(
+            "{}\n\n{}\n\n{}",
+            t(question)
+                .replacen("{}", &self.name, 1)
+                .replacen("{}", &self.pid.to_string(), 1),
+            t("task_end_explain"),
+            t("task_end_hint"),
+        );
+        kit::TextBox {
+            size: (64, 14),
+            title: t(title),
+            border: kit::fg(cx.theme.ui.danger),
+            body: body.into(),
+            body_style: cx.theme.popup_fg(),
+        }
+        .render_wrapped(f, cx.area, cx.theme);
     }
 }
