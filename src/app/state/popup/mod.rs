@@ -69,7 +69,7 @@ pub use plugin_settings::{
 pub use plugin_widget::{PluginPreview, Renderable};
 pub use prompts::{
     ApplyCommandPrompt, CompressPrompt, ConfirmDelete, CopyMoveFilterPrompt, CreateLinkPrompt,
-    DescribeFilePrompt, MkDirPrompt, RenamePrompt, SelectGroupPrompt, WipeConfirm,
+    DescribeFilePrompt, ExtractPrompt, MkDirPrompt, RenamePrompt, SelectGroupPrompt, WipeConfirm,
 };
 pub use quickview::QuickViewDialog;
 pub use settings::{ColorGroupsDialog, FilesHighlightingDialog, UpdateAvailable};
@@ -125,6 +125,7 @@ macro_rules! dialog_list {
             CompressPrompt(CompressPrompt),
             ApplyCommandPrompt(ApplyCommandPrompt),
             DescribeFilePrompt(DescribeFilePrompt),
+            ExtractPrompt(ExtractPrompt),
             SelectGroupPrompt(SelectGroupPrompt),
             CreateLinkPrompt(CreateLinkPrompt),
             CopyMoveFilterPrompt(CopyMoveFilterPrompt),

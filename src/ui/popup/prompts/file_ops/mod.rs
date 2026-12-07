@@ -3,6 +3,7 @@
 pub mod compress;
 pub mod delete;
 pub mod describe;
+pub mod extract;
 pub mod link;
 pub mod mkdir;
 pub mod multi_rename;

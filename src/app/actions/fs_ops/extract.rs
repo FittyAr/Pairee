@@ -1,5 +1,7 @@
 use crate::app::context::AppContext;
+use crate::app::state::popup::ExtractPrompt;
 use crate::app::state::{AppState, PopupType};
+use crate::app::text_input::TextField;
 use crate::app::transfer_submit::submit_job;
 use crate::config::localization::t;
 use crate::fs::archive::is_browsable;
@@ -7,9 +9,10 @@ use crate::fs::transfer::job::{TransferJob, TransferOperation};
 use crate::fs::transfer::transfer_options_from_settings;
 use std::path::{Path, PathBuf};
 
-/// Extract: the selected archives (or the one under the cursor) go into
-/// the other panel's folder.
-pub fn handle(state: &mut AppState, context: &AppContext) -> bool {
+/// Extract: the selected archives (or the one under the cursor) go into a
+/// folder the user confirms, proposed as the other panel's folder (or the
+/// archives' own when the other panel is not on the local disk).
+pub fn handle(state: &mut AppState, _context: &AppContext) -> bool {
     let archives: Vec<PathBuf> = state
         .get_active_panel()
         .get_targeted_paths()
@@ -22,11 +25,20 @@ pub fn handle(state: &mut AppState, context: &AppContext) -> bool {
             .replace(PopupType::info(t("archive_none_selected")));
         return true;
     }
-    if let Some(dest) = other_panel_folder(state) {
-        for archive in archives {
-            extract_to(state, context, &archive, dest.clone());
-        }
-    }
+    let base_dir = state.get_active_panel().current_path.clone();
+    let passive = state.get_passive_panel();
+    let other_panel_not_local = !passive.source.is_local();
+    let proposed = if other_panel_not_local {
+        base_dir.clone()
+    } else {
+        passive.current_path.clone()
+    };
+    state.dialogs.replace(ExtractPrompt {
+        input: TextField::prefilled(proposed.to_string_lossy().into_owned()),
+        archives,
+        base_dir,
+        other_panel_not_local,
+    });
     true
 }
 
@@ -74,7 +86,7 @@ fn other_panel_folder(state: &mut AppState) -> Option<PathBuf> {
     if !passive.source.is_local() {
         state
             .dialogs
-            .replace(PopupType::info(t("vfs_action_unsupported")));
+            .replace(PopupType::info(t("extract_other_panel_refused")));
         return None;
     }
     Some(passive.current_path.clone())

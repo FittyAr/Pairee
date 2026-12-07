@@ -90,11 +90,12 @@ fn formats_read_through_7_zip_browse_view_copy_out() {
     browse_view_copy_out(&mut h, "deflate64.7z");
 }
 
-/// Extract (menu / Shift+F2) unpacks every selected archive into the other
-/// panel, and says so when the cursor is on something else.
+/// Extract (menu / Shift+F2) unpacks every selected archive into the folder
+/// it asks for (the other panel's, proposed), and says so when the cursor is
+/// on something else.
 #[test]
 fn extract_unpacks_the_selected_archives() {
-    use crate::app::state::popup::InfoMessage;
+    use crate::app::state::popup::{ExtractPrompt, InfoMessage};
     use crate::config::localization::t;
     use crate::keybindings::Action;
     let mut h = Harness::new();
@@ -114,6 +115,14 @@ fn extract_unpacks_the_selected_archives() {
         .focus("two.7z")
         .keys("Insert");
     h.dispatch(Action::ExtractArchive);
+    h.assert_screen("Extract 2 archives to:");
+    let prompt = h
+        .state
+        .dialogs
+        .top_as::<ExtractPrompt>()
+        .expect("asks where");
+    assert_eq!(prompt.input.text(), h.right().to_string_lossy());
+    h.keys("Enter");
     h.wait_until("both archives extracted", |h| {
         h.exists("work/right/one.txt") && h.exists("work/right/dir/two.txt")
     });
@@ -128,9 +137,40 @@ fn a_failed_extraction_is_reported() {
     h.write("work/left/broken.zip", "not a zip at all");
     h.reread().focus("broken.zip");
     h.dispatch(crate::keybindings::Action::ExtractArchive);
+    h.keys("Enter");
     h.wait_until("the failure is shown", |h| {
         h.state.dialogs.top_as::<ErrorMessage>().is_some()
     });
+}
+
+/// The typed folder wins, relative to the archive's folder; with the other
+/// panel inside an archive, the archive's own folder is proposed and the
+/// prompt says why instead of refusing with a generic message.
+#[test]
+fn extract_asks_where_and_explains_an_archive_in_the_other_panel() {
+    use crate::app::state::popup::ExtractPrompt;
+    use crate::keybindings::Action;
+    let mut h = Harness::new();
+    write_zip(&h.left().join("one.zip"), &[("one.txt", b"1")]);
+    h.reread().focus("one.zip").dispatch(Action::ExtractArchive);
+    h.text("unpacked").keys("Enter");
+    h.wait_until("extracted where typed", |h| {
+        h.exists("work/left/unpacked/one.txt")
+    });
+    assert!(!h.exists("work/right/one.txt"));
+
+    write_zip(&h.right().join("other.zip"), &[("x.txt", b"x")]);
+    h.keys("Tab").reread().focus("other.zip").keys("Enter Tab");
+    h.focus("one.zip").dispatch(Action::ExtractArchive);
+    let prompt = h
+        .state
+        .dialogs
+        .top_as::<ExtractPrompt>()
+        .expect("asks where");
+    assert_eq!(prompt.input.text(), h.left().to_string_lossy());
+    h.assert_screen("The other panel shows an archive");
+    h.keys("Esc");
+    assert!(h.state.dialogs.top_as::<ExtractPrompt>().is_none());
 }
 
 #[test]

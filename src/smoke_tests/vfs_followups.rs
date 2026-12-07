@@ -176,10 +176,10 @@ fn local_tools_never_write_into_an_archive_panel_path() {
     write_zip(&h.right().join("bundle.zip"), SAMPLE_TREE);
     h.reread().keys("Tab").focus("bundle.zip").keys("Enter Tab");
     h.focus("notes.txt");
-    for action in [Action::CreateLink, Action::ExtractArchive] {
-        assert!(refuse_unsupported(&mut h.state, &action), "{action:?}");
-        h.state.dialogs.clear();
-    }
+    assert!(refuse_unsupported(&mut h.state, &Action::CreateLink));
+    h.state.dialogs.clear();
+    // Extract asks for a local folder instead (see the archives tests).
+    assert!(!refuse_unsupported(&mut h.state, &Action::ExtractArchive));
     assert!(!refuse_unsupported(&mut h.state, &Action::CompressFiles));
     crate::app::actions::fs_ops::compress::handle(&mut h.state, &mut h.ctx);
     let Some(PopupType::CompressPrompt(CompressPrompt { dest_dir, .. })) = h.state.dialogs.top()

@@ -20,6 +20,7 @@ pub mod dismiss_only;
 pub mod drive_select;
 pub mod dupes;
 pub mod editor;
+pub mod extract;
 pub mod file_associations;
 pub mod file_attributes;
 pub mod file_compare;

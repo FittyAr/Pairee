@@ -35,6 +35,18 @@ pub struct CompressPrompt {
     pub dest_dir: PathBuf,
 }
 
+/// Folder to extract the selected archives into (Shift+F2).
+#[derive(Debug, Clone)]
+pub struct ExtractPrompt {
+    pub input: TextField,
+    pub archives: Vec<PathBuf>,
+    /// Relative input is taken from here (the archives' folder).
+    pub base_dir: PathBuf,
+    /// The other panel shows an archive or a remote folder, so the
+    /// proposed folder is the archives' own: the prompt says why.
+    pub other_panel_not_local: bool,
+}
+
 /// Command to run on each selected file.
 #[derive(Debug, Clone)]
 pub struct ApplyCommandPrompt {

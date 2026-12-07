@@ -24,7 +24,10 @@ fn requirements(action: &Action) -> (Option<Capability>, Option<Capability>) {
         | Action::GitInit
         | Action::GitClone => (Some(LocalTools), None),
         // Written into the other panel's folder with local tools.
-        Action::CreateLink | Action::ExtractArchive => (Some(LocalTools), Some(LocalTools)),
+        Action::CreateLink => (Some(LocalTools), Some(LocalTools)),
+        // Asks for a local folder, proposing the other panel's only when
+        // it is one.
+        Action::ExtractArchive => (Some(LocalTools), None),
         Action::Edit => (Some(Write), None),
         Action::FileAttributes => (Some(Attributes), None),
         Action::MkDir | Action::Create => (Some(MkDir), None),
