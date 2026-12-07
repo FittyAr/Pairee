@@ -73,19 +73,23 @@ fn listed(h: &Harness) -> Vec<String> {
 }
 
 #[test]
-fn quick_filter_brings_matches_first_and_esc_restores() {
+fn quick_filter_brings_matches_first_shows_in_the_title_and_esc_clears() {
     for keymap in ["norton", "vscode"] {
         let mut h = sandbox_with_tree(keymap);
         h.reread();
         let before = listed(&h);
+        let badge = |text: &str| {
+            crate::config::localization::t("panel_quick_filter_badge").replace("{}", text)
+        };
         // Matches (substring, any case) move to the top of the list.
         h.keys("@quick_filter").text("BET");
         assert_eq!(listed(&h)[0], "beta.log", "{keymap}");
-        h.assert_screen("BET");
+        h.assert_screen(&badge("BET"));
         h.keys("Esc");
         assert!(h.state.dialogs.is_empty());
-        assert_eq!(listed(&h), before, "{keymap}: Esc restores the order");
-        // Enter keeps the filter.
+        assert_eq!(listed(&h), before, "{keymap}: Esc clears the filter");
+        h.assert_no_screen(&badge("BET"));
+        // Enter keeps the filter, and the title says so.
         h.keys("@quick_filter").text("alp").keys("Enter");
         assert!(h.state.dialogs.is_empty());
         assert_eq!(listed(&h)[0], "alpha.txt", "{keymap}");
@@ -93,6 +97,13 @@ fn quick_filter_brings_matches_first_and_esc_restores() {
             h.state.get_active_panel().quick_filter_mask.as_deref(),
             Some("alp")
         );
+        h.assert_screen(&badge("alp"));
+        // Esc in the prompt clears a kept filter too (it used to bring it
+        // back).
+        h.keys("@quick_filter Esc");
+        assert_eq!(h.state.get_active_panel().quick_filter_mask, None);
+        assert_eq!(listed(&h), before, "{keymap}");
+        h.assert_no_screen(&badge("alp"));
     }
 }
 

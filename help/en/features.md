@@ -63,6 +63,7 @@ File operations in Pairee are asynchronous, running on a background worker queue
 * Use `-` (Keypad) to untag files using wildcard patterns.
 * Use `*` (Keypad) to invert the selection state of the entire panel.
 * **File Panel Filter:** Apply an active glob filter (e.g., `*.rs`) to restrict the files shown in the current panel. Folders stay visible so you can keep navigating, the filter stays on in every folder the panel opens (and in the saved session), and the panel title shows it, e.g. `[filter: *.rs]`. Apply an empty mask to show everything again.
+* **Quick filter** (`Ctrl+Alt+F` in Norton, `f` in yazi, `Space /` in Neovim; also in the user menu): type part of a name and, as you type, the entries that contain it (any case) move to the top while the others stay listed but dimmed, so nothing is hidden and the cursor can still reach every file. The panel title shows it, e.g. `[quick: rep]`. `Enter` keeps it while you work in the folder; `Esc` in its prompt clears it (also one kept earlier), and leaving the folder drops it.
 
 ### 2.2 Copy & Move/Rename
 * **Background Processing:** Both copy and move tasks run asynchronously, showing real-time progress bars, byte transfer counts, file names, and percentages.

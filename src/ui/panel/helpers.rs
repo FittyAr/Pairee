@@ -58,6 +58,13 @@ pub(crate) fn fit_panel_title(panel: &PanelState, settings: &Settings, width: us
         None => String::new(),
     };
 
+    // The quick filter dims what it does not match and lists its matches
+    // first: the title says it is on.
+    let quick = match panel.quick_filter_mask.as_deref().filter(|m| !m.is_empty()) {
+        Some(text) => format!(" {}", t("panel_quick_filter_badge").replace("{}", text)),
+        None => String::new(),
+    };
+
     let found = panel.branch_progress().filter(|_| panel.is_loading());
     let loading = if let Some(status) = panel.restore_status() {
         use crate::app::state::restore_check::RestoreStatus;
@@ -83,8 +90,8 @@ pub(crate) fn fit_panel_title(panel: &PanelState, settings: &Settings, width: us
 
     let badges_with = |git: &str| {
         format!(
-            "{}{}{}{} [{}{}]{} ",
-            remote_suffix, git, branch, filter, mode_label, sort_letter, loading,
+            "{}{}{}{}{} [{}{}]{} ",
+            remote_suffix, git, branch, filter, quick, mode_label, sort_letter, loading,
         )
     };
     let mut badges = badges_with(&git_branch.map(git_badge).unwrap_or_default());
@@ -290,6 +297,17 @@ mod tests {
         panel.filter_mask = Some("*.jpg".to_string());
         let title = build_panel_title(&panel, &settings);
         let badge = t("panel_filter_badge").replace("{}", "*.jpg");
+        assert!(title.contains(&badge), "{title}");
+    }
+
+    #[test]
+    fn title_shows_the_quick_filter_while_it_is_set() {
+        let mut panel = PanelState::new(PathBuf::from("/test/pics"));
+        let settings = Settings::default();
+        let badge = t("panel_quick_filter_badge").replace("{}", "img");
+        assert!(!build_panel_title(&panel, &settings).contains(&badge));
+        panel.quick_filter_mask = Some("img".to_string());
+        let title = build_panel_title(&panel, &settings);
         assert!(title.contains(&badge), "{title}");
     }
 

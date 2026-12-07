@@ -1,4 +1,5 @@
-//! Panel filter (persistent mask) and quick filter (live, restored on Esc).
+//! Panel filter (persistent mask) and quick filter (live; Enter keeps it,
+//! Esc clears it).
 
 use crate::app::context::AppContext;
 use crate::app::form::{FieldKey, field_key};
@@ -29,21 +30,15 @@ pub fn handle(
             }
             Ok(None)
         }
-        Some(PopupType::QuickFilterPrompt(QuickFilterPrompt { input, .. })) => {
+        Some(PopupType::QuickFilterPrompt(QuickFilterPrompt { input })) => {
             let active = state.panels.active;
             match field_key(input, &key) {
                 FieldKey::Submit => state.dialogs.clear(),
+                // Esc clears the filter, also one kept from before; the
+                // cursor stays on its entry.
                 FieldKey::Cancel => {
-                    if let Some(QuickFilterPrompt {
-                        original_mask,
-                        original_cursor,
-                        ..
-                    }) = state.dialogs.pop_as::<QuickFilterPrompt>()
-                    {
-                        state.dialogs.clear();
-                        state.update_panel_filter(active, original_mask);
-                        state.panels.side_mut(active).cursor_index = original_cursor;
-                    }
+                    state.dialogs.clear();
+                    state.update_panel_filter(active, None);
                 }
                 FieldKey::Handled => {
                     let mask = input.text().to_string();

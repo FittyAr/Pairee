@@ -75,8 +75,6 @@ fn panel_prompt_action(state: &mut AppState, action: &Action) -> bool {
         }),
         Action::QuickFilter => PopupType::QuickFilterPrompt(QuickFilterPrompt {
             input: active.quick_filter_mask.clone().unwrap_or_default().into(),
-            original_mask: active.quick_filter_mask.clone(),
-            original_cursor: active.cursor_index,
         }),
         Action::FindFile => PopupType::SearchPrompt(SearchPrompt {
             query: Default::default(),

@@ -26,12 +26,10 @@ pub struct RenameTabPrompt {
     pub input: TextField,
 }
 
-/// Live filter of the active panel; Esc restores the mask and cursor.
+/// Live filter of the active panel: Enter keeps it, Esc clears it.
 #[derive(Debug, Clone)]
 pub struct QuickFilterPrompt {
     pub input: TextField,
-    pub original_mask: Option<String>,
-    pub original_cursor: usize,
 }
 
 /// Find file (Alt+F7): name and content patterns, options and buttons.

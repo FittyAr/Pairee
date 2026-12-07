@@ -63,6 +63,7 @@ Las operaciones de archivo en Pairee son asíncronas, procesándose en una cola 
 * Utiliza la tecla `-` (Teclado numérico) para desmarcar archivos que coincidan con el patrón.
 * Utiliza la tecla `*` (Teclado numérico) para invertir la selección del panel activo.
 * **Filtro del Panel:** Aplica un filtro comodín activo (ej. `*.rs`) para restringir los archivos visibles en el panel actual. Las carpetas siguen visibles para poder navegar, el filtro se mantiene en todas las carpetas que abra el panel (y en la sesión guardada) y el título del panel lo muestra, ej. `[filtro: *.rs]`. Aplica una máscara vacía para volver a ver todo.
+* **Filtro rápido** (`Ctrl+Alt+F` en Norton, `f` en yazi, `Espacio /` en Neovim; también en el menú de usuario): escribe parte de un nombre y, mientras escribes, las entradas que lo contienen (sin distinguir mayúsculas) suben al principio y las demás siguen en la lista pero atenuadas, así no se oculta nada y el cursor llega a todos los archivos. El título del panel lo muestra, ej. `[rápido: rep]`. `Enter` lo mantiene mientras trabajas en la carpeta; `Esc` en su cuadro lo borra (también uno mantenido antes) y salir de la carpeta lo quita.
 
 ### 2.2 Copiar y Mover/Renombrar
 * **Procesamiento en Segundo Plano:** Las tareas de copia y movimiento se ejecutan de forma asíncrona, mostrando barras de progreso en tiempo real, bytes transferidos, nombres de archivos y porcentajes.
