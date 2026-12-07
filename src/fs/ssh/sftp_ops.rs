@@ -38,9 +38,11 @@ pub(super) fn sftp_entry(path: PathBuf, stat: &FileStat) -> Option<VfsEntry> {
 /// which follows it) gives the folder flag, size and time, so a link to a
 /// folder lists and opens as a folder. The link's own size is kept for
 /// walkers that do not follow links. A broken link (`target` is `None`)
-/// stays the link it is: not a folder, with its own size.
+/// stays the link it is: not a folder, with its own size, and marked
+/// broken (the panel shows it with `!` in the error color).
 pub(super) fn follow_link(entry: &mut VfsEntry, target: Option<&FileStat>) {
     entry.link_size = Some(entry.size);
+    entry.broken_link = target.is_none();
     if let Some(target) = target {
         entry.is_dir = target.is_dir();
         entry.size = target.size.unwrap_or(0);

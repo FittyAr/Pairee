@@ -19,7 +19,7 @@ You can configure each panel independently to display files using different deta
 * **FileLinks:** Lists files with hardlink count columns.
 * **AltFull:** User-configurable custom column structure.
 
-In every view a mark before the name tells what an entry is, as in Midnight Commander: `/` a folder, `~` a symbolic link to a folder, `@` a symbolic link to a file and `!` a broken link (its target is missing; local panels), which is also shown in the error color. With *Files highlighting* on, archives (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.tar.xz`, `.tbz2`, `.zst`...) are colored alike.
+In every view a mark before the name tells what an entry is, as in Midnight Commander: `/` a folder, `~` a symbolic link to a folder, `@` a symbolic link to a file and `!` a broken link (its target is missing; local and SFTP panels), which is also shown in the error color. With *Files highlighting* on, archives (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.tar.xz`, `.tbz2`, `.zst`...) are colored alike.
 
 ### 1.2 Panel Visibility & Swapping
 * **Toggle Left/Right Panel:** Individually show or hide the left or right panels to focus on a single directory path.

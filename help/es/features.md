@@ -19,7 +19,7 @@ Puedes configurar cada panel de forma independiente para mostrar archivos usando
 * **FileLinks:** Muestra los archivos junto con el número de enlaces duros.
 * **AltFull:** Estructura de columnas personalizada configurable por el usuario.
 
-En todas las vistas una marca antes del nombre dice qué es cada entrada, como en Midnight Commander: `/` una carpeta, `~` un enlace simbólico a una carpeta, `@` un enlace simbólico a un archivo y `!` un enlace roto (su destino no existe; paneles locales), que además se muestra en el color de error. Con *Resaltado de archivos* activo, los archivos comprimidos (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.tar.xz`, `.tbz2`, `.zst`...) tienen todos el mismo color.
+En todas las vistas una marca antes del nombre dice qué es cada entrada, como en Midnight Commander: `/` una carpeta, `~` un enlace simbólico a una carpeta, `@` un enlace simbólico a un archivo y `!` un enlace roto (su destino no existe; paneles locales y SFTP), que además se muestra en el color de error. Con *Resaltado de archivos* activo, los archivos comprimidos (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.tar.xz`, `.tbz2`, `.zst`...) tienen todos el mismo color.
 
 ### 1.2 Visibilidad e Intercambio de Paneles
 * **Alternar Panel Izquierdo/Derecho:** Muestra u oculta de manera individual el panel izquierdo o derecho para centrarse en una sola ruta de directorio.

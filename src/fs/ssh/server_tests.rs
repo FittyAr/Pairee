@@ -150,8 +150,12 @@ fn links_list_as_their_targets() {
         !to_file.is_dir && to_file.is_symlink && to_file.size == 5,
         "{to_file:?}"
     );
+    assert!(!to_dir.broken_link && !to_file.broken_link);
     let broken = entry("broken");
-    assert!(!broken.is_dir && broken.is_symlink, "{broken:?}");
+    assert!(
+        !broken.is_dir && broken.is_symlink && broken.broken_link,
+        "{broken:?}"
+    );
 }
 
 /// An SFTP connection without a folder opens in the user's home folder.

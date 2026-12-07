@@ -129,16 +129,18 @@ fn links_take_the_kind_size_and_time_of_their_target() {
         to_dir.modified,
         Some(SystemTime::UNIX_EPOCH + Duration::from_secs(2_000))
     );
+    assert!(!to_dir.broken_link);
     let file = to_dir.into_file_entry();
     assert!(file.is_dir && file.is_symlink);
 
     let mut to_file = sftp_entry(PathBuf::from("/data/ln"), &link_stat).unwrap();
     follow_link(&mut to_file, Some(&stat(S_IFREG, Some(42), Some(3))));
-    assert!(!to_file.is_dir && to_file.is_symlink);
+    assert!(!to_file.is_dir && to_file.is_symlink && !to_file.broken_link);
     assert_eq!(to_file.size, 42);
 }
 
-/// A broken link stays a link of its own size, not a folder.
+/// QB-02: a broken link stays a link of its own size, not a folder, and is
+/// marked broken, as local listings mark it (`!` in the error color).
 #[test]
 fn broken_links_stay_links() {
     let mut broken = sftp_entry(
@@ -149,6 +151,7 @@ fn broken_links_stay_links() {
     follow_link(&mut broken, None);
     assert!(broken.is_symlink);
     assert!(!broken.is_dir);
+    assert!(broken.clone().into_file_entry().broken_link);
     assert_eq!(broken.size, 9);
     assert_eq!(broken.link_size, Some(9));
     assert_eq!(
