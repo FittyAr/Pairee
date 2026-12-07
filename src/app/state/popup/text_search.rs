@@ -69,4 +69,17 @@ mod tests {
         assert_eq!(s.cursor_idx, TextSearchState::BUTTON_CANCEL);
         assert_eq!(s.handle_key(&key(KeyCode::Enter)), SearchKey::Close);
     }
+
+    /// The viewer's find field edits like every other field: Ctrl+U
+    /// deletes to the start (it does not reach the panels' keymap).
+    #[test]
+    fn ctrl_u_clears_the_query_before_the_cursor() {
+        let mut s = TextSearchState::default();
+        for c in "beta".chars() {
+            s.handle_key(&key(KeyCode::Char(c)));
+        }
+        let ctrl_u = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL);
+        assert_eq!(s.handle_key(&ctrl_u), SearchKey::Stay);
+        assert_eq!(s.active_query(), None);
+    }
 }
