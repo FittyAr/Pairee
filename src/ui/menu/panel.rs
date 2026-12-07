@@ -76,7 +76,7 @@ pub fn get_items(
         .action(side.drive)
         .actions_if(
             settings.ssh_enabled,
-            &[("menu_connect_ssh", Action::SshConnect, "Ctrl+Shift+S")],
+            &[("menu_connect_ssh", Action::SshConnect, "Ctrl+Alt+R")],
         )
         .actions_if(
             p.source.remote().is_some(),

@@ -6,8 +6,8 @@ Pairee can show a remote server in either panel and copy between any two places:
 
 ## 1. Opening the Connection Manager
 
-1. **Shortcut Key:** Press **`Ctrl+Shift+S`**.
-2. **Dropdown Menu:** **`Files`** (or **`Commands`**) → **`Connect to server...`**.
+1. **Shortcut Key:** Press **`Ctrl+Alt+R`** (also `<leader>ss` in the Neovim preset).
+2. **Dropdown Menu:** **`Left`** (or **`Right`**) → **`Connect to server...`**.
 
 The connection opens in the panel that was active.
 

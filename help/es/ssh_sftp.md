@@ -6,8 +6,8 @@ Pairee puede mostrar un servidor remoto en cualquiera de los paneles y copiar en
 
 ## 1. Abrir el administrador de conexiones
 
-1. **Atajo de teclado:** pulse **`Ctrl+Shift+S`**.
-2. **Menú:** **`Archivos`** (o **`Comandos`**) → **`Conectar a un servidor...`**.
+1. **Atajo de teclado:** pulse **`Ctrl+Alt+R`** (también `<leader>ss` en el preset Neovim).
+2. **Menú:** **`Izquierda`** (o **`Derecha`**) → **`Conectar a un servidor...`**.
 
 La conexión se abre en el panel que estaba activo.
 
