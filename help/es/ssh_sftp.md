@@ -58,7 +58,7 @@ Lo que escribe se oculta. `Intro` lo envía y `Esc` cancela (la conexión se det
 
 El título del panel muestra el protocolo y el servidor, p. ej. `[FTP: usuario@host]`.
 
-* **Navegación:** `Intro` abre carpetas, `Retroceso` / `..` sube.
+* **Navegación:** `Intro` abre carpetas, `Retroceso` / `..` sube. En SFTP los enlaces simbólicos se muestran como aquello a lo que apuntan, igual que en los paneles locales: un enlace a una carpeta se abre como carpeta, un enlace a un archivo muestra el tamaño y la fecha del archivo, y un enlace roto sigue siendo un enlace.
 * **F5 / F6 (Copiar / Mover):** entre un panel remoto y uno local, o entre dos paneles remotos de cualquier protocolo. Las transferencias corren en segundo plano con el progreso del panel de transferencias, preguntas de conflicto, reintentos, verificación y reanudación. Mover dentro de una misma conexión es un renombrado en el servidor (y se puede deshacer).
 * **Renombrar (`Shift+F6`; `F2` en el preset Estándar), F7 (Crear carpeta), F8 (Eliminar):** en el servidor (eliminar no se puede deshacer).
 * **F3 / F4:** ver, o editar mediante una copia local temporal que se sube al guardar (antes se comprueba si cambió en el servidor).

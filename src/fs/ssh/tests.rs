@@ -2,7 +2,7 @@
 //! listing entry mapping, `..` handling, known_hosts path and verdicts.
 
 use super::connection::{host_key_verdict, known_hosts_path_in};
-use super::sftp_ops::{sftp_attrs, sftp_entry};
+use super::sftp_ops::{follow_link, sftp_attrs, sftp_entry};
 use crate::fs::vfs::is_plain_name;
 use crate::fs::vfs::parent_entry;
 use ssh2::{CheckResult, FileStat};
@@ -110,6 +110,51 @@ fn sftp_entry_maps_directories_and_symlinks() {
     let link = sftp_entry(PathBuf::from("/data/ln"), &stat(S_IFLNK, Some(7), None)).unwrap();
     assert!(link.is_symlink);
     assert!(!link.is_dir);
+}
+
+/// A link lists as what it leads to (like a local link): a link to a
+/// folder is a folder the panel enters, a link to a file has the file's
+/// size and time; the link's own size is kept for walkers.
+#[test]
+fn links_take_the_kind_size_and_time_of_their_target() {
+    let link_stat = stat(S_IFLNK, Some(7), Some(1));
+    let mut to_dir = sftp_entry(PathBuf::from("/bin"), &link_stat).unwrap();
+    follow_link(&mut to_dir, Some(&stat(S_IFDIR, Some(4096), Some(2_000))));
+    assert!(to_dir.is_dir && to_dir.is_symlink);
+    assert!(!to_dir.is_real_dir(), "walkers do not descend into links");
+    assert_eq!(to_dir.size, 4096);
+    assert_eq!(to_dir.link_size, Some(7));
+    assert_eq!(to_dir.own_size(), 7);
+    assert_eq!(
+        to_dir.modified,
+        Some(SystemTime::UNIX_EPOCH + Duration::from_secs(2_000))
+    );
+    let file = to_dir.into_file_entry();
+    assert!(file.is_dir && file.is_symlink);
+
+    let mut to_file = sftp_entry(PathBuf::from("/data/ln"), &link_stat).unwrap();
+    follow_link(&mut to_file, Some(&stat(S_IFREG, Some(42), Some(3))));
+    assert!(!to_file.is_dir && to_file.is_symlink);
+    assert_eq!(to_file.size, 42);
+}
+
+/// A broken link stays a link of its own size, not a folder.
+#[test]
+fn broken_links_stay_links() {
+    let mut broken = sftp_entry(
+        PathBuf::from("/data/gone"),
+        &stat(S_IFLNK, Some(9), Some(5)),
+    )
+    .unwrap();
+    follow_link(&mut broken, None);
+    assert!(broken.is_symlink);
+    assert!(!broken.is_dir);
+    assert_eq!(broken.size, 9);
+    assert_eq!(broken.link_size, Some(9));
+    assert_eq!(
+        broken.modified,
+        Some(SystemTime::UNIX_EPOCH + Duration::from_secs(5))
+    );
 }
 
 #[test]

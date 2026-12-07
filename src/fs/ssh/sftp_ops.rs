@@ -33,6 +33,21 @@ pub(super) fn sftp_entry(path: PathBuf, stat: &FileStat) -> Option<VfsEntry> {
     })
 }
 
+/// Makes the link `entry` (mapped from its `lstat` attributes) describe
+/// what it leads to, as local links do: `target` (the `stat` of the link,
+/// which follows it) gives the folder flag, size and time, so a link to a
+/// folder lists and opens as a folder. The link's own size is kept for
+/// walkers that do not follow links. A broken link (`target` is `None`)
+/// stays the link it is: not a folder, with its own size.
+pub(super) fn follow_link(entry: &mut VfsEntry, target: Option<&FileStat>) {
+    entry.link_size = Some(entry.size);
+    if let Some(target) = target {
+        entry.is_dir = target.is_dir();
+        entry.size = target.size.unwrap_or(0);
+        entry.modified = stat_time(target.mtime);
+    }
+}
+
 /// An SFTP time stamp (seconds since the epoch) as a `SystemTime`.
 fn stat_time(secs: Option<u64>) -> Option<SystemTime> {
     secs.map(|secs| SystemTime::UNIX_EPOCH + Duration::from_secs(secs))

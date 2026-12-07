@@ -104,3 +104,45 @@ fn fixture() -> Fixture {
 }
 
 vfs_contract!(sftp_server, super::fixture);
+
+/// Links list as what they lead to: a link to a folder is a folder (and
+/// lists its contents), a link to a file is a file, a broken link a link.
+#[test]
+fn links_list_as_their_targets() {
+    let folder = ServerFolder::new();
+    let client = client();
+    let (dir, file) = (folder.path.join("dir"), folder.path.join("file.txt"));
+    folder.vfs.mkdir(&dir).unwrap();
+    folder
+        .vfs
+        .write_file(&dir.join("inside.txt"), &mut &b"x"[..])
+        .unwrap();
+    folder.vfs.write_file(&file, &mut &b"hello"[..]).unwrap();
+    {
+        // `ln -s` on the server: SFTP `symlink` argument order differs
+        // between servers.
+        let session = &client.lock().session;
+        let mut channel = session.channel_session().unwrap();
+        let root = folder.path.display();
+        channel
+            .exec(&format!(
+                "cd '{root}' && ln -s dir to_dir && ln -s file.txt to_file && ln -s gone broken"
+            ))
+            .unwrap();
+        channel.wait_close().unwrap();
+        assert_eq!(channel.exit_status().unwrap(), 0);
+    }
+    let entries = folder.vfs.list(&folder.path).unwrap();
+    let entry = |name: &str| entries.iter().find(|e| e.name == name).unwrap().clone();
+    let to_dir = entry("to_dir");
+    assert!(to_dir.is_dir && to_dir.is_symlink, "{to_dir:?}");
+    let inside = folder.vfs.list(&to_dir.path).unwrap();
+    assert!(inside.iter().any(|e| e.name == "inside.txt"));
+    let to_file = entry("to_file");
+    assert!(
+        !to_file.is_dir && to_file.is_symlink && to_file.size == 5,
+        "{to_file:?}"
+    );
+    let broken = entry("broken");
+    assert!(!broken.is_dir && broken.is_symlink, "{broken:?}");
+}

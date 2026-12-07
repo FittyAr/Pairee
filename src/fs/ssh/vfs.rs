@@ -2,7 +2,7 @@
 //! call, so other remote operations can interleave with long walks.
 
 use super::SharedSshClient;
-use super::sftp_ops::{sftp_attrs, sftp_entry};
+use super::sftp_ops::{follow_link, sftp_attrs, sftp_entry};
 use crate::fs::FileEntry;
 use crate::fs::attrs::{AttrChange, FileAttrs};
 use crate::fs::file_id::FileIdentity;
@@ -119,11 +119,18 @@ impl Vfs for SharedSshClient {
             path.strip_prefix(dir)
                 .is_ok_and(|rel| is_plain_name(&rel.to_string_lossy()))
         };
-        Ok(items
+        let mut entries: Vec<VfsEntry> = items
             .into_iter()
             .filter(|(path, _)| plain(path))
             .filter_map(|(path, stat)| sftp_entry(path, &stat))
-            .collect())
+            .collect();
+        // `readdir` reports the links themselves: each one is followed
+        // (`stat`), so a link to a folder lists and opens as a folder.
+        for link in entries.iter_mut().filter(|e| e.is_symlink) {
+            let target = self.with_sftp(|sftp| sftp.stat(&link.path)).ok();
+            follow_link(link, target.as_ref());
+        }
+        Ok(entries)
     }
 
     fn stat(&self, path: &Path) -> io::Result<VfsEntry> {
@@ -142,7 +149,12 @@ impl Vfs for SharedSshClient {
         let mut entry = sftp_entry(path.to_path_buf(), &stat)
             .unwrap_or_else(|| VfsEntry::dir(String::new(), path.to_path_buf()));
         // `stat` describes the target; the path itself may still be a link.
-        entry.is_symlink = self.stat(path).is_ok_and(|e| e.is_symlink);
+        if let Ok(link) = self.stat(path)
+            && link.is_symlink
+        {
+            entry.is_symlink = true;
+            entry.link_size = Some(link.size);
+        }
         Ok(entry)
     }
 
