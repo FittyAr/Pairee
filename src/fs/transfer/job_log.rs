@@ -1,5 +1,11 @@
 //! Applies [`TransferEvent`]s to the job they belong to: progress counters,
 //! result lists and the human-readable job log. Pure bookkeeping (no UI).
+//!
+//! The UI applies the events after the fact: the engine may already have
+//! stored the job's final results (and status) when the last file events
+//! arrive. The result lists are only built from events until then, so a
+//! file is never listed twice, and the final results of `JobCompleted`
+//! replace them.
 
 use super::events::TransferEvent;
 use super::job::{
@@ -67,7 +73,9 @@ fn apply_job_event(job: &mut TransferJob, log: &OperationLog, event: &TransferEv
     match event {
         TransferEvent::JobStarted { job_id } => {
             job.progress = Some(TransferProgress::default());
-            job.results = TransferResults::default();
+            if let Some(results) = live_results(job) {
+                *results = TransferResults::default();
+            }
             job.log_lines.push(format!("[{}] Job started", job_id));
         }
         TransferEvent::ScanStarted { .. } => {
@@ -105,7 +113,8 @@ fn apply_job_event(job: &mut TransferJob, log: &OperationLog, event: &TransferEv
             p.bytes_per_second = *bytes_per_second;
             p.eta_seconds = *eta_seconds;
         }),
-        TransferEvent::JobCompleted { job_id, .. } => {
+        TransferEvent::JobCompleted { job_id, results } => {
+            job.results = results.clone();
             job.log_lines
                 .push(format!("[{}] Job completed successfully", job_id));
         }
@@ -146,7 +155,9 @@ fn apply_file_event(job: &mut TransferJob, log: &OperationLog, event: &TransferE
         }),
         TransferEvent::FileCompleted { result, .. } => {
             progress(job, |p| p.files_completed += 1);
-            job.results.completed_files.push(result.clone());
+            if let Some(results) = live_results(job) {
+                results.completed_files.push(result.clone());
+            }
             job.log_lines.push(match log.done {
                 Some(done) => format!("✓ OK: {} {}", done, result.src.to_string_lossy()),
                 None => {
@@ -157,7 +168,9 @@ fn apply_file_event(job: &mut TransferJob, log: &OperationLog, event: &TransferE
         }
         TransferEvent::FileFailed { error, .. } => {
             progress(job, |p| p.files_failed += 1);
-            job.results.failed_files.push(error.clone());
+            if let Some(results) = live_results(job) {
+                results.failed_files.push(error.clone());
+            }
             job.log_lines.push(format!(
                 "✗ FAIL: {} - {}",
                 error.src.to_string_lossy(),
@@ -166,10 +179,12 @@ fn apply_file_event(job: &mut TransferJob, log: &OperationLog, event: &TransferE
         }
         TransferEvent::FileSkipped { file, reason, .. } => {
             progress(job, |p| p.files_skipped += 1);
-            job.results.skipped_files.push(SkippedFile {
-                src: file.clone(),
-                reason: reason.clone(),
-            });
+            if let Some(results) = live_results(job) {
+                results.skipped_files.push(SkippedFile {
+                    src: file.clone(),
+                    reason: reason.clone(),
+                });
+            }
             job.log_lines
                 .push(format!("⚠ SKIP: {} - {}", file.to_string_lossy(), reason));
         }
@@ -189,6 +204,12 @@ fn apply_file_event(job: &mut TransferJob, log: &OperationLog, event: &TransferE
         _ => return false,
     }
     true
+}
+
+/// The result lists that events still fill: `None` once the job completed,
+/// when the engine has stored its final results (which hold every file).
+fn live_results(job: &mut TransferJob) -> Option<&mut TransferResults> {
+    (job.status != TransferJobStatus::Completed).then_some(&mut job.results)
 }
 
 /// Runs `update` on the job progress, if the job has started.
@@ -234,5 +255,52 @@ mod tests {
         assert_eq!(job.progress.as_ref().unwrap().current_file, "a");
         assert_eq!(job.progress.as_ref().unwrap().files_skipped, 1);
         assert_eq!(job.results.skipped_files.len(), 1);
+    }
+
+    fn done(name: &str) -> crate::fs::transfer::job::FileTransferResult {
+        crate::fs::transfer::control::done(
+            std::path::Path::new(name),
+            PathBuf::from("out").join(name),
+            1,
+            std::time::Instant::now(),
+        )
+    }
+
+    /// QB-05: file events applied after the engine stored the final
+    /// results (the UI drains them later) do not list a file twice, and a
+    /// late `JobStarted` does not wipe them.
+    #[test]
+    fn late_events_do_not_list_a_file_twice() {
+        let mut job = TransferJob::new(
+            TransferOperation::Copy,
+            vec![],
+            PathBuf::new(),
+            Default::default(),
+        );
+        let job_id = job.id;
+        apply_event(&mut job, &TransferEvent::JobStarted { job_id });
+        let event = |name| TransferEvent::FileCompleted {
+            job_id,
+            result: done(name),
+        };
+        apply_event(&mut job, &event("a"));
+        // The engine finishes the job before the UI sees the last file.
+        let final_results = TransferResults {
+            completed_files: vec![done("a"), done("b")],
+            ..Default::default()
+        };
+        job.status = TransferJobStatus::Completed;
+        job.results = final_results.clone();
+        apply_event(&mut job, &TransferEvent::JobStarted { job_id });
+        apply_event(&mut job, &event("b"));
+        apply_event(
+            &mut job,
+            &TransferEvent::JobCompleted {
+                job_id,
+                results: final_results,
+            },
+        );
+        let listed: Vec<_> = job.results.completed_files.iter().map(|f| &f.src).collect();
+        assert_eq!(listed, [&PathBuf::from("a"), &PathBuf::from("b")]);
     }
 }

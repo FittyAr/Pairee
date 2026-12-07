@@ -103,3 +103,4 @@
 - SFTP panels: a broken symbolic link is shown with `!` in the error color, as on the local disk, instead of as a link to a file (`@`).
 - `Enter` and `F3` on a broken symbolic link (local or SFTP) say it is broken in an error box instead of opening the viewer with the read error as its only line, and SFTP error messages no longer include libssh2's internal codes such as `[SFTP(2)]`.
 - Help: the remote connections guide gives the key that opens the connection dialog in every preset, `Ctrl+Alt+R` (`<leader>ss` in Neovim), instead of `Ctrl+Shift+S`, which no preset binds, and finds it in the **Left** / **Right** menu, not **Files**.
+- Transfer panel (`Ctrl+T`) › *File List*: each file of a finished job is listed once; the last file of a job was often listed twice.
