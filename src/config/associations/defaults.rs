@@ -43,6 +43,7 @@ pub fn get_default_rules() -> Vec<AssocRule> {
             mask: (*mask).to_string(),
             open_cmd: system_opener_command().to_string(),
             view_cmd: None,
+            terminal: false,
         })
         .collect()
 }
@@ -72,6 +73,7 @@ mod tests {
             mask: "*.md".to_string(),
             open_cmd: "nano %f".to_string(),
             view_cmd: Some("less %f".to_string()),
+            terminal: false,
         };
         assert!(is_legacy_editor_rule(&rule));
         let custom = AssocRule {

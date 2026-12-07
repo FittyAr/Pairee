@@ -220,4 +220,5 @@ asociaciones de archivos:
 | :--- | :--- |
 | `A` / `a` / `Insert` | Añadir una regla. |
 | `E` / `e` / `Enter` | Editar la regla marcada. |
+| `T` / `t` | Marcar el comando de apertura de la regla como programa de terminal, o no. |
 | `D` / `d` / `Supr` | Borrar la regla marcada. |

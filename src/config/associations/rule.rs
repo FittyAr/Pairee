@@ -10,6 +10,14 @@ pub struct AssocRule {
     pub open_cmd: String,
     /// Optional viewer command for F3 (replaces `%f`). Falls back to open_cmd if None.
     pub view_cmd: Option<String>,
+    /// The open command is a terminal program (`less`, `vim`, `nano`...):
+    /// Enter hands it the terminal, suspending the interface until it
+    /// ends. Otherwise it is a graphical program (or a launcher such as
+    /// `xdg-open`), started detached with no terminal. Older files without
+    /// the key load as graphical, the safe choice: a detached program can
+    /// never take over the interface.
+    #[serde(default)]
+    pub terminal: bool,
 }
 
 impl AssocRule {

@@ -13,29 +13,38 @@ use ratatui::{
 
 use crate::ui::resolved_theme::ResolvedTheme;
 
-/// Widths of the mask, open command and view command columns.
+/// Widths of the mask, open command, view command and terminal columns.
 struct Columns {
     mask: usize,
     open: usize,
     view: usize,
+    terminal: usize,
 }
 
 impl Columns {
-    /// Splits `width` 46/26/rest after the separators.
+    /// The terminal column as wide as its title, then the rest split
+    /// 46/26/rest after the separators.
     fn for_width(width: usize) -> Self {
-        let available_width = width.saturating_sub(8);
+        let terminal = crate::ui::text_width::display_width(&t("col_terminal"));
+        let available_width = width.saturating_sub(11 + terminal);
         let mask = available_width * 46 / 100;
         let open = available_width * 26 / 100;
         let view = available_width.saturating_sub(mask).saturating_sub(open);
-        Self { mask, open, view }
+        Self {
+            mask,
+            open,
+            view,
+            terminal,
+        }
     }
 
-    fn row(&self, mask: &str, open: &str, view: &str) -> String {
+    fn row(&self, mask: &str, open: &str, view: &str, terminal: &str) -> String {
         format!(
-            " {} | {} | {} ",
+            " {} | {} | {} | {} ",
             fit_to_width(mask, self.mask),
             fit_to_width(open, self.open),
             fit_to_width(view, self.view),
+            fit_to_width(terminal, self.terminal),
         )
     }
 }
@@ -70,10 +79,10 @@ impl DialogView for FileAssociationsDialog {
                 vec![
                     Constraint::Min(0),
                     Constraint::Length(3),
-                    Constraint::Length(1),
+                    Constraint::Length(2),
                 ]
             } else {
-                vec![Constraint::Min(0), Constraint::Length(1)]
+                vec![Constraint::Min(0), Constraint::Length(2)]
             })
             .split(inner);
 
@@ -99,14 +108,19 @@ impl DialogView for FileAssociationsDialog {
 
         // 3. Renderizar Leyenda/Hint de Teclas al pie
         let hint_text = if editing {
-            t("associations_hint_edit")
+            format!(
+                "{}  {}",
+                t("associations_hint_edit"),
+                t("associations_no_shell")
+            )
         } else if rules.is_empty() {
             t("associations_hint_nav_empty")
         } else {
             t("associations_hint_nav")
         };
         let hint_paragraph =
-            Paragraph::new(Span::styled(hint_text, Style::default().fg(theme.ui.muted)));
+            Paragraph::new(Span::styled(hint_text, Style::default().fg(theme.ui.muted)))
+                .wrap(ratatui::widgets::Wrap { trim: true });
         f.render_widget(hint_paragraph, chunks[if editing { 2 } else { 1 }]);
     }
 }
@@ -124,6 +138,7 @@ fn rule_lines(
             &t("col_mask"),
             &t("col_open_command"),
             &t("col_view_command"),
+            &t("col_terminal"),
         ),
         Style::default().add_modifier(Modifier::UNDERLINED),
     )])];
@@ -139,6 +154,7 @@ fn rule_lines(
     let list_height = area.height.saturating_sub(1) as usize;
     let scroll_start = cursor_idx.saturating_sub(list_height / 2);
     let same_as_open = t("associations_same_as_open");
+    let terminal_yes = t("associations_terminal_yes");
     let cursor_style = theme.selection().add_modifier(Modifier::BOLD);
     let normal = Style::default().fg(theme.popup_fg);
     for (i, rule) in rules
@@ -148,7 +164,12 @@ fn rule_lines(
         .take(list_height)
     {
         let view_cmd_str = rule.view_cmd.as_deref().unwrap_or(&same_as_open);
-        let line_str = columns.row(&rule.mask, &rule.open_cmd, view_cmd_str);
+        let terminal = if rule.terminal {
+            terminal_yes.as_str()
+        } else {
+            ""
+        };
+        let line_str = columns.row(&rule.mask, &rule.open_cmd, view_cmd_str, terminal);
         let style = if i == cursor_idx {
             cursor_style
         } else {

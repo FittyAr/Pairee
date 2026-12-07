@@ -1,5 +1,6 @@
 //! File associations dialog: list of mask → open / view commands; a rule is
-//! edited field by field (mask, open command, view command).
+//! edited field by field (mask, open command, view command), and `t` marks
+//! its open command as a terminal program or not.
 
 use crate::app::context::AppContext;
 use crate::app::list_nav::{ListKey, ListKeys, list_key};
@@ -78,6 +79,7 @@ pub fn handle(
                     mask: String::new(),
                     open_cmd: String::new(),
                     view_cmd: None,
+                    terminal: false,
                 });
                 *cursor_idx = rules.len() - 1;
                 *editing_idx = Some(*cursor_idx);
@@ -93,6 +95,12 @@ pub fn handle(
                 edit_buffer,
                 original_rule,
             ),
+            // A terminal program gets the terminal on Enter; any other is
+            // started detached.
+            KeyCode::Char('t' | 'T') if *cursor_idx < rules.len() => {
+                rules[*cursor_idx].terminal = !rules[*cursor_idx].terminal;
+                save(rules);
+            }
             KeyCode::Char('d' | 'D') | KeyCode::Delete if *cursor_idx < rules.len() => {
                 rules.remove(*cursor_idx);
                 *cursor_idx = (*cursor_idx).min(rules.len().saturating_sub(1));
@@ -155,5 +163,41 @@ fn save(rules: &[AssocRule]) {
 impl Dialog for FileAssociationsDialog {
     fn key_handler(&self) -> KeyHandler {
         handle
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::AppConfig;
+    use crossterm::event::KeyModifiers;
+
+    #[test]
+    fn t_marks_a_rule_as_a_terminal_program_and_saves_it() {
+        let root = tempfile::tempdir().unwrap();
+        let _redirect = crate::config::paths::test_root::redirect(root.path());
+        let mut state = AppState::new(".".into(), ".".into());
+        state.dialogs.replace(FileAssociationsDialog {
+            rules: vec![AssocRule {
+                mask: "*.log".into(),
+                open_cmd: "less %f".into(),
+                view_cmd: None,
+                terminal: false,
+            }],
+            cursor_idx: 0,
+            editing_idx: None,
+            editing_field: 0,
+            edit_buffer: TextField::default(),
+            original_rule: None,
+        });
+        let mut context = AppContext::new(AppConfig::default());
+        let t = KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE);
+        handle(&mut state, t, &mut context).unwrap();
+        assert!(AssociationsConfig::load().rules[0].terminal, "saved");
+        handle(&mut state, t, &mut context).unwrap();
+        assert!(
+            !AssociationsConfig::load().rules[0].terminal,
+            "toggled back"
+        );
     }
 }

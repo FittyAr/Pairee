@@ -5,21 +5,61 @@ use crate::terminal::TerminalBackend;
 use anyhow::Result;
 use std::path::Path;
 
-/// Hands the terminal to `run`, waits for Enter, then gives it back to the
-/// TUI. Does NOT drop/recreate TerminalBackend to avoid double-restore.
+/// Hands the terminal to `run` (the interface is suspended: no raw mode,
+/// main screen, no mouse capture), waits for Enter so its output can be
+/// read, then takes the terminal back. The caller repaints the whole
+/// screen afterwards.
+fn on_suspended_terminal<T>(run: impl FnOnce() -> T) -> std::io::Result<T> {
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    let suspended = crate::terminal::suspend::suspend()?;
+    let result = run();
+    // Best effort: a terminal that went away must not panic here.
+    let _ = writeln!(std::io::stdout(), "\n{}", t("shell_press_enter"));
+    let _ = std::io::stdout().flush();
+    let mut buffer = String::new();
+    let _ = std::io::stdin().read_line(&mut buffer);
+    suspended.resume()?;
+    Ok(result)
+}
+
+/// [`on_suspended_terminal`], then clears the screen so the next frame
+/// paints everything. Does NOT drop/recreate TerminalBackend to avoid
+/// double-restore.
 fn with_suspended_tui<T>(
     terminal_backend: &mut TerminalBackend,
     run: impl FnOnce() -> T,
 ) -> Result<T> {
     terminal_backend.terminal.flush()?;
-    let suspended = crate::terminal::suspend::suspend()?;
-    let result = run();
-    println!("\n{}", crate::config::localization::t("shell_press_enter"));
-    let mut buffer = String::new();
-    let _ = std::io::stdin().read_line(&mut buffer);
-    suspended.resume()?;
+    let result = on_suspended_terminal(run)?;
     terminal_backend.terminal.clear()?;
     Ok(result)
+}
+
+/// Runs the open command of a file association (`program` with `args`,
+/// no shell). A `terminal` program gets the terminal, as a command line
+/// does: the interface is suspended until it ends and Enter is pressed,
+/// then repainted. Any other is started detached (no terminal, its own
+/// session), so it can neither write over the interface nor read its
+/// keys. A program that cannot be started is reported.
+pub fn open_with_association(state: &mut AppState, program: &str, args: &[String], terminal: bool) {
+    let mut command = std::process::Command::new(program);
+    command.args(args);
+    let started = if terminal {
+        let ran = on_suspended_terminal(|| command.status());
+        // Whatever happened on the terminal, the frame is painted anew.
+        state.redraw.needs_clear = true;
+        ran.and_then(|status| status.map(|_| ()))
+    } else {
+        crate::shell::spawn_detached(&mut command).map(|_| ())
+    };
+    if let Err(e) = started {
+        state.dialogs.replace(PopupType::error(
+            t("error_association_failed")
+                .replacen("{}", program, 1)
+                .replacen("{}", &e.to_string(), 1),
+        ));
+    }
 }
 
 /// Runs the user's command line `command_str` in the active panel's folder,
@@ -88,5 +128,42 @@ pub fn execute_external_program(
         Ok(s) if s.success() => Ok(()),
         Ok(s) => anyhow::bail!("Program exited with status {}", s),
         Err(e) => Err(e.into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_graphical_association_runs_without_the_terminal() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("fds");
+        let script = format!(
+            "readlink /proc/$$/fd/0 /proc/$$/fd/1 /proc/$$/fd/2 > '{}.tmp'; mv '{0}.tmp' '{0}'",
+            out.display()
+        );
+        let mut state = AppState::new(".".into(), ".".into());
+        open_with_association(&mut state, "sh", &["-c".into(), script], false);
+        assert!(state.dialogs.top().is_none(), "no error");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !out.exists() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the program never ran"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        // The shell's own streams: nothing reaches (or reads) Pairee's terminal.
+        let fds = std::fs::read_to_string(&out).unwrap();
+        assert_eq!(fds, "/dev/null\n/dev/null\n/dev/null\n");
+    }
+
+    #[test]
+    fn a_program_that_cannot_start_is_reported() {
+        let mut state = AppState::new(".".into(), ".".into());
+        open_with_association(&mut state, "pairee-no-such-program", &[], false);
+        assert!(matches!(state.dialogs.top(), Some(PopupType::Error(_))));
     }
 }

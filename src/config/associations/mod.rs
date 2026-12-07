@@ -101,6 +101,7 @@ mod tests {
             mask: "*.rs".to_string(),
             open_cmd: "nano %f".to_string(),
             view_cmd: None,
+            terminal: false,
         };
         assert!(rule.matches("main.rs"));
         assert!(!rule.matches("main.toml"));
@@ -112,6 +113,7 @@ mod tests {
             mask: "*.md".to_string(),
             open_cmd: "nano %f".to_string(),
             view_cmd: None,
+            terminal: false,
         };
         let path = PathBuf::from("/home/user/README.md");
         let (prog, args) = rule.resolve_open_cmd(&path);
@@ -125,6 +127,7 @@ mod tests {
             mask: "*.rs".to_string(),
             open_cmd: "code --new-window %f".to_string(),
             view_cmd: None,
+            terminal: false,
         };
         let path = PathBuf::from("/tmp/main.rs");
         let (prog, args) = rule.resolve_open_cmd(&path);
@@ -141,6 +144,7 @@ mod tests {
             mask: "*.txt".to_string(),
             open_cmd: r#""C:\Program Files\Editor\edit.exe" --wait %f"#.to_string(),
             view_cmd: None,
+            terminal: false,
         };
         let path = PathBuf::from(r"C:\docs\My File.txt");
         let (prog, args) = rule.resolve_open_cmd(&path);
@@ -157,6 +161,7 @@ mod tests {
             mask: "*.txt".to_string(),
             open_cmd: "notepad %f".to_string(),
             view_cmd: None,
+            terminal: false,
         };
         let path = PathBuf::from("/tmp/evil; rm -rf ~ #.txt");
         let (prog, args) = rule.resolve_open_cmd(&path);
@@ -181,11 +186,13 @@ mod tests {
                     mask: "*.rs".to_string(),
                     open_cmd: "notepad %f".to_string(),
                     view_cmd: None,
+                    terminal: false,
                 },
                 AssocRule {
                     mask: "*.py".to_string(),
                     open_cmd: "code %f".to_string(),
                     view_cmd: None,
+                    terminal: false,
                 },
             ],
         };
@@ -201,6 +208,16 @@ mod tests {
         let serialized = toml::to_string_pretty(&config).unwrap();
         let deserialized: AssociationsConfig = toml::from_str(&serialized).unwrap();
         assert_eq!(deserialized.rules.len(), config.rules.len());
+    }
+
+    #[test]
+    fn rules_from_older_files_are_graphical_programs() {
+        let old = "[[rules]]\nmask = \"*.log\"\nopen_cmd = \"less %f\"\n";
+        let config: AssociationsConfig = toml::from_str(old).unwrap();
+        assert!(!config.rules[0].terminal, "a missing key means detached");
+        let marked = format!("{old}terminal = true\n");
+        let config: AssociationsConfig = toml::from_str(&marked).unwrap();
+        assert!(config.rules[0].terminal);
     }
 
     #[test]

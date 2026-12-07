@@ -215,4 +215,5 @@ their own, shown at their bottom line. The file associations editor:
 | :--- | :--- |
 | `A` / `a` / `Insert` | Add a rule. |
 | `E` / `e` / `Enter` | Edit the highlighted rule. |
+| `T` / `t` | Mark the rule's open command as a terminal program, or not. |
 | `D` / `d` / `Delete` | Delete the highlighted rule. |

@@ -272,10 +272,13 @@ Las asociaciones de archivos te permiten mapear patrones de nombres de archivos 
   2. **Comando Abrir (Open Command):** El comando de terminal que se ejecutará al abrir el archivo (ej: `explorer %f` en Windows o `xdg-open %f` en Linux). El marcador `%f` se sustituye con la ruta del archivo.
   3. **Comando Ver (opcional - View Command):** Comando para el visor de `F3`. Si se deja en blanco, usará el comando de abrir.
 * `E` / `e` / `Enter`: Editar la regla seleccionada. Sigue el mismo asistente paso a paso de ingreso de campos.
+* `T` / `t`: Marcar el comando de apertura de la regla seleccionada como **programa de terminal** (`less`, `vim`, `nano`...) o no (la columna *Terminal* dice `Sí`). Enter le da la terminal a un programa de terminal: la interfaz de Pairee se suspende mientras corre y vuelve cuando termina y se pulsa Enter, como con la línea de comandos. Cualquier otro programa se toma como gráfico (o como un lanzador como `xdg-open`) y se inicia separado, sin terminal, así nunca escribe encima de la interfaz ni lee sus teclas. Las reglas empiezan sin marcar; un programa de consola sin marcar no recibe terminal y suele terminar enseguida.
 * `D` / `d` / `Delete`: Eliminar la regla seleccionada de la lista.
 * `Esc`: Salir del editor o cancelar la edición actual.
 
-Todos los cambios se guardan automáticamente en tu archivo de configuración `associations.toml`.
+Los comandos se ejecutan sin shell: `%f` se pasa como un único argumento (un nombre con espacios llega entero) y `|`, `>` o `&&` no se interpretan. Enter ejecuta el comando de apertura sólo con *Usar comando externo al abrir archivos con Enter* activado (Configuración › Editor/Visor); F3 ejecuta el comando de visualización, siempre en la terminal, con *Usar visor externo para F3* activado.
+
+Todos los cambios se guardan automáticamente en tu archivo de configuración `associations.toml` (una regla marcada como programa de terminal tiene `terminal = true`).
 
 ---
 

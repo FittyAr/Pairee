@@ -275,10 +275,13 @@ File Associations allow you to map file name patterns (glob masks) to custom lau
   2. **Open Command:** The terminal command to run when opening the file (e.g. `explorer %f` on Windows or `xdg-open %f` on Linux). The `%f` placeholder will be replaced with the selected file path.
   3. **View Command (optional):** Command for the F3 viewer. If left blank, it falls back to the open command.
 * `E` / `e` / `Enter`: Edit the highlighted rule. Follows the same step-by-step input fields as adding a rule.
+* `T` / `t`: Mark the highlighted rule's open command as a **terminal program** (`less`, `vim`, `nano`...) or not (the *Terminal* column says `Yes`). Enter gives a terminal program the terminal: Pairee's interface is suspended while it runs and comes back after it ends and you press Enter, as with the command line. Any other program is taken for a graphical one (or a launcher such as `xdg-open`) and is started detached, with no terminal, so it can never write over the interface or read its keys. Rules start unmarked; a console program left unmarked gets no terminal and usually ends at once.
 * `D` / `d` / `Delete`: Delete the highlighted rule from the list.
 * `Esc`: Exit the editor or cancel editing.
 
-All changes are automatically saved to your `associations.toml` file.
+Commands run without a shell: `%f` is passed as a single argument (a name with spaces arrives whole), and `|`, `>` or `&&` are not interpreted. Enter runs the open command only when *Use external command when opening files with Enter* is on (Settings › Editor/Viewer); F3 runs the view command, always on the terminal, when *Use external viewer for F3* is on.
+
+All changes are automatically saved to your `associations.toml` file (a rule marked as a terminal program has `terminal = true`).
 
 ---
 

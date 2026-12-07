@@ -99,7 +99,7 @@ fn open_file(state: &mut AppState, context: &crate::app::context::AppContext, en
             if settings.automatic_update_env_variables {
                 crate::app::sys_helpers::refresh_env_vars();
             }
-            let _ = std::process::Command::new(&program).args(&args).spawn();
+            crate::app::actions::exec::open_with_association(state, &program, &args, r.terminal);
         }
     } else if !cfg!(target_os = "windows") || settings.use_windows_registered_types {
         // No matching association: hand the path to the OS-registered
