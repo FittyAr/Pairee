@@ -102,8 +102,9 @@ fn create_file(state: &mut AppState, context: &AppContext, name: &str) -> bool {
     }
 }
 
-/// Creates the folder `name` in the active panel (offering an elevated
-/// retry on failure); `false` when an error is shown.
+/// Creates the folder `name` in the active panel, and the missing folders
+/// of a nested `a/b/c` (offering an elevated retry when the system denies
+/// access); `false` when an error is shown.
 fn create(state: &mut AppState, context: &AppContext, name: &str) -> bool {
     if name.is_empty() {
         state.dialogs.clear();
@@ -120,7 +121,7 @@ fn create(state: &mut AppState, context: &AppContext, name: &str) -> bool {
         return true;
     }
     match crate::fs::create_directory(&path, settings.req_admin_modification) {
-        Err(_) if !settings.req_admin_modification => {
+        Err(e) if !settings.req_admin_modification && crate::fs::is_permission_denied(&e) => {
             state.dialogs.replace(ConfirmRetryAsAdmin {
                 paths: vec![path],
                 op_kind: crate::app::state::AdminOpKind::MkDir,
@@ -133,10 +134,13 @@ fn create(state: &mut AppState, context: &AppContext, name: &str) -> bool {
                 .replace(PopupType::error(format!("{} {}", t("error_dir_error"), e)));
             false
         }
-        Ok(()) => {
-            state
-                .journal
-                .record(crate::fs::journal::FsCommand::MakeDir { path });
+        Ok(created) => {
+            // One entry per folder, so undo removes the innermost first.
+            for path in created {
+                state
+                    .journal
+                    .record(crate::fs::journal::FsCommand::MakeDir { path });
+            }
             if settings.req_admin_modification {
                 state.redraw.needs_clear = true;
             }

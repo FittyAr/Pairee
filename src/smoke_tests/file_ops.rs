@@ -38,6 +38,38 @@ fn make_several_folders_at_once() {
     assert!(h.left().join("two").is_dir());
 }
 
+/// QA-03: a nested path makes every missing folder; undo removes them
+/// one by one, innermost first.
+#[test]
+fn make_nested_folders_then_undo() {
+    let mut h = Harness::new();
+    h.keys("@mkdir");
+    h.text("X1/Y2").keys("Enter");
+    assert!(h.state.dialogs.is_empty(), "{:?}", h.state.dialogs.top());
+    assert!(h.left().join("X1").join("Y2").is_dir());
+
+    h.keys("@undo_file_operation Enter");
+    h.wait_until("undo of Y2", |h| !h.left().join("X1").join("Y2").exists());
+    assert!(h.left().join("X1").is_dir());
+    h.keys("@undo_file_operation Enter");
+    h.wait_until("undo of X1", |h| !h.left().join("X1").exists());
+}
+
+/// QA-03: a folder that exists is reported as such, without offering to
+/// retry as administrator.
+#[test]
+fn make_an_existing_folder_says_it_exists() {
+    let mut h = Harness::new();
+    std::fs::create_dir(h.left().join("sub1")).unwrap();
+    h.reread().keys("@mkdir");
+    h.text("sub1").keys("Enter");
+    match h.state.dialogs.top() {
+        Some(PopupType::Error(_)) => {}
+        other => panic!("expected an error, got {other:?}"),
+    }
+    h.assert_screen("sub1");
+}
+
 #[test]
 fn rename_then_undo_and_redo() {
     for keymap in KEYMAPS {
