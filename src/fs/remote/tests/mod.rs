@@ -235,6 +235,27 @@ fn s3_rename_keeps_an_existing_target() {
     assert_eq!(f.vfs.read_prefix(&to, 16).unwrap(), b"from");
 }
 
+/// Requests without a body still say `Content-Length: 0`: the test server,
+/// like AWS S3 and MinIO, answers 411 Length Required otherwise (folder
+/// markers, empty files, copies, multipart uploads).
+#[test]
+fn s3_requests_without_a_body_say_their_length() {
+    let f = s3_fixture();
+    let folder = f.root.join("new");
+    f.vfs.mkdir(&folder).unwrap();
+    let empty = f.root.join("empty.txt");
+    f.vfs.write_file(&empty, &mut &b""[..]).unwrap();
+    assert_eq!(f.vfs.stat(&empty).unwrap().size, 0);
+    let moved = f.root.join("moved.txt");
+    f.vfs.rename(&empty, &moved).unwrap();
+    assert!(f.vfs.exists(&moved));
+    // Past one part: CreateMultipartUpload is a POST without a body.
+    let big = vec![7u8; 8 * 1024 * 1024 + 1];
+    let large = f.root.join("large.bin");
+    f.vfs.write_file(&large, &mut &big[..]).unwrap();
+    assert_eq!(f.vfs.stat(&large).unwrap().size, big.len() as u64);
+}
+
 #[test]
 fn schemes_pick_their_backend() {
     assert_eq!(Scheme::parse("FTPS"), Some(Scheme::Ftp { secure: true }));

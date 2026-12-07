@@ -142,11 +142,34 @@ pub fn s3_server() -> &'static Server {
             let fs = s3s_fs::FileSystem::new(&root).unwrap();
             let mut builder = s3s::service::S3ServiceBuilder::new(fs);
             builder.set_auth(s3s::auth::SimpleAuth::from_single(S3_KEY, S3_SECRET));
-            serve_http(listener, builder.build()).await;
+            let s3 = builder.build();
+            // Like AWS S3 and MinIO (s3s-fs alone takes it), a PUT or POST
+            // without a length is refused with 411 Length Required.
+            let service = hyper::service::service_fn(move |req: hyper::Request<_>| {
+                let s3 = s3.clone();
+                async move {
+                    if lacks_length(&req) {
+                        let mut refused = hyper::Response::new(s3s::Body::empty());
+                        *refused.status_mut() = hyper::StatusCode::LENGTH_REQUIRED;
+                        return Ok(refused);
+                    }
+                    hyper::service::Service::call(&s3, req).await
+                }
+            });
+            serve_http(listener, service).await;
         });
         std::fs::create_dir(server.root.join(S3_BUCKET)).unwrap();
         server
     })
+}
+
+/// A PUT or POST that says neither its `Content-Length` nor that it is
+/// chunked (what S3 answers with `411 Length Required`).
+fn lacks_length<B>(req: &hyper::Request<B>) -> bool {
+    let headers = req.headers();
+    matches!(*req.method(), hyper::Method::PUT | hyper::Method::POST)
+        && !headers.contains_key(hyper::header::CONTENT_LENGTH)
+        && !headers.contains_key(hyper::header::TRANSFER_ENCODING)
 }
 
 /// Passive data ports of one FTP test server.

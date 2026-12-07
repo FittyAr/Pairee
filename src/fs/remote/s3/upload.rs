@@ -4,7 +4,7 @@
 //! flush, aborted when the writer is dropped unflushed — S3 never shows a
 //! half-written object).
 
-use super::{SIGNED_FOR, Store};
+use super::{SIGNED_FOR, Store, with_body};
 use crate::fs::remote::http;
 use rusty_s3::S3Action;
 use rusty_s3::actions::CreateMultipartUpload;
@@ -68,7 +68,7 @@ impl S3Upload {
                 .bucket
                 .upload_part(store.credentials.as_ref(), &self.key, number, upload_id);
         let body = std::mem::take(&mut self.part);
-        let request = store.client.put(action.sign(SIGNED_FOR)).body(body);
+        let request = with_body(store.client.put(action.sign(SIGNED_FOR)), body);
         let response = http::send(request, "UploadPart")?;
         let etag = response
             .headers()
@@ -88,7 +88,7 @@ impl S3Upload {
                 .bucket
                 .put_object(store.credentials.as_ref(), &self.key);
             let body = std::mem::take(&mut self.part);
-            let request = store.client.put(action.sign(SIGNED_FOR)).body(body);
+            let request = with_body(store.client.put(action.sign(SIGNED_FOR)), body);
             return http::send(request, "PutObject").map(drop);
         };
         let action = store.bucket.complete_multipart_upload(
@@ -98,7 +98,7 @@ impl S3Upload {
             etags.iter().map(String::as_str),
         );
         let url = action.sign(SIGNED_FOR);
-        let request = store.client.post(url).body(action.body());
+        let request = with_body(store.client.post(url), action.body().into_bytes());
         http::send(request, "CompleteMultipartUpload")?;
         self.multipart = None;
         Ok(())

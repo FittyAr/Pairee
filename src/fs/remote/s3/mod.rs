@@ -49,14 +49,18 @@ impl Store {
         key
     }
 
-    /// Sends the signed request `action` with `method`.
+    /// Sends the signed request `action` with `method` (and no body).
     fn send<'a>(
         &self,
         method: reqwest::Method,
         action: &impl S3Action<'a>,
         what: &str,
     ) -> io::Result<reqwest::Response> {
-        http::send(self.client.request(method, action.sign(SIGNED_FOR)), what)
+        let mut request = self.client.request(method.clone(), action.sign(SIGNED_FOR));
+        if matches!(method, reqwest::Method::PUT | reqwest::Method::POST) {
+            request = with_body(request, Vec::new());
+        }
+        http::send(request, what)
     }
 
     fn delete(&self, key: &str) -> io::Result<()> {
@@ -76,7 +80,7 @@ impl Store {
             .client
             .put(action.sign(SIGNED_FOR))
             .header("x-amz-copy-source", source);
-        http::send(request, "CopyObject").map(drop)
+        http::send(with_body(request, Vec::new()), "CopyObject").map(drop)
     }
 
     /// One page of the listing of `prefix` (`delimited`: one level).
@@ -123,6 +127,15 @@ impl Store {
             }
         }
     }
+}
+
+/// `request` carrying `body`, with its `Content-Length` said even when it
+/// is 0: the HTTP client leaves the header out for an empty body, and S3
+/// (AWS, MinIO...) refuses a PUT or POST without it (411 Length Required).
+fn with_body(request: reqwest::RequestBuilder, body: Vec<u8>) -> reqwest::RequestBuilder {
+    request
+        .header(reqwest::header::CONTENT_LENGTH, body.len())
+        .body(body)
 }
 
 /// `key` with the characters a copy source header cannot carry encoded.
@@ -342,12 +355,8 @@ impl Vfs for S3Vfs {
             .store
             .bucket
             .put_object(self.store.credentials.as_ref(), &key);
-        let request = self
-            .store
-            .client
-            .put(action.sign(SIGNED_FOR))
-            .body(Vec::new());
-        http::send(request, "PutObject").map(drop)
+        let request = self.store.client.put(action.sign(SIGNED_FOR));
+        http::send(with_body(request, Vec::new()), "PutObject").map(drop)
     }
 
     fn remove_file(&self, path: &Path) -> io::Result<()> {
