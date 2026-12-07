@@ -31,7 +31,8 @@ pub fn open(
             ask,
             trusted_host_key: None,
         })?;
-        return Ok((RemoteConn::from(client), start_folder(conn)));
+        let start = start_folder(conn, || client.home().ok());
+        return Ok((RemoteConn::from(client), start));
     }
     let mut password = conn.password.clone();
     if password.is_none() && !conn.username.is_empty() {
@@ -95,10 +96,17 @@ fn endpoint(conn: &Connection) -> String {
         .unwrap_or_default()
 }
 
-/// The folder an SFTP panel opens (the others take it from the URL).
-fn start_folder(conn: &Connection) -> PathBuf {
+/// The folder an SFTP panel opens (the others take it from the URL): the
+/// connection's folder, else the user's home folder on the server (`home`
+/// asks the server), else the root.
+fn start_folder(conn: &Connection, home: impl FnOnce() -> Option<PathBuf>) -> PathBuf {
     let path = conn.path.trim();
-    PathBuf::from(if path.is_empty() { "/" } else { path })
+    if !path.is_empty() {
+        return PathBuf::from(path);
+    }
+    home()
+        .filter(|home| home.is_absolute() || home.starts_with("/"))
+        .unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// The password of `conn`, asked from the user (`Err`: cancelled).
@@ -135,6 +143,7 @@ pub fn url(conn: &Connection, password: Option<&str>) -> io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     fn connection(kind: RemoteKind) -> Connection {
         Connection {
@@ -163,6 +172,21 @@ mod tests {
         assert_eq!(
             url(&anonymous, None).unwrap(),
             "webdav://example.com/pub/files"
+        );
+    }
+
+    #[test]
+    fn sftp_opens_the_folder_or_else_the_home_folder() {
+        let mut conn = connection(RemoteKind::Sftp);
+        let home = || Some(PathBuf::from("/home/me"));
+        assert_eq!(start_folder(&conn, home), Path::new("/pub/files"));
+        conn.path = "  ".into();
+        assert_eq!(start_folder(&conn, home), Path::new("/home/me"));
+        // A server that cannot say where home is: the root.
+        assert_eq!(start_folder(&conn, || None), Path::new("/"));
+        assert_eq!(
+            start_folder(&conn, || Some(PathBuf::from("."))),
+            Path::new("/")
         );
     }
 

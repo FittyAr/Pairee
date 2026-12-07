@@ -90,7 +90,9 @@ docker compose -f docker/docker-compose.yml down
 
 It logs in as `pairee` / `pairee` and works in its own folders below `/tmp`
 on the server. `PAIREE_SFTP_HOST`, `PAIREE_SFTP_PORT`, `PAIREE_SFTP_USER`
-and `PAIREE_SFTP_PASSWORD` point it at another server.
+and `PAIREE_SFTP_PASSWORD` point it at another server; `PAIREE_SFTP_KEY`
+logs in with a key file instead of the password (an unprivileged `sshd`
+only takes keys) and `PAIREE_SFTP_ROOT` replaces `/tmp`.
 
 ## Developer Guidelines
 

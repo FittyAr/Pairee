@@ -26,7 +26,7 @@ The left column lists the saved connections with their protocol, e.g. `backup (S
 | **User** (**Access key** for S3) | The login name. FTP and WebDAV log in anonymously without one; S3 then uses `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. |
 | **Password** (**Secret key** for S3) | Stored in the system keyring when saved (see §5). It may stay empty: Pairee asks for it when connecting. For SFTP it is also the passphrase of the key file. |
 | **Key Path** | SFTP only: your private key file. Empty: ssh-agent and the default keys in `~/.ssh` are tried. |
-| **Folder** | The folder opened after connecting (empty: the server's root). For WebDAV and S3 it is the root of the panel (an S3 key prefix). |
+| **Folder** | The folder opened after connecting (empty: your home folder on an SFTP server, the root on the others). For WebDAV and S3 it is the root of the panel (an S3 key prefix). |
 | **S3 options** | S3 only: `endpoint=https://minio.local:9000&region=eu-west-1&path_style=true`. Without an endpoint, AWS is used. |
 | **TLS options** | FTPS and WebDAV (HTTPS): `ca=/path/to/cert.pem` trusts the certificates of that PEM file (a private CA, or the server's own self-signed certificate) besides the system's; `insecure=true` turns certificate checks off (Pairee warns every time it connects: anyone on the network path could read the password). Join several with `&`. |
 

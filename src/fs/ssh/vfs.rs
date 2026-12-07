@@ -103,6 +103,14 @@ impl SharedSshClient {
     }
 }
 
+impl SharedSshClient {
+    /// The login's home folder on the server: where `.` leads (SFTP
+    /// servers start a session there).
+    pub fn home(&self) -> io::Result<std::path::PathBuf> {
+        self.with_sftp(|sftp| sftp.realpath(Path::new(".")))
+    }
+}
+
 impl Vfs for SharedSshClient {
     fn capabilities(&self) -> Capabilities {
         Capabilities {

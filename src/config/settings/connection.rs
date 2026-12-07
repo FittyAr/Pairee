@@ -122,7 +122,8 @@ pub struct Connection {
     /// SSH private key file (SFTP only).
     #[serde(default)]
     pub key_path: Option<String>,
-    /// Folder opened after connecting (empty: the server's root or home).
+    /// Folder opened after connecting (empty: the user's home folder on
+    /// SFTP, the root on the others).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub path: String,
     /// Extra settings of the kind (S3 endpoint, region and URL style).

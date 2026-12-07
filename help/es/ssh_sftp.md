@@ -26,7 +26,7 @@ La columna izquierda lista las conexiones guardadas con su protocolo, p. ej. `ba
 | **Usuario** (**Clave de acceso** en S3) | El nombre de inicio de sesión. FTP y WebDAV entran de forma anónima sin él; S3 usa entonces `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. |
 | **Contraseña** (**Clave secreta** en S3) | Se guarda en el llavero del sistema (ver §5). Puede quedar vacía: Pairee la pide al conectar. En SFTP es también la frase de contraseña del archivo de clave. |
 | **Ruta de clave** | Solo SFTP: su archivo de clave privada. Vacío: se prueban el ssh-agent y las claves predeterminadas de `~/.ssh`. |
-| **Carpeta** | La carpeta que se abre al conectar (vacío: la raíz del servidor). En WebDAV y S3 es la raíz del panel (un prefijo de claves en S3). |
+| **Carpeta** | La carpeta que se abre al conectar (vacío: tu carpeta personal en un servidor SFTP, la raíz en los demás). En WebDAV y S3 es la raíz del panel (un prefijo de claves en S3). |
 | **Opciones S3** | Solo S3: `endpoint=https://minio.local:9000&region=eu-west-1&path_style=true`. Sin endpoint se usa AWS. |
 | **Opciones TLS** | FTPS y WebDAV (HTTPS): `ca=/ruta/al/cert.pem` confía en los certificados de ese archivo PEM (una autoridad privada, o el certificado autofirmado del propio servidor) además de los del sistema; `insecure=true` desactiva la verificación de certificados (Pairee avisa cada vez que se conecta: cualquiera en el camino de red podría leer la contraseña). Se combinan con `&`. |
 

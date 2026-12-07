@@ -1,9 +1,10 @@
 //! The Vfs contract and a resumed transfer against a real SSH server
 //! (opt-in: `PAIREE_SFTP_TEST=1`, see CONTRIBUTING.md). The server is the
 //! container of `docker/docker-compose.yml` unless `PAIREE_SFTP_HOST`,
-//! `PAIREE_SFTP_PORT`, `PAIREE_SFTP_USER` and `PAIREE_SFTP_PASSWORD` name
-//! another one. Every fixture works in a folder of its own below `/tmp`,
-//! removed afterwards.
+//! `PAIREE_SFTP_PORT`, `PAIREE_SFTP_USER` and `PAIREE_SFTP_PASSWORD` (or
+//! `PAIREE_SFTP_KEY`, a key file) name another one. Every fixture works in
+//! a folder of its own below `/tmp` (`PAIREE_SFTP_ROOT`), removed
+//! afterwards.
 
 use super::{SharedSshClient, SshLogin};
 use crate::fs::vfs::Vfs;
@@ -43,12 +44,14 @@ pub(crate) fn client() -> SharedSshClient {
     super::connection::TEST_KNOWN_HOSTS.get_or_init(|| trust_server(&host, port_number));
     let user = setting("PAIREE_SFTP_USER", "pairee");
     let password = setting("PAIREE_SFTP_PASSWORD", "pairee");
+    // A key file instead of the password (a server that only takes keys).
+    let key = std::env::var("PAIREE_SFTP_KEY").ok();
     SharedSshClient::connect(&SshLogin {
         host: &host,
         port: port.parse().expect("PAIREE_SFTP_PORT"),
         username: &user,
-        password: Some(&password),
-        key_path: None,
+        password: key.is_none().then_some(password.as_str()),
+        key_path: key.as_deref(),
         timeout: Duration::from_secs(20),
         ask: &crate::credential_prompt::nobody,
         trusted_host_key: None,
@@ -74,7 +77,7 @@ impl ServerFolder {
             .unwrap()
             .to_string_lossy()
             .into_owned();
-        let path = Path::new("/tmp").join(name);
+        let path = Path::new(&setting("PAIREE_SFTP_ROOT", "/tmp")).join(name);
         vfs.mkdir(&path).unwrap();
         Self { vfs, path }
     }
@@ -146,4 +149,11 @@ fn links_list_as_their_targets() {
     );
     let broken = entry("broken");
     assert!(!broken.is_dir && broken.is_symlink, "{broken:?}");
+}
+
+/// An SFTP connection without a folder opens in the user's home folder.
+#[test]
+fn home_is_where_the_session_starts() {
+    let home = client().home().unwrap();
+    assert!(home.is_absolute() && home != Path::new("/"), "{home:?}");
 }
