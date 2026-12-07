@@ -160,6 +160,13 @@ impl DialogView for ConfirmRetryAsAdmin {
                     t("prompt_sudo_list_text").replacen("{}", folder.as_deref().unwrap_or(""), 1),
                 )
             }
+            AdminOpKind::View => {
+                let file = self.paths.first().map(|p| p.to_string_lossy());
+                (
+                    (70, 11),
+                    t("prompt_sudo_view_text").replacen("{}", file.as_deref().unwrap_or(""), 1),
+                )
+            }
         };
         kit::TextBox {
             size,

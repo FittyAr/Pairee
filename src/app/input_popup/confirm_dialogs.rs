@@ -181,6 +181,11 @@ fn elevate(state: &mut AppState, context: &AppContext, retry: ConfirmRetryAsAdmi
         read_as_admin(state, context, tab, folder);
         return;
     }
+    if let AdminOpKind::View = retry.op_kind {
+        let file = retry.paths.into_iter().next().unwrap_or_default();
+        view_as_admin(state, context, file);
+        return;
+    }
     if let Err(e) = retry_as_admin(state, retry.paths, retry.op_kind) {
         state.dialogs.replace(PopupType::error(e));
     } else {
@@ -256,26 +261,8 @@ fn read_as_admin(
     tab: crate::app::state::TabId,
     folder: PathBuf,
 ) {
-    #[cfg(not(target_os = "windows"))]
-    {
-        use crate::fs::privileges::{authenticate, has_sudo_credentials};
-        let message = t("admin_sudo_requesting_list").replacen("{}", &folder.to_string_lossy(), 1);
-        let refused = match authenticate(&message) {
-            Ok(true) if has_sudo_credentials() => None,
-            // sudo asks every time (`timestamp_timeout = 0`): a listing
-            // in the background could never use the password.
-            Ok(true) => Some(t("admin_sudo_not_kept")),
-            Ok(false) => Some(t("admin_sudo_failed")),
-            Err(e) => Some(e.to_string()),
-        };
-        if let Some(reason) = refused {
-            state.dialogs.replace(PopupType::error(
-                t("folder_open_failed")
-                    .replacen("{}", &folder.to_string_lossy(), 1)
-                    .replacen("{}", &reason, 1),
-            ));
-            return;
-        }
+    if !sudo_password(state, &folder, "folder_open_failed") {
+        return;
     }
     if let Some((_, shown)) = state.panels.find_tab_mut(tab)
         && shown.panel.current_path != folder
@@ -283,6 +270,46 @@ fn read_as_admin(
         shown.panel.open_path(folder);
     }
     state.refresh_tab(tab, context.config.settings.show_hidden, true);
+}
+
+/// Gets the sudo password (see [`read_as_admin`]), then reads `file`
+/// again as administrator in its viewer.
+fn view_as_admin(state: &mut AppState, context: &AppContext, file: PathBuf) {
+    if sudo_password(state, &file, "viewer_read_error") {
+        state.reopen_viewer_as_admin(file, &context.config.settings);
+    }
+}
+
+/// Has sudo ask for the password to read `path` (outside the interface,
+/// which is painted again afterwards) and keep it for the background job
+/// that reads. On failure shows `error_key` ("… {path}: {reason}") and
+/// returns `false`. Windows elevates through UAC, so nothing is asked
+/// here.
+fn sudo_password(state: &mut AppState, path: &std::path::Path, error_key: &str) -> bool {
+    #[cfg(not(target_os = "windows"))]
+    {
+        use crate::fs::privileges::{authenticate, has_sudo_credentials};
+        let message = t("admin_sudo_requesting_list").replacen("{}", &path.to_string_lossy(), 1);
+        let refused = match authenticate(&message) {
+            Ok(true) if has_sudo_credentials() => None,
+            // sudo asks every time (`timestamp_timeout = 0`): a read in
+            // the background could never use the password.
+            Ok(true) => Some(t("admin_sudo_not_kept")),
+            Ok(false) => Some(t("admin_sudo_failed")),
+            Err(e) => Some(e.to_string()),
+        };
+        if let Some(reason) = refused {
+            state.dialogs.replace(PopupType::error(
+                t(error_key)
+                    .replacen("{}", &path.to_string_lossy(), 1)
+                    .replacen("{}", &reason, 1),
+            ));
+            return false;
+        }
+    }
+    #[cfg(target_os = "windows")]
+    let _ = (state, path, error_key);
+    true
 }
 
 /// Repeats the failed mkdir / rename / delete / copy / move in the elevated helper (sudo
@@ -327,8 +354,8 @@ fn retry_as_admin(
                 .collect(),
             "error_transfer_as_admin_failed",
         ),
-        // Reading is not repeated: the panel reads again.
-        AdminOpKind::List { .. } => return Ok(()),
+        // Reading is not repeated: the panel or the viewer reads again.
+        AdminOpKind::List { .. } | AdminOpKind::View => return Ok(()),
     };
     crate::fs::run_in_elevated_helper(ops).map_err(|e| format!("{} {e:#}", t(error_key)))
 }

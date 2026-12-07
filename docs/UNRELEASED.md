@@ -2,6 +2,8 @@
 
 ### Added
 
+- Viewer as administrator (Linux and macOS): with *Request administrator rights: For reading* on, `F3` on a local file you may not read offers to read it with `sudo` (the same *Privilege Elevation* dialog as for folders; `sudo` asks for the password outside the interface) and then shows it read-only, with *Read as administrator* in the status line. While `sudo` remembers the password the file opens straight away.
+
 ### Improved
 
 - Command palette: matching is stricter. Every typed word must be found at the start of a word, inside a word, or letter by letter at word starts (`cpth` finds *Copy path*), and those matches come first in that order; letters picked one by one out of unrelated words no longer match, so "trash" no longer lists *Right / Left folder to command line*.

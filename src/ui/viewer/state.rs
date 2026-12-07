@@ -58,7 +58,18 @@ pub struct ViewerState {
     pub drag_anchor: Option<usize>,
     /// Where text mode painted its lines last frame (filled by painting).
     pub layout: RefCell<super::selection::TextLayout>,
+    /// The content was read as administrator (a local file this user may
+    /// not read); the status line says so.
+    pub as_admin: bool,
+    /// The file was refused and reading it as administrator needs the
+    /// sudo password: the app asks the user (once) when it arrives.
+    pub needs_admin: bool,
 }
+
+/// Reads at most the given number of bytes of a local file as
+/// administrator, without asking for a password (see
+/// `fs::privileges::read_file_as_admin`).
+pub type AdminReader = fn(&Path, u64) -> anyhow::Result<Vec<u8>>;
 
 pub(crate) fn is_image_extension(path: &Path) -> bool {
     path.extension()
@@ -103,7 +114,48 @@ impl ViewerState {
         allow_image: bool,
         policy: EncodingPolicy,
     ) -> Self {
-        let opened = vfs.open_store(&path, VIEWER_MAX_BYTES).and_then(|store| {
+        Self::load_with_admin(vfs, path, allow_image, policy, None)
+    }
+
+    /// [`Self::load_with_images`]; a file the system refuses to this user
+    /// is read with `admin`, when given (the first [`VIEWER_MAX_BYTES`]).
+    pub fn load_with_admin(
+        vfs: &dyn Vfs,
+        path: PathBuf,
+        allow_image: bool,
+        policy: EncodingPolicy,
+        admin: Option<AdminReader>,
+    ) -> Self {
+        let mut as_admin = false;
+        let mut needs_admin = false;
+        let mut notice = None;
+        let opened = match (vfs.open_store(&path, VIEWER_MAX_BYTES), admin) {
+            (Err(e), Some(read)) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                match read(&path, VIEWER_MAX_BYTES + 1) {
+                    Ok(mut bytes) => {
+                        as_admin = true;
+                        if bytes.len() as u64 > VIEWER_MAX_BYTES {
+                            bytes.truncate(VIEWER_MAX_BYTES as usize);
+                            notice = Some(t("viewer_admin_first_part").replacen(
+                                "{}",
+                                &bytesize::ByteSize::b(VIEWER_MAX_BYTES).to_string(),
+                                1,
+                            ));
+                        }
+                        let store: std::sync::Arc<dyn text::ByteStore> =
+                            std::sync::Arc::new(text::store::MemStore::new(bytes));
+                        Ok(store)
+                    }
+                    Err(err) if crate::fs::privileges::needs_admin_password(&err) => {
+                        needs_admin = true;
+                        Err(e)
+                    }
+                    Err(err) => Err(std::io::Error::other(format!("{err:#}"))),
+                }
+            }
+            (opened, _) => opened,
+        };
+        let opened = opened.and_then(|store| {
             let sample = store.read_range(0, DETECT_SAMPLE_BYTES as u64)?;
             Ok((store, sample))
         });
@@ -113,7 +165,9 @@ impl ViewerState {
                 let msg = t("viewer_read_error")
                     .replacen("{}", &crate::fs::display_path(&path), 1)
                     .replacen("{}", &e.to_string(), 1);
-                return Self::from_text(path, vec![msg]);
+                let mut refused = Self::from_text(path, vec![msg]);
+                refused.needs_admin = needs_admin;
+                return refused;
             }
         };
         let size = store.len();
@@ -135,6 +189,8 @@ impl ViewerState {
             image_data,
             is_text,
             mode,
+            as_admin,
+            notice,
             ..Self::with_doc(path, doc)
         }
     }
@@ -171,6 +227,8 @@ impl ViewerState {
             cursor: 0,
             drag_anchor: None,
             layout: RefCell::default(),
+            as_admin: false,
+            needs_admin: false,
         }
     }
 
@@ -285,6 +343,48 @@ mod tests {
         let no_img = load(path, false);
         assert!(no_img.image_data.is_none());
         assert_ne!(no_img.mode, ViewerMode::Image);
+    }
+
+    /// A local file this user may not read is read with the admin reader
+    /// when one is given; a reader that needs the password marks the
+    /// viewer so the app asks.
+    #[cfg(unix)]
+    #[test]
+    fn a_refused_file_is_read_as_administrator_when_allowed() {
+        use std::os::unix::fs::PermissionsExt;
+        if crate::fs::is_elevated() {
+            return; // root reads it anyway
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("secret.txt");
+        std::fs::write(&path, "mine\n").unwrap();
+        let open = |admin: Option<AdminReader>| {
+            ViewerState::load_with_admin(
+                &crate::fs::vfs::LocalVfs,
+                path.clone(),
+                false,
+                EncodingPolicy::Detect,
+                admin,
+            )
+        };
+        let readable = open(Some(|_, _| unreachable!("readable: no sudo")));
+        assert!(!readable.as_admin);
+
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let shown = open(Some(|_, _| Ok(b"root only\n".to_vec())));
+        assert!(shown.as_admin && !shown.needs_admin);
+        assert_eq!(shown.doc.lines(0, 5), ["root only"]);
+        let status = super::super::status::status_text(&shown, None, 10);
+        assert!(status.contains(&t("viewer_status_admin")), "{status}");
+
+        let asked = open(Some(|_, _| {
+            Err(crate::fs::privileges::NeedsAdminPassword.into())
+        }));
+        assert!(asked.needs_admin && !asked.as_admin);
+        assert!(asked.doc.lines(0, 1)[0].contains("secret.txt"));
+
+        let off = open(None);
+        assert!(!off.needs_admin && !off.as_admin);
     }
 
     #[test]

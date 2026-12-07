@@ -44,7 +44,7 @@ This tab controls file processing, history recording, escalation permissions, an
 * **Request admin modification:**
   - *Description:* An operation the system refuses for lack of permission (create folder, rename, permanent delete, copy, move) is retried at once with administrator rights (sudo/UAC). When off, Pairee asks first.
 * **Request admin reading:**
-  - *Description:* A folder you may not read can be read as administrator: Pairee asks first, then `sudo` asks for your password (Linux and macOS; only `sudo` is needed). See *Reading folders as administrator* in the features guide.
+  - *Description:* A folder or file you may not read can be read (and viewed with `F3`) as administrator: Pairee asks first, then `sudo` asks for your password (Linux and macOS; only `sudo` is needed). See *Reading folders as administrator* in the features guide.
 
 ### Sorting Collation & Saving
 * **Sorting collation:**

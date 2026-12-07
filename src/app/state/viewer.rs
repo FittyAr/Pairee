@@ -39,6 +39,25 @@ impl ViewerJobs {
     }
 }
 
+/// How the viewer reads a file as administrator: Pairee's elevated helper
+/// through `sudo -n` (Linux and macOS). Tests never run sudo: there it
+/// always needs the password.
+#[cfg(all(not(target_os = "windows"), not(test)))]
+fn admin_reader() -> Option<crate::ui::viewer::AdminReader> {
+    Some(crate::fs::privileges::read_file_as_admin)
+}
+
+#[cfg(all(not(target_os = "windows"), test))]
+fn admin_reader() -> Option<crate::ui::viewer::AdminReader> {
+    Some(|_, _| Err(crate::fs::privileges::NeedsAdminPassword.into()))
+}
+
+/// Windows: the viewer does not elevate.
+#[cfg(target_os = "windows")]
+fn admin_reader() -> Option<crate::ui::viewer::AdminReader> {
+    None
+}
+
 /// Encoding choice for newly opened files, from the viewer settings.
 pub fn encoding_policy(settings: &Settings) -> EncodingPolicy {
     if settings.viewer_autodetect_codepage {
@@ -54,12 +73,36 @@ impl AppState {
     /// background job; a "Loading…" viewer is shown meanwhile.
     pub fn open_viewer(&mut self, path: PathBuf, settings: &Settings, hex: bool) {
         self.push_screen(Screen::Viewer(Box::new(ViewerState::loading(path.clone()))));
+        self.load_viewer(path, settings, hex);
+    }
+
+    /// Opens `path` again in its viewer screen, as administrator: sudo
+    /// now has the password (see `ConfirmRetryAsAdmin`).
+    pub fn reopen_viewer_as_admin(&mut self, path: PathBuf, settings: &Settings) {
+        let Some(slot) = self.viewer_for(&path, false) else {
+            return;
+        };
+        *slot = ViewerState::loading(path.clone());
+        self.load_viewer(path, settings, false);
+    }
+
+    /// Starts the background job that fills the "Loading…" viewer of
+    /// `path`. With "Request administrator rights: For reading" on, a
+    /// local file this user may not read is read as administrator.
+    fn load_viewer(&mut self, path: PathBuf, settings: &Settings, hex: bool) {
         let allow_image = settings.image_preview_enabled;
         let policy = encoding_policy(settings);
         let syntax = crate::syntax::SyntaxLimits::from_settings(settings);
+        let panel = self.get_active_panel();
+        let local = matches!(panel.source, crate::fs::vfs::PanelSource::Local)
+            || !panel.entries.iter().any(|e| e.path == path);
         let vfs = self.vfs_of_listed(&path);
+        let admin = (settings.req_admin_reading && local)
+            .then(admin_reader)
+            .flatten();
         self.viewer.load.push(move || {
-            let mut viewer = ViewerState::load_with_images(vfs.as_ref(), path, allow_image, policy);
+            let mut viewer =
+                ViewerState::load_with_admin(vfs.as_ref(), path, allow_image, policy, admin);
             viewer.detect_syntax(&syntax);
             if hex {
                 viewer.mode = ViewerMode::Hex;
@@ -106,8 +149,16 @@ impl AppState {
             if let Some(limits) = slot.pending_syntax.take() {
                 loaded.detect_syntax(&limits);
             }
+            let refused = loaded.needs_admin.then(|| loaded.path.clone());
+            loaded.needs_admin = false;
             *slot = loaded;
             changed = true;
+            if let Some(path) = refused {
+                self.dialogs.replace(super::popup::ConfirmRetryAsAdmin {
+                    paths: vec![path],
+                    op_kind: super::AdminOpKind::View,
+                });
+            }
         }
         if let Some(hit) = self.viewer.search.poll() {
             apply_search_hit(self, hit);
@@ -221,6 +272,50 @@ mod tests {
         let mut state = AppState::new(dir.path().into(), dir.path().into());
         state.open_viewer(path, &Settings::default(), hex);
         state
+    }
+
+    /// F3 on a local file this user may not read, with "Request
+    /// administrator rights: For reading" on, asks to read it with sudo
+    /// (which, in tests, always needs the password); Enter elevates.
+    #[cfg(unix)]
+    #[test]
+    fn a_refused_file_offers_to_be_read_as_administrator() {
+        use crate::app::state::AdminOpKind;
+        use crate::app::state::popup::ConfirmRetryAsAdmin;
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        use std::os::unix::fs::PermissionsExt;
+        if crate::fs::is_elevated() {
+            return; // root reads it anyway
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("shadow");
+        std::fs::write(&path, "root:x\n").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let mut settings = Settings::default();
+
+        let mut state = AppState::new(dir.path().into(), dir.path().into());
+        state.open_viewer(path.clone(), &settings, false);
+        assert!(
+            state.dialogs.top_as::<ConfirmRetryAsAdmin>().is_none(),
+            "off"
+        );
+
+        settings.req_admin_reading = true;
+        let mut state = AppState::new(dir.path().into(), dir.path().into());
+        state.open_viewer(path.clone(), &settings, false);
+        let offer = state.dialogs.top_as::<ConfirmRetryAsAdmin>().expect("asks");
+        assert!(matches!(offer.op_kind, AdminOpKind::View));
+        assert_eq!(offer.paths, [path]);
+        let vw = state.active_viewer_mut().unwrap();
+        assert!(!vw.needs_admin, "asked once");
+
+        crate::app::input_popup::confirm_dialogs::ELEVATED.take();
+        let mut context = crate::app::context::AppContext::new(Default::default());
+        let handler = state.dialogs.top().unwrap().dialog().key_handler();
+        let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+        let _ = handler(&mut state, enter, &mut context);
+        let elevated = crate::app::input_popup::confirm_dialogs::ELEVATED.take();
+        assert!(matches!(elevated[..], [AdminOpKind::View]), "{elevated:?}");
     }
 
     #[test]

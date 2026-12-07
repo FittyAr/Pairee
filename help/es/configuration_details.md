@@ -41,7 +41,7 @@ Esta pestaña controla el procesamiento de archivos, el registro del historial, 
 * **Request admin modification (Solicitar admin para modificaciones):**
   - *Descripción:* Una operación que el sistema rechaza por falta de permisos (crear carpeta, renombrar, borrado permanente, copia, movimiento) se reintenta enseguida con privilegios de administrador (sudo/UAC). Si está desactivado, Pairee pregunta primero.
 * **Request admin reading (Solicitar admin para lectura):**
-  - *Descripción:* Una carpeta que no puedes leer se puede leer como administrador: Pairee pregunta primero y luego `sudo` pide tu contraseña (Linux y macOS; sólo hace falta `sudo`). Ver *Leer carpetas como administrador* en la guía de funciones.
+  - *Descripción:* Una carpeta o un archivo que no puedes leer se puede leer (y ver con `F3`) como administrador: Pairee pregunta primero y luego `sudo` pide tu contraseña (Linux y macOS; sólo hace falta `sudo`). Ver *Leer carpetas como administrador* en la guía de funciones.
 
 ### Criterio de Ordenamiento
 * **Sorting collation (Colación de orden):**

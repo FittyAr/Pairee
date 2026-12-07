@@ -37,6 +37,9 @@ pub(crate) fn status_text(state: &ViewerState, search_progress: Option<u8>, rows
         }
         ViewerMode::Image => {}
     }
+    if state.as_admin {
+        fields.push(t("viewer_status_admin"));
+    }
     if let Some(pct) = indexing {
         fields.push(t("viewer_indexing").replacen("{}", &pct.to_string(), 1));
     }

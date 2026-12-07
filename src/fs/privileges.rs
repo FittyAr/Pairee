@@ -33,6 +33,15 @@ pub enum FsOperation {
         path: PathBuf,
         output: PathBuf,
     },
+    /// Copies at most `limit` bytes of the regular file `path` to `output`
+    /// (a new file in the caller's private folder), for the viewer. Linux
+    /// and macOS only.
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
+    ReadFile {
+        path: PathBuf,
+        output: PathBuf,
+        limit: u64,
+    },
 }
 
 #[cfg(target_os = "windows")]
@@ -284,6 +293,35 @@ pub(crate) fn run_helper_with_sudo(
         return ran;
     }
     read_helper_result(temp_file)
+}
+
+/// At most `limit` bytes of the file `path`, read as root by the elevated
+/// helper through `sudo -n`: it never asks for the password (it runs on a
+/// background job), so without cached credentials it fails with
+/// [`NeedsAdminPassword`] and the caller asks the user first.
+#[cfg(not(target_os = "windows"))]
+// Tests read through a fake that never runs sudo.
+#[cfg_attr(test, allow(dead_code))]
+pub fn read_file_as_admin(path: &Path, limit: u64) -> Result<Vec<u8>> {
+    let exe = std::env::current_exe()?;
+    read_file_with_sudo(&Sudo::system(), &exe, path, limit)
+}
+
+/// [`read_file_as_admin`] with `sudo` running `exe` as the helper.
+#[cfg(not(target_os = "windows"))]
+fn read_file_with_sudo(sudo: &Sudo, exe: &Path, path: &Path, limit: u64) -> Result<Vec<u8>> {
+    let private = private_temp_dir("pairee-view-")?;
+    let output = private.path().join("content");
+    let ops = [FsOperation::ReadFile {
+        path: path.to_path_buf(),
+        output: output.clone(),
+        limit,
+    }];
+    let ops_file = write_operations(private.path(), &ops)?;
+    run_helper_with_sudo(sudo, exe, &ops_file, false)?;
+    let mut bytes = std::fs::read(&output)?;
+    bytes.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+    Ok(bytes)
 }
 
 /// A PowerShell single-quoted literal of `value`: nothing inside it is
@@ -539,6 +577,31 @@ mod tests {
             let err =
                 run_helper_with_sudo(&sudo, &helper, &ops_file(dir.path()), true).unwrap_err();
             assert!(format!("{err:#}").contains("disk on fire"), "{err:#}");
+        }
+
+        /// The viewer's read goes through `sudo -n` and returns what the
+        /// helper copied; without cached credentials nothing runs.
+        #[test]
+        fn a_file_is_read_through_the_helper_only_with_cached_credentials() {
+            let dir = tempfile::tempdir().unwrap();
+            let helper = fake::helper(dir.path(), "printf 'root only' > \"$DIR/content\"");
+            let target = dir.path().join("secret.txt");
+
+            let locked = fake::sudo(dir.path(), false);
+            let sudo = Sudo {
+                program: locked.as_os_str(),
+            };
+            let err = read_file_with_sudo(&sudo, &helper, &target, 100).unwrap_err();
+            assert!(needs_admin_password(&err), "{err:#}");
+
+            let cached = fake::sudo(dir.path(), true);
+            let sudo = Sudo {
+                program: cached.as_os_str(),
+            };
+            let bytes = read_file_with_sudo(&sudo, &helper, &target, 100).unwrap();
+            assert_eq!(bytes, b"root only");
+            let bytes = read_file_with_sudo(&sudo, &helper, &target, 4).unwrap();
+            assert_eq!(bytes, b"root", "never more than the limit");
         }
 
         /// QA-24: a system without sudo says so.

@@ -33,6 +33,14 @@ pub fn run_elevated_helper_loop(temp_file_path: &Path) -> Result<()> {
                     move_operation(&src, &dst)
                         .with_context(|| format!("Failed to move {:?} to {:?}", src, dst))?;
                 }
+                FsOperation::ReadFile {
+                    path,
+                    output,
+                    limit,
+                } => {
+                    copy_for_viewer(&path, &output, limit)
+                        .with_context(|| format!("Failed to read {:?}", path))?;
+                }
                 FsOperation::List { path, output } => {
                     crate::fs::list::write_listing(&path, &output)
                         .with_context(|| format!("Failed to list {:?}", path))?;
@@ -56,6 +64,36 @@ pub fn run_elevated_helper_loop(temp_file_path: &Path) -> Result<()> {
             Err(e)
         }
     }
+}
+
+/// Copies at most `limit` bytes of `path` to `output`, for the viewer.
+/// Only a regular file is read (a device or a pipe could never end), and
+/// `output` must not exist and must not be a link: the helper runs as
+/// root.
+#[cfg(unix)]
+fn copy_for_viewer(path: &Path, output: &Path, limit: u64) -> std::io::Result<()> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    if !std::fs::metadata(path)?.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "not a regular file",
+        ));
+    }
+    let mut out = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o644)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(output)?;
+    std::io::copy(&mut std::fs::File::open(path)?.take(limit), &mut out)?;
+    Ok(())
+}
+
+/// Windows reads through UAC elsewhere; the viewer does not elevate there.
+#[cfg(not(unix))]
+fn copy_for_viewer(_path: &Path, _output: &Path, _limit: u64) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// Copies `src` (a file, or a folder with everything below it; links are
@@ -171,5 +209,21 @@ mod tests {
         let dst = dir.path().join("a").join("b").join("f.txt");
         copy_recursive(&src, &dst).unwrap();
         assert_eq!(std::fs::read(&dst).unwrap(), b"data");
+    }
+
+    /// The viewer's read copies at most the limit, reads only regular
+    /// files and never writes over (or through) an existing output.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_is_copied_for_the_viewer_up_to_the_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("f.txt");
+        std::fs::write(&src, b"0123456789").unwrap();
+        let out = dir.path().join("out");
+        copy_for_viewer(&src, &out, 4).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), b"0123");
+        assert!(copy_for_viewer(&src, &out, 4).is_err(), "output exists");
+        let err = copy_for_viewer(dir.path(), &dir.path().join("o2"), 4).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput, "a folder");
     }
 }

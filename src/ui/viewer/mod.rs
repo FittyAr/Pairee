@@ -6,7 +6,7 @@ mod status;
 mod text;
 
 pub use selection::{LineSelection, TextLayout};
-pub use state::{VIEWER_MAX_BYTES, ViewerMode, ViewerState, decode_image};
+pub use state::{AdminReader, VIEWER_MAX_BYTES, ViewerMode, ViewerState, decode_image};
 
 use crate::config::localization::t;
 use crate::ui::scrollbar::{self, ScrollTarget, ScrollTargetId, ScrollView};

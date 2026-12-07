@@ -286,6 +286,9 @@ pub enum AdminOpKind {
     List {
         tab: super::tabs::TabId,
     },
+    /// Show the file (the only path) in its viewer, read as administrator
+    /// once sudo has the password.
+    View,
 }
 
 pub use super::popup::{PopupType, Renderable};
