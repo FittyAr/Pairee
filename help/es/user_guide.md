@@ -155,13 +155,14 @@ Muestra una lista con todos los plugins que se han cargado y están instalados l
 * **`[P]` (Pinned):** El plugin está anclado a su versión actual. No se actualizará de manera automática al ejecutar actualizaciones globales.
 * **`[T]` (Trusted):** El plugin tiene permisos de ejecución extendidos ("Modo de Confianza"). Los plugins que no muestran esta etiqueta se ejecutan en modo estrictamente restringido (sandbox), sin acceso a la red ni a comandos arbitrarios del sistema operativo.
 * **`[-]` (Desactivado):** El plugin está instalado pero no se carga; no se ejecuta nada de su código ni de sus hooks.
-* **`[▲]` (Update Available):** Indica que existe una versión más reciente de este plugin disponible en el repositorio central.
+* **`[▲]` (Update Available):** Indica que existe una versión más reciente de este plugin disponible en el repositorio central. La pestaña se abre al instante con lo que hay en disco, sin consultar el registro, así que esta marca aparece una vez consultado el registro: al abrir la pestaña de búsqueda, al presionar `r` o por una consulta de los últimos 15 minutos. Hasta entonces el panel de detalles dice *Sin comprobar*.
 
 ##### Controles de Teclado:
 * **`c` / `C` / `Enter`:** Edita los ajustes del plugin seleccionado: un formulario con una casilla o un campo por ajuste (Espacio alterna, Enter guarda, Esc cancela; Predeterminados restaura los valores del plugin). Los valores se comprueban contra su tipo y se aplican de inmediato.
 * **`t` / `T`:** Cambia (activa/desactiva) el estado de confianza (Trusted) del plugin seleccionado en la configuración.
 * **`e` / `E`:** Activa o desactiva el plugin seleccionado.
 * **`s` / `S`:** Activa o desactiva el Modo Seguro global para todos los plugins.
+* **`r` / `R` / `Ctrl+R`:** Consulta ahora el registro en busca de actualizaciones (vuelve a descargar su índice).
 
 Los cambios de confianza, activación y Modo Seguro se guardan y se aplican al instante: Pairee recarga sus plugins con la nueva configuración. Si `config.toml` no se puede leer, los plugins se ejecutan en Modo Seguro hasta que se corrija. Las descargas del registro se comprueban con las firmas minisign del registro: un archivo sin una firma válida, o un índice de más de 30 días, se rechaza (`[security] registry_require_signature` y `registry_max_age_days` en `config.toml`).
 * **`p` / `P`:** Ancla (Pin) o desancla la versión actual del plugin en `plugins.lock`.
@@ -172,9 +173,10 @@ Los cambios de confianza, activación y Modo Seguro se guardan y se aplican al i
 ---
 
 #### Pestaña 2: Buscar en el Registro (Search Registry)
-Permite buscar e instalar nuevos complementos desde el repositorio central oficial de Pairee.
+Permite buscar e instalar nuevos complementos desde el repositorio central oficial de Pairee. El índice del registro se descarga (y se verifica su firma) la primera vez que se abre esta pestaña y se reutiliza durante 15 minutos; instalar y actualizar siempre lo descargan y verifican de nuevo.
 
 ##### Controles de Teclado:
+* **`Ctrl+R`:** Vuelve a descargar el índice del registro (también tras un error).
 * **`/`:** Activa la edición del cuadro de búsqueda en la parte superior (el borde se iluminará en amarillo indicando que está listo para escribir).
 * **`Escribir caracteres` / `Backspace`:** Modifica el texto de tu consulta de búsqueda.
 * **`Enter`:** Envía la consulta al repositorio remoto para actualizar la lista de resultados coincidentes. Al finalizar, la edición se cierra y vuelves a la navegación del listado.

@@ -69,7 +69,7 @@ fn plugin_uninstall_asks_first() {
     write_lockfile(&lock).expect("lockfile");
     let dir = crate::config::paths::get_installed_plugin_dir("demo");
     std::fs::create_dir_all(&dir).expect("plugin dir");
-    let installed = crate::app::input_popup::plugin_menu::reload_installed_plugins(&h.ctx, &None);
+    let installed = crate::app::input_popup::plugin_menu::reload_installed_plugins(&h.ctx, None);
     assert_eq!(installed.len(), 1);
     h.state.dialogs.replace(PluginMenuState {
         installed,
@@ -133,7 +133,7 @@ fn plugins_copied_by_hand_show_in_the_manager() {
         "name = \"by-hand\"\nversion = \"0.3.0\"\n",
     )
     .expect("manifest");
-    let installed = crate::app::input_popup::plugin_menu::reload_installed_plugins(&h.ctx, &None);
+    let installed = crate::app::input_popup::plugin_menu::reload_installed_plugins(&h.ctx, None);
     h.state.dialogs.replace(PluginMenuState {
         installed,
         ..Default::default()
@@ -155,4 +155,81 @@ fn plugins_copied_by_hand_show_in_the_manager() {
     let menu = h.state.dialogs.top_as::<PluginMenuState>().expect("open");
     assert!(menu.installed.is_empty());
     assert!(!h.ctx.config.settings.plugins.contains_key("by-hand"));
+}
+
+/// Opening the Plugin Manager lists the installed plugins from local data
+/// without asking the registry; the Search tab (or `r`) loads the index,
+/// from a recent fetch when there is one, which adds the update badges.
+#[test]
+fn the_plugin_manager_opens_from_local_data_and_loads_the_registry_lazily() {
+    use crate::app::state::popup::{IndexLoad, PluginMenuState};
+    use crate::plugin::manager::{PluginRequest, apply_request};
+    use crate::plugin::updater::registry::parse_index;
+    use crate::plugin::updater::types::PinnedPlugin;
+    use crate::plugin::updater::{read_lockfile, write_lockfile};
+    let mut h = Harness::new();
+    h.ctx.config.settings.plugins_enabled = true;
+    let mut lock = read_lockfile();
+    lock.plugins.insert(
+        "demo".into(),
+        PinnedPlugin {
+            version: "1.0.0".into(),
+            pinned: false,
+            files: Default::default(),
+        },
+    );
+    write_lockfile(&lock).expect("lockfile");
+    let index = parse_index(
+        "[plugins.demo]\nname = \"demo\"\nversion = \"1.1.0\"\n\
+         [plugins.other]\nname = \"other\"\nversion = \"2.0.0\"\n",
+    )
+    .expect("index");
+    let menu = |h: &Harness| {
+        h.state
+            .dialogs
+            .top_as::<PluginMenuState>()
+            .expect("open")
+            .clone()
+    };
+
+    h.keys("@plugin_menu");
+    assert_eq!(
+        menu(&h).index_load,
+        IndexLoad::NotLoaded,
+        "no fetch on open"
+    );
+    h.assert_screen("demo v1.0.0 [U]");
+    h.assert_screen("Not checked");
+
+    // No index fetched yet, and the harness cannot fetch one: the Search
+    // tab says so; when an index arrives, it lists it and badges updates.
+    h.keys("Tab");
+    assert!(matches!(menu(&h).index_load, IndexLoad::Failed(_)));
+    h.assert_screen("Could not load the plugin registry");
+    apply_request(
+        &mut h.state,
+        &h.ctx,
+        PluginRequest::RegistryIndexLoaded {
+            index: Ok(index.clone()),
+        },
+    );
+    assert_eq!(menu(&h).registry.len(), 2);
+    h.assert_screen("2.0.0");
+    assert_eq!(
+        menu(&h).installed[0].update_available.as_deref(),
+        Some("1.1.0")
+    );
+
+    // A recently fetched index is used at once when the manager opens.
+    let trust = crate::plugin::updater::RegistryTrust::from_settings(&h.ctx.config.settings);
+    crate::plugin::updater::registry::remember_index(&trust, &index);
+    h.keys("Esc Esc @plugin_menu");
+    assert_eq!(menu(&h).index_load, IndexLoad::Loaded);
+    h.assert_screen("demo v1.0.0 [U] [▲]");
+    h.keys("Tab");
+    assert_eq!(
+        menu(&h).registry.len(),
+        2,
+        "Search lists it without a fetch"
+    );
 }

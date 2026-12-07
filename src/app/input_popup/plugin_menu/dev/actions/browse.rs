@@ -59,7 +59,7 @@ pub fn handle_option_select_active_plugin(
 
         let _ = tx.blocking_send(crate::plugin::manager::PluginRequest::DevPluginScan { options });
     });
-    menu.installed = super::super::reload_installed_plugins(context, &None);
+    menu.installed = super::super::reload_installed_plugins(context, menu.index.as_ref());
 }
 
 pub fn handle_option_open_dev_folder(

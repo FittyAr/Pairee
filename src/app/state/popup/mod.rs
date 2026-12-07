@@ -64,7 +64,7 @@ pub use menus::{
 pub use messages::{About, ErrorMessage, Help, InfoMessage, InfoPanel, WarningMessage};
 pub use multi_rename::{MultiRenameState, RenameField};
 pub use plugin::PluginDialog;
-pub use plugin_menu::{PluginMenuState, SelectDevPlugin};
+pub use plugin_menu::{IndexLoad, PluginMenuState, SelectDevPlugin};
 pub use plugin_settings::{
     BUTTON_DEFAULTS, BUTTON_SAVE, PluginSettingRow, PluginSettingValue, PluginSettingsDialog,
 };

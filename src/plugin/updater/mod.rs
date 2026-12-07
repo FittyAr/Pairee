@@ -13,7 +13,7 @@ pub use ops::{
     check_updates, install, is_identifier, list_installed, pin, remove, search, show_info, update,
     verify,
 };
-pub use registry::fetch_index;
+pub use registry::{cached_index, fetch_index};
 pub use report::Report;
 pub use trust::RegistryTrust;
 pub use types::{PinnedPlugin, RegistryIndex, RegistryPlugin};

@@ -1,18 +1,18 @@
 use super::detail::{field_line, pane_block, render_details, row_style, text_style};
 use super::{Pane, spinner_frame};
 use crate::app::state::PluginMenuState;
+use crate::app::state::popup::IndexLoad;
 use crate::config::localization::t;
 use crate::plugin::installed::InstalledPlugin;
 use ratatui::{
     Frame,
     style::{Modifier as StyleModifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Gauge, List, ListItem},
+    widgets::{List, ListItem},
 };
 
 pub fn render_installed(f: &mut Frame, pane: &Pane, menu: &PluginMenuState) {
     let installed = menu.installed.as_slice();
-    let loading = menu.installed_loading && installed.is_empty();
     // Scrolled to keep the cursor in view when there are more plugins than rows.
     let rows = pane.list_area.inner(ratatui::layout::Margin::new(1, 1));
     let start = crate::ui::scrollbar::centered_scroll(
@@ -20,32 +20,18 @@ pub fn render_installed(f: &mut Frame, pane: &Pane, menu: &PluginMenuState) {
         installed.len(),
         rows.height as usize,
     );
-
-    let list_items = if loading {
-        vec![ListItem::new(Line::from(vec![Span::styled(
-            format!("  {} {}", spinner_frame(), menu.installed_loading_status),
-            Style::default().fg(pane.theme.ui.warning),
-        )]))]
-    } else {
-        installed
-            .iter()
-            .enumerate()
-            .skip(start)
-            .map(|(i, plugin)| plugin_item(pane, plugin, i == menu.cursor_idx))
-            .collect()
-    };
+    let list_items: Vec<ListItem> = installed
+        .iter()
+        .enumerate()
+        .skip(start)
+        .map(|(i, plugin)| plugin_item(pane, plugin, i == menu.cursor_idx))
+        .collect();
     let list = List::new(list_items).block(pane_block(pane, t("plugin_title")));
     f.render_widget(list, pane.list_area);
-    if !loading {
-        crate::ui::popup::kit::mouse::list_rows(rows, start, installed.len(), menu.cursor_idx);
-    }
+    crate::ui::popup::kit::mouse::list_rows(rows, start, installed.len(), menu.cursor_idx);
 
-    if loading {
-        render_loading(f, pane, &menu.installed_loading_status);
-        return;
-    }
     let detail_lines = match installed.get(menu.cursor_idx) {
-        Some(plugin) => plugin_details(pane, plugin),
+        Some(plugin) => plugin_details(pane, plugin, &menu.index_load),
         None if installed.is_empty() => vec![Line::from(Span::styled(
             t("plugin_no_selected"),
             Style::default().fg(pane.theme.ui.muted),
@@ -82,30 +68,6 @@ fn plugin_item(pane: &Pane, plugin: &InstalledPlugin, selected: bool) -> ListIte
     )]))
 }
 
-/// Indeterminate gauge and status line while the plugin list loads.
-fn render_loading(f: &mut Frame, pane: &Pane, loading_status: &str) {
-    let status = if loading_status.is_empty() {
-        t("plugin_dev_progress_loading_index")
-    } else {
-        loading_status.to_string()
-    };
-    let gauge = Gauge::default()
-        .block(Block::default().borders(Borders::NONE))
-        .gauge_style(
-            Style::default()
-                .fg(pane.theme.selection_bg)
-                .bg(pane.theme.popup_bg),
-        )
-        .ratio(0.0)
-        .label("");
-    f.render_widget(gauge, pane.detail_area);
-    let status_line = Line::from(Span::styled(
-        format!("{} {}", spinner_frame(), status),
-        Style::default().fg(pane.theme.ui.warning),
-    ));
-    render_details(f, pane, vec![status_line]);
-}
-
 /// `title (chord)` of each command `plugin` declares, with the key it has
 /// in the live keymap (or none when the preset already used it).
 fn key_summary(plugin: &str) -> String {
@@ -126,8 +88,13 @@ fn key_summary(plugin: &str) -> String {
     }
 }
 
-/// Name, version, trust, pin, commands, keys and update state of `plugin`.
-fn plugin_details(pane: &Pane, plugin: &InstalledPlugin) -> Vec<Line<'static>> {
+/// Name, version, trust, pin, commands, keys and update state of `plugin`
+/// (`index_load`: whether the registry was checked for updates).
+fn plugin_details(
+    pane: &Pane,
+    plugin: &InstalledPlugin,
+    index_load: &IndexLoad,
+) -> Vec<Line<'static>> {
     let pick = |flag: bool, yes: &str, no: &str| t(if flag { yes } else { no });
     let commands = if plugin.commands.is_empty() {
         t("plugin_detail_commands_none")
@@ -213,11 +180,17 @@ fn plugin_details(pane: &Pane, plugin: &InstalledPlugin) -> Vec<Line<'static>> {
             "plugin_detail_update_status",
             t("plugin_detail_update_manual"),
         ),
-        None => field_line(
-            pane,
-            "plugin_detail_update_status",
-            t("plugin_detail_up_to_date"),
-        ),
+        None => {
+            let status = match index_load {
+                IndexLoad::Loaded => t("plugin_detail_up_to_date"),
+                IndexLoad::NotLoaded => t("plugin_detail_update_unchecked"),
+                IndexLoad::Loading => {
+                    format!("{} {}", spinner_frame(), t("plugin_detail_update_checking"))
+                }
+                IndexLoad::Failed(_) => t("plugin_detail_update_failed"),
+            };
+            field_line(pane, "plugin_detail_update_status", status)
+        }
     });
     lines
 }

@@ -2,60 +2,20 @@ use crate::app::context::AppContext;
 use crate::app::state::AppState;
 use crate::config::localization::t;
 
+/// Opens the Plugin Manager on its Installed tab, built from local data
+/// only (the lockfile, the plugins folder and the settings). The registry
+/// is not contacted: a recently fetched index adds the update badges and
+/// the Search list, otherwise the Search tab or a refresh fetches it.
 pub fn open_plugin_menu(state: &mut AppState, context: &AppContext) {
-    // Open the popup immediately so the UI stays responsive while we
-    // fetch the registry index and assemble the installed list in the
-    // background. The status line + spinner shows progress to the user.
-    state.dialogs.replace(crate::app::state::PluginMenuState {
-        installed_loading: true,
-        installed_loading_status: t("plugin_dev_progress_loading_index"),
+    let mut menu = crate::app::state::PluginMenuState {
+        installed: crate::app::input_popup::plugin_menu::reload_installed_plugins(context, None),
         ..Default::default()
-    });
-
-    // Snapshot the data we need from `context` (which is borrowed
-    // mutably) so the background task does not capture a reference
-    // to it.
-    let plugins_settings = context.config.settings.plugins.clone();
-    let secure_mode = crate::plugin::load_options::effective_secure_mode(&context.config);
+    };
     let trust = crate::plugin::updater::RegistryTrust::from_settings(&context.config.settings);
-    let tx = crate::plugin::PluginManager::get_sender();
-    tokio::spawn(async move {
-        let lock = crate::plugin::updater::read_lockfile();
-        let index = crate::plugin::updater::fetch_index(&trust).await.ok();
-        let installed = crate::plugin::installed::installed_rows(
-            &lock,
-            &plugins_settings,
-            secure_mode,
-            index.as_ref(),
-        );
-        // Build the full registry list (all available plugins) so the
-        // Search tab shows results immediately without requiring a query.
-        let registry: Vec<(String, String, String, String)> = index
-            .as_ref()
-            .map(|idx| {
-                let mut list: Vec<_> = idx
-                    .plugins
-                    .iter()
-                    .map(|(name, p)| {
-                        (
-                            name.clone(),
-                            p.version.clone(),
-                            p.description.clone().unwrap_or_default(),
-                            p.author.clone().unwrap_or_default(),
-                        )
-                    })
-                    .collect();
-                list.sort_by(|a, b| a.0.cmp(&b.0));
-                list
-            })
-            .unwrap_or_default();
-        let _ = tx
-            .send(crate::plugin::manager::PluginRequest::PluginMenuLoaded {
-                installed,
-                registry,
-            })
-            .await;
-    });
+    if let Some(index) = crate::plugin::updater::cached_index(&trust) {
+        menu.show_index(index);
+    }
+    state.dialogs.replace(menu);
 }
 
 pub fn install_dev_plugin(state: &mut AppState, context: &AppContext) -> bool {

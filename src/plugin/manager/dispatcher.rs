@@ -206,16 +206,17 @@ fn dispatch_popup_update(state: &mut AppState, req: PluginRequest) {
                 qv.plugin = Some(*preview);
             }
         }
-        PluginRequest::PluginMenuLoaded {
-            installed,
-            registry,
-        } => {
-            if let Some(PopupType::PluginMenu(menu)) = state.dialogs.top_mut() {
-                menu.installed = installed;
-                menu.all_registry = registry.clone();
-                menu.registry = registry;
-                menu.installed_loading = false;
-                menu.installed_loading_status = String::new();
+        PluginRequest::RegistryIndexLoaded { index } => {
+            // The manager may be under a dialog it opened (settings, a
+            // confirmation): it still gets the index.
+            let menu = state.dialogs.iter_mut().find_map(|popup| match popup {
+                PopupType::PluginMenu(menu) => Some(menu),
+                _ => None,
+            });
+            match (menu, index) {
+                (Some(menu), Ok(index)) => menu.show_index(index),
+                (Some(menu), Err(error)) => menu.show_index_error(error),
+                (None, _) => {}
             }
         }
         PluginRequest::DevPluginScan { options } => open_dev_plugin_select(state, options),

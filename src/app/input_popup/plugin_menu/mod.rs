@@ -6,19 +6,21 @@ use crossterm::event::{KeyCode, KeyEvent};
 
 pub mod dev;
 pub mod installed;
+pub mod registry;
 pub mod search;
 pub mod settings;
 pub mod toast;
 
+/// The Installed rows from local data, with the update badges of `index`.
 pub fn reload_installed_plugins(
     context: &AppContext,
-    index: &Option<crate::plugin::updater::RegistryIndex>,
+    index: Option<&crate::plugin::updater::RegistryIndex>,
 ) -> Vec<crate::plugin::installed::InstalledPlugin> {
     crate::plugin::installed::installed_rows(
         &crate::plugin::updater::read_lockfile(),
         &context.config.settings.plugins,
         crate::plugin::load_options::effective_secure_mode(&context.config),
-        index.as_ref(),
+        index,
     )
 }
 
@@ -56,11 +58,27 @@ pub fn handle(
             _ => 0,
         };
         menu.cursor_idx = usize::from(menu.active_tab == 2 && settings.active_dev_plugin.is_none());
-        // Auto-enter edit mode when switching to the Search tab
+        // Auto-enter edit mode when switching to the Search tab, which
+        // needs the registry index.
         menu.editing_query = menu.active_tab == 1;
+        if menu.active_tab == 1 {
+            registry::load_for_search(menu, context);
+        }
         menu.dev_results = String::new();
         menu.dev_wizard_step = 0;
         menu.dev_wizard_data.clear();
+        return Ok(None);
+    }
+
+    // Ctrl+R (and `r` on the Installed tab) fetches the registry index
+    // again: update badges and the Search list.
+    let ctrl_r = key.code == KeyCode::Char('r')
+        && key
+            .modifiers
+            .contains(crossterm::event::KeyModifiers::CONTROL);
+    let r = matches!(key.code, KeyCode::Char('r' | 'R')) && menu.active_tab == 0;
+    if menu.active_tab < 2 && (ctrl_r || r) {
+        registry::load_index(menu, context, true);
         return Ok(None);
     }
 
@@ -80,12 +98,7 @@ pub fn handle(
     };
     match menu.active_tab {
         0 => {
-            let message = installed::handle_installed(
-                key,
-                context,
-                &mut menu.cursor_idx,
-                &mut menu.installed,
-            );
+            let message = installed::handle_installed(key, context, menu);
             if let Some(message) = message {
                 state.dialogs.push(message);
             }

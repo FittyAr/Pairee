@@ -115,7 +115,7 @@ fn finish_init_wizard(state: &mut AppState, context: &mut AppContext, menu: &mut
             }
         }
     });
-    menu.installed = super::super::reload_installed_plugins(context, &None);
+    menu.installed = super::super::reload_installed_plugins(context, menu.index.as_ref());
 }
 
 /// Packages the plugin into the registry, commits, and submits with the token answer.
@@ -155,7 +155,7 @@ fn finish_submit_wizard(
         let plugin_name = manifest_name(&plugin_path);
         tokio::spawn(submit_in_background(token, commit_msg, plugin_name, tx));
     });
-    menu.installed = super::super::reload_installed_plugins(context, &None);
+    menu.installed = super::super::reload_installed_plugins(context, menu.index.as_ref());
 }
 
 /// Packages `plugin_path` into the local registry and commits it; the error is localized.

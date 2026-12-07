@@ -28,7 +28,7 @@ pub fn handle_dev(
             context.config.settings.active_dev_plugin = None;
             context.config.save_logging();
             menu.dev_results = t("plugin_dev_stale_deselected");
-            menu.installed = super::reload_installed_plugins(context, &None);
+            menu.installed = super::reload_installed_plugins(context, menu.index.as_ref());
         }
     }
 

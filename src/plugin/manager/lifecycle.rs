@@ -45,6 +45,11 @@ impl PluginManager {
         tracing::info!("PluginManager initialized request channels.");
     }
 
+    /// The request sender, when [`Self::init`] ran.
+    pub fn try_sender() -> Option<mpsc::Sender<PluginRequest>> {
+        PLUGIN_REQ_TX.get().cloned()
+    }
+
     pub fn get_sender() -> mpsc::Sender<PluginRequest> {
         PLUGIN_REQ_TX
             .get()

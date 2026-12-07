@@ -13,17 +13,17 @@ pub(super) fn registry_trust(context: &AppContext) -> crate::plugin::updater::Re
     crate::plugin::updater::RegistryTrust::from_settings(&context.config.settings)
 }
 
+/// Reads the rows again, keeping the update badges of the index shown.
+fn refresh(context: &AppContext, menu: &mut PluginMenuState) {
+    menu.installed = reload_installed_plugins(context, menu.index.as_ref());
+}
+
 /// Flips trust or enabled for the plugin under the cursor (saved and
 /// applied by reloading the plugins) and refreshes the rows.
-fn toggle(
-    context: &mut AppContext,
-    installed: &mut Vec<crate::plugin::installed::InstalledPlugin>,
-    cursor_idx: usize,
-    what: PluginToggle,
-) {
-    if let Some(name) = installed.get(cursor_idx).map(|p| p.name.clone()) {
+fn toggle(context: &mut AppContext, menu: &mut PluginMenuState, what: PluginToggle) {
+    if let Some(name) = menu.installed.get(menu.cursor_idx).map(|p| p.name.clone()) {
         toggles::flip(&mut context.config, &name, what);
-        *installed = reload_installed_plugins(context, &None);
+        refresh(context, menu);
     }
 }
 
@@ -50,7 +50,7 @@ pub fn uninstall(state: &mut AppState, context: &mut AppContext, name: &str) {
         }
     }
     if let Some(menu) = state.dialogs.top_mut_as::<PluginMenuState>() {
-        menu.installed = reload_installed_plugins(context, &None);
+        refresh(context, menu);
         menu.cursor_idx = menu.cursor_idx.min(menu.installed.len().saturating_sub(1));
     }
 }
@@ -59,14 +59,15 @@ pub fn uninstall(state: &mut AppState, context: &mut AppContext, name: &str) {
 pub fn handle_installed(
     key: KeyEvent,
     context: &mut AppContext,
-    cursor_idx: &mut usize,
-    installed: &mut Vec<crate::plugin::installed::InstalledPlugin>,
+    menu: &mut PluginMenuState,
 ) -> Option<PopupType> {
-    if list_key(ListKeys::ARROWS_VIM, key.code, cursor_idx, installed.len()) == ListKey::Moved {
+    let len = menu.installed.len();
+    if list_key(ListKeys::ARROWS_VIM, key.code, &mut menu.cursor_idx, len) == ListKey::Moved {
         return None;
     }
+    let cursor_idx = menu.cursor_idx;
     // A plugin copied by hand has no lockfile entry and no registry source.
-    let manual = installed.get(*cursor_idx).filter(|p| p.manual);
+    let manual = menu.installed.get(cursor_idx).filter(|p| p.manual);
     if let (Some(plugin), KeyCode::Char('p' | 'P' | 'u')) = (manual, key.code) {
         return Some(PopupType::info(t("plugin_manual_no_registry").replacen(
             "{}",
@@ -75,18 +76,14 @@ pub fn handle_installed(
         )));
     }
     match key.code {
-        KeyCode::Char('t') | KeyCode::Char('T') => {
-            toggle(context, installed, *cursor_idx, PluginToggle::Trust)
-        }
-        KeyCode::Char('e') | KeyCode::Char('E') => {
-            toggle(context, installed, *cursor_idx, PluginToggle::Enabled)
-        }
+        KeyCode::Char('t') | KeyCode::Char('T') => toggle(context, menu, PluginToggle::Trust),
+        KeyCode::Char('e') | KeyCode::Char('E') => toggle(context, menu, PluginToggle::Enabled),
         KeyCode::Char('s') | KeyCode::Char('S') => {
             toggles::flip_secure_mode(&mut context.config);
-            *installed = reload_installed_plugins(context, &None);
+            refresh(context, menu);
         }
         KeyCode::Char('p') | KeyCode::Char('P') => {
-            if let Some(name) = installed.get(*cursor_idx).map(|p| &p.name) {
+            if let Some(name) = menu.installed.get(cursor_idx).map(|p| &p.name) {
                 // A corrupt lockfile is left alone (`pairee plugin verify`
                 // reports it).
                 if let Ok(mut lock) = crate::plugin::updater::try_read_lockfile() {
@@ -95,12 +92,11 @@ pub fn handle_installed(
                     }
                     let _ = crate::plugin::updater::write_lockfile(&lock);
                 }
-
-                *installed = reload_installed_plugins(context, &None);
+                refresh(context, menu);
             }
         }
         KeyCode::Char('u') => {
-            if let Some(name) = installed.get(*cursor_idx).map(|p| p.name.clone()) {
+            if let Some(name) = menu.installed.get(cursor_idx).map(|p| p.name.clone()) {
                 let ok = Toast {
                     title: t("plugin_toast_update_title"),
                     msg: t("plugin_toast_update_ok").replace("{}", &name),

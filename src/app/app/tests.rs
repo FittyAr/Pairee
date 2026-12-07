@@ -306,21 +306,22 @@ fn every_plugin_request_that_changes_the_screen_marks_the_ui_dirty() {
     let context = AppContext::new(AppConfig::default());
     let mut state = state();
     state.dialogs.replace(PluginMenuState {
-        installed_loading: true,
+        index_load: crate::app::state::popup::IndexLoad::Loading,
         ..Default::default()
     });
     state.redraw.dirty = false;
+    let index = crate::plugin::updater::registry::parse_index(
+        "[plugins.p]\nname = \"p\"\nversion = \"1\"\n",
+    )
+    .unwrap();
     apply_request(
         &mut state,
         &context,
-        PluginRequest::PluginMenuLoaded {
-            installed: Vec::new(),
-            registry: vec![("p".into(), "1".into(), "d".into(), "a".into())],
-        },
+        PluginRequest::RegistryIndexLoaded { index: Ok(index) },
     );
     assert!(state.needs_redraw(), "the registry arrived");
     let menu = state.dialogs.top_as::<PluginMenuState>().unwrap();
-    assert!(!menu.installed_loading);
+    assert_eq!(menu.index_load, crate::app::state::popup::IndexLoad::Loaded);
     assert_eq!(menu.registry.len(), 1);
 
     for request in [
@@ -373,9 +374,9 @@ fn developer_tool_progress_and_spinners_repaint() {
     process_dev_progress_updates(&mut state);
     assert!(!state.needs_redraw(), "finished: the spinner stopped");
 
-    // The Plugin Manager's own lists loading show a spinner too.
+    // The Plugin Manager's registry index loading shows a spinner too.
     state.dialogs.replace(PluginMenuState {
-        installed_loading: true,
+        index_load: crate::app::state::popup::IndexLoad::Loading,
         ..Default::default()
     });
     state.redraw.dirty = false;

@@ -34,7 +34,7 @@ pub fn handle_select_popup(
             context.config.save_logging();
         }
         if let Some(menu) = state.dialogs.top_mut_as::<PluginMenuState>() {
-            menu.installed = super::reload_installed_plugins(context, &None);
+            menu.installed = super::reload_installed_plugins(context, menu.index.as_ref());
             menu.dev_results = match &context.config.settings.active_dev_plugin {
                 Some(active) => t("plugin_dev_selected").replace("{}", active),
                 None => t("plugin_dev_deselected"),

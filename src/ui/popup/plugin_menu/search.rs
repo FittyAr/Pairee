@@ -1,5 +1,6 @@
 use super::detail::{field_line, pane_block, render_details, row_style, text_style};
-use super::{Pane, wrap_text};
+use super::{Pane, spinner_frame, wrap_text};
+use crate::app::state::popup::IndexLoad;
 use crate::config::localization::t;
 use crate::ui::text_width::fit_to_width;
 use ratatui::{
@@ -48,11 +49,30 @@ impl Columns {
 
 pub fn render_search(f: &mut Frame, pane: &Pane, menu: &crate::app::state::PluginMenuState) {
     let dim_style = Style::default().fg(pane.theme.ui.muted);
-    let list_items = if menu.is_searching {
-        vec![ListItem::new(Line::from(vec![Span::styled(
-            t("plugin_search_searching"),
-            Style::default().fg(pane.theme.ui.warning),
-        )]))]
+    let warning = Style::default().fg(pane.theme.ui.warning);
+    let status =
+        |text: String, style: Style| vec![ListItem::new(Line::from(Span::styled(text, style)))];
+    let loading = menu.is_searching
+        || (menu.all_registry.is_empty()
+            && matches!(menu.index_load, IndexLoad::Loading | IndexLoad::NotLoaded));
+    let failed = match &menu.index_load {
+        IndexLoad::Failed(error) if menu.all_registry.is_empty() => Some(error),
+        _ => None,
+    };
+    let list_items = if loading {
+        status(
+            format!(
+                "  {} {}",
+                spinner_frame(),
+                t("plugin_dev_progress_loading_index")
+            ),
+            warning,
+        )
+    } else if failed.is_some() {
+        status(
+            t("plugin_registry_unavailable"),
+            Style::default().fg(pane.theme.ui.error),
+        )
     } else if menu.registry.is_empty() {
         vec![ListItem::new(Line::from(vec![Span::styled(
             t("plugin_search_no_results"),
@@ -73,11 +93,27 @@ pub fn render_search(f: &mut Frame, pane: &Pane, menu: &crate::app::state::Plugi
     };
     let list_block = pane_block(pane, list_title).border_style(border_style);
     f.render_widget(List::new(list_items).block(list_block), pane.list_area);
-    if !menu.is_searching {
+    if !loading && failed.is_none() {
         register_page(pane, menu.registry.len(), menu.cursor_idx);
     }
 
     // ── Detail panel ─────────────────────────────────────────────────────────
+    if let Some(error) = failed {
+        let width = (pane.detail_area.width as usize).saturating_sub(2);
+        let text = text_style(pane);
+        let mut lines: Vec<Line> = wrap_text(&t("plugin_registry_failed"), width)
+            .into_iter()
+            .map(|line| Line::from(Span::styled(line, text.add_modifier(StyleModifier::BOLD))))
+            .collect();
+        lines.push(Line::from(""));
+        lines.extend(
+            wrap_text(error, width)
+                .into_iter()
+                .map(|line| Line::from(Span::styled(line, text))),
+        );
+        render_details(f, pane, lines);
+        return;
+    }
     let detail_lines = match menu.registry.get(menu.cursor_idx) {
         Some(entry) => entry_details(pane, entry),
         None if menu.registry.is_empty() => {

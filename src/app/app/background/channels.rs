@@ -157,12 +157,13 @@ pub fn process_dev_progress_updates(state: &mut AppState) {
     }
 }
 
-/// `true` while the Plugin Manager on top shows a spinner (its lists are
-/// loading or a Developer Tools operation runs).
+/// `true` while the Plugin Manager on top shows a spinner (the registry
+/// index is loading or a Developer Tools operation runs).
 fn plugin_menu_loading(state: &AppState) -> bool {
     matches!(
         state.dialogs.top(),
-        Some(PopupType::PluginMenu(menu)) if menu.installed_loading || menu.dev_loading
+        Some(PopupType::PluginMenu(menu))
+            if menu.index_load == crate::app::state::popup::IndexLoad::Loading || menu.dev_loading
     )
 }
 

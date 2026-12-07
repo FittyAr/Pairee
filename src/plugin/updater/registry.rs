@@ -5,6 +5,8 @@ use super::report::Report;
 use super::trust::{RegistryTrust, SignatureStatus};
 use super::types::{Blocklist, RegistryIndex};
 use anyhow::Result;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 const REGISTRY_BASE_URL: &str =
     "https://raw.githubusercontent.com/FittyAr/Pairee/plugin-registry/registry";
@@ -89,13 +91,63 @@ async fn check_signature(
     Ok(())
 }
 
-/// The registry index (signature checked).
+/// The registry index (signature checked). A fetched index is also kept
+/// for [`cached_index`].
 pub async fn fetch_index_with(trust: &RegistryTrust, report: &mut Report) -> Result<RegistryIndex> {
     let client = http::client()?;
     let text = fetch_signed(&client, trust, "index.toml", MAX_INDEX_BYTES, report)
         .await?
         .ok_or_else(|| anyhow::anyhow!("Failed to fetch plugin registry: index.toml not found"))?;
-    parse_index(&text)
+    let index = parse_index(&text)?;
+    remember_index(trust, &index);
+    Ok(index)
+}
+
+/// How long [`cached_index`] reuses a fetched registry index.
+pub const INDEX_CACHE_TTL: Duration = Duration::from_secs(15 * 60);
+
+/// Most indexes kept (one per registry key and policy).
+const INDEX_CACHE_ENTRIES: usize = 4;
+
+/// An index [`fetch_index_with`] fetched and verified, with the trust it
+/// was verified under.
+struct CachedIndex {
+    trust: RegistryTrust,
+    fetched: Instant,
+    index: RegistryIndex,
+}
+
+static INDEX_CACHE: Mutex<Vec<CachedIndex>> = Mutex::new(Vec::new());
+
+/// Keeps `index`, fetched and verified with `trust`, for [`cached_index`].
+pub(crate) fn remember_index(trust: &RegistryTrust, index: &RegistryIndex) {
+    let mut cache = INDEX_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    cache.retain(|entry| entry.trust != *trust);
+    if cache.len() >= INDEX_CACHE_ENTRIES {
+        cache.remove(0);
+    }
+    cache.push(CachedIndex {
+        trust: trust.clone(),
+        fetched: Instant::now(),
+        index: index.clone(),
+    });
+}
+
+/// The index fetched with this same `trust` (key, signature policy and
+/// state file) less than [`INDEX_CACHE_TTL`] ago, if any, without any
+/// network access. It only feeds what the Plugin Manager shows (the Search
+/// list and update badges): installing and updating always fetch and verify
+/// the index, the blocklist and the plugin again.
+pub fn cached_index(trust: &RegistryTrust) -> Option<RegistryIndex> {
+    cached_index_within(trust, INDEX_CACHE_TTL)
+}
+
+fn cached_index_within(trust: &RegistryTrust, ttl: Duration) -> Option<RegistryIndex> {
+    let cache = INDEX_CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    cache
+        .iter()
+        .find(|entry| entry.trust == *trust && entry.fetched.elapsed() < ttl)
+        .map(|entry| entry.index.clone())
 }
 
 /// The registry index; signature warnings are only logged.
@@ -140,6 +192,48 @@ fn blocklist_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn trust(key: &str) -> RegistryTrust {
+        RegistryTrust {
+            public_key: key.to_string(),
+            ..RegistryTrust::default()
+        }
+    }
+
+    fn index(version: &str) -> RegistryIndex {
+        parse_index(&format!(
+            "[plugins.demo]\nname = \"demo\"\nversion = \"{version}\"\n"
+        ))
+        .unwrap()
+    }
+
+    /// A fetched index is reused for the same trust only, until it expires,
+    /// and a newer fetch replaces it.
+    #[test]
+    fn the_index_cache_is_per_trust_and_expires() {
+        let (mine, other) = (trust("cache-test-key"), trust("cache-test-other"));
+        assert!(cached_index(&mine).is_none());
+        remember_index(&mine, &index("1.0.0"));
+        assert_eq!(
+            cached_index(&mine).unwrap().plugins["demo"].version,
+            "1.0.0"
+        );
+        assert!(cached_index(&other).is_none(), "another key or policy");
+        let stricter = RegistryTrust {
+            max_age_days: 1,
+            ..mine.clone()
+        };
+        assert!(cached_index(&stricter).is_none());
+        assert!(
+            cached_index_within(&mine, Duration::ZERO).is_none(),
+            "expired"
+        );
+        remember_index(&mine, &index("2.0.0"));
+        assert_eq!(
+            cached_index(&mine).unwrap().plugins["demo"].version,
+            "2.0.0"
+        );
+    }
 
     #[test]
     fn an_unreachable_or_missing_blocklist_in_a_signed_registry_is_an_error() {

@@ -155,13 +155,14 @@ Lists all plugins currently loaded and active in your local Pairee setup.
 * **`[P]` (Pinned):** The plugin version is pinned. It will not be automatically updated when running global batch updates.
 * **`[T]` (Trusted):** The plugin has been granted extended system permissions ("Trust Mode"). Untagged plugins run inside a strict sandbox without network or raw terminal command execution access.
 * **`[-]` (Disabled):** The plugin is installed but not loaded; none of its code or hooks run.
-* **`[▲]` (Update Available):** A newer version is available in the central registry.
+* **`[▲]` (Update Available):** A newer version is available in the central registry. The tab opens at once from what is on disk, without contacting the registry, so this badge shows once the registry has been checked: by opening the Search tab, by pressing `r`, or by a check in the last 15 minutes. The details pane says *Not checked* until then.
 
 ##### Keyboard Shortcuts:
 * **`c` / `C` / `Enter`:** Edit the highlighted plugin's settings: a form with a checkbox or field per setting (Space toggles, Enter saves, Esc cancels; Defaults restores the plugin's defaults). Values are checked against their type and applied at once.
 * **`t` / `T`:** Toggle trust configuration status for the highlighted plugin.
 * **`e` / `E`:** Enable or disable the highlighted plugin.
 * **`s` / `S`:** Turn the global Secure Mode on or off for all plugins.
+* **`r` / `R` / `Ctrl+R`:** Check the registry now for updates (fetches its index again).
 
 Trust, enable and Secure Mode changes are saved and applied at once: Pairee reloads its plugins with the new settings. If `config.toml` cannot be read, plugins run in Secure Mode until it is fixed. Registry downloads are checked against the registry's minisign signatures: a file without a valid signature, or an index older than 30 days, is refused (`[security] registry_require_signature` and `registry_max_age_days` in `config.toml`).
 * **`p` / `P`:** Toggle version pinning in `plugins.lock`.
@@ -172,9 +173,10 @@ Trust, enable and Secure Mode changes are saved and applied at once: Pairee relo
 ---
 
 #### Tab 2: Search Registry
-Search and install new plugins directly from the official online Pairee registry branch repository.
+Search and install new plugins directly from the official online Pairee registry branch repository. The registry index is downloaded (and its signature checked) when this tab is first opened, and reused for 15 minutes; installing and updating always download and check it again.
 
 ##### Keyboard Shortcuts:
+* **`Ctrl+R`:** Download the registry index again (also after an error).
 * **`/`:** Activate search query editing mode (the search block borders will highlight yellow to indicate you can type).
 * **`Characters` / `Backspace`:** Modify the search input string.
 * **`Enter`:** Submit query, query remote index file, and return focus to the results list.
