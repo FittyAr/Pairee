@@ -1,6 +1,7 @@
 use super::super::DEV_OPT_COUNT;
 use super::super::progress::dev_op_running;
 use crate::app::context::AppContext;
+use crate::app::list_nav::{wrap_next, wrap_prev};
 use crate::app::state::{AppState, PluginMenuState};
 use crate::config::localization::t;
 use crossterm::event::{KeyCode, KeyEvent};
@@ -13,25 +14,14 @@ pub fn handle_navigation_or_enter(
     panels: (&std::path::Path, &std::path::Path),
 ) {
     match key.code {
+        // Every row is a stop, the dimmed "new plugin" one too (Enter there
+        // says why it is off): skipping it put the cursor one row further
+        // than the keys suggest, onto a tool that runs.
         KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('K') => {
-            let has_active = context.config.settings.active_dev_plugin.is_some();
-            if menu.cursor_idx == 0 {
-                menu.cursor_idx = DEV_OPT_COUNT - 1;
-            } else if has_active && menu.cursor_idx == 2 {
-                menu.cursor_idx = 0;
-            } else {
-                menu.cursor_idx -= 1;
-            }
+            menu.cursor_idx = wrap_prev(menu.cursor_idx.min(DEV_OPT_COUNT - 1), DEV_OPT_COUNT);
         }
         KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('J') => {
-            let has_active = context.config.settings.active_dev_plugin.is_some();
-            if menu.cursor_idx >= DEV_OPT_COUNT - 1 {
-                menu.cursor_idx = 0;
-            } else if has_active && menu.cursor_idx == 0 {
-                menu.cursor_idx = 2;
-            } else {
-                menu.cursor_idx += 1;
-            }
+            menu.cursor_idx = wrap_next(menu.cursor_idx.min(DEV_OPT_COUNT - 1), DEV_OPT_COUNT);
         }
         KeyCode::Backspace | KeyCode::Delete | KeyCode::Char('d') | KeyCode::Char('D') => {
             if menu.cursor_idx == 0 && context.config.settings.active_dev_plugin.is_some() {
@@ -105,5 +95,37 @@ pub fn handle_navigation_or_enter(
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::AppConfig;
+    use crossterm::event::KeyModifiers;
+
+    #[test]
+    fn the_arrows_stop_on_the_dimmed_new_plugin_row() {
+        let mut context = AppContext::new(AppConfig::default());
+        context.config.settings.active_dev_plugin = Some("demo".into());
+        let mut state = AppState::new(".".into(), ".".into());
+        let mut menu = PluginMenuState::default();
+        let here = std::path::Path::new(".");
+        let mut press = |code, menu: &mut PluginMenuState| {
+            let key = KeyEvent::new(code, KeyModifiers::NONE);
+            handle_navigation_or_enter(key, &mut state, &mut context, menu, (here, here));
+        };
+        press(KeyCode::Down, &mut menu);
+        assert_eq!(menu.cursor_idx, 1, "not straight to Lint");
+        press(KeyCode::Down, &mut menu);
+        press(KeyCode::Up, &mut menu);
+        assert_eq!(menu.cursor_idx, 1);
+        press(KeyCode::Up, &mut menu);
+        press(KeyCode::Up, &mut menu);
+        assert_eq!(menu.cursor_idx, DEV_OPT_COUNT - 1, "wraps");
+        // Enter on the dimmed row says why it is off and starts nothing.
+        menu.cursor_idx = 1;
+        press(KeyCode::Enter, &mut menu);
+        assert_eq!(menu.dev_results, t("plugin_dev_desc_init_disabled"));
     }
 }

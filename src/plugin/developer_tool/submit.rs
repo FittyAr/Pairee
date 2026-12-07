@@ -110,7 +110,10 @@ fn push_to_fork(temp_dir: &std::path::Path, username: &str, token: &str) -> anyh
     remote.push(&[PUSH_REFSPEC], Some(&mut push_options))?;
     let rejected = rejected.take();
     if !rejected.is_empty() {
-        anyhow::bail!("GitHub rejected the push: {}", rejected.join("; "));
+        anyhow::bail!(
+            "{}",
+            t("plugin_dev_err_push_rejected").replacen("{}", &rejected.join("; "), 1)
+        );
     }
     Ok(())
 }

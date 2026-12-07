@@ -177,8 +177,14 @@ fn update_index(index_path: &Path, manifest: &PluginManifest) -> anyhow::Result<
         // An unreadable index is an error: an empty one would drop every
         // other plugin from the registry in the next commit.
         let content = std::fs::read_to_string(index_path)?;
-        toml::from_str::<RegistryIndex>(&content)
-            .map_err(|e| anyhow::anyhow!("{} is not a valid index: {e}", index_path.display()))?
+        toml::from_str::<RegistryIndex>(&content).map_err(|e| {
+            anyhow::anyhow!(
+                "{}",
+                t("plugin_dev_err_bad_index")
+                    .replacen("{}", &index_path.display().to_string(), 1)
+                    .replacen("{}", &e.to_string(), 1)
+            )
+        })?
     } else {
         std::fs::create_dir_all(index_path.parent().unwrap())?;
         empty()

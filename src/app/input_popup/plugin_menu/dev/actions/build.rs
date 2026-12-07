@@ -100,7 +100,7 @@ pub fn handle_option_package(
                         developer_tool::progress_finish(
                             Some(tx),
                             None,
-                            Some(format!("✗ Failed: {:?}", e)),
+                            Some(t("plugin_dev_failed").replacen("{}", &format!("{e:#}"), 1)),
                         );
                     }
                 }

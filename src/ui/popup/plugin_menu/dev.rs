@@ -114,6 +114,9 @@ fn option_items(
         } else {
             t(label_key)
         };
+        // A row wider than the list ends in "…" instead of a silent cut.
+        let room = usize::from(pane.list_area.width.saturating_sub(2));
+        let label = crate::ui::text_width::truncate_to_width(&label, room);
         list_items.push(ListItem::new(Line::from(vec![Span::styled(label, style)])));
     }
     list_items
