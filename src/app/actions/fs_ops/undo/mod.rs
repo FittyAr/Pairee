@@ -28,7 +28,7 @@ pub fn request(state: &mut AppState, direction: Direction) -> bool {
         state.dialogs.replace(PopupType::info(t(key)));
         return true;
     };
-    let label = entry.label();
+    let label = entry.label_for(direction);
     let Some(inverse) = entry.inverse() else {
         state.journal.take(direction);
         let message = t("journal_not_undoable").replacen("{}", &label, 1);
@@ -63,7 +63,7 @@ pub fn confirm(state: &mut AppState, context: &AppContext, direction: Direction)
     match checked.runnable {
         Some(runnable) => run::run(state, context, direction, runnable),
         None => {
-            let message = summary::nothing_left(&entry.label(), &checked.skipped);
+            let message = summary::nothing_left(&entry.label_for(direction), &checked.skipped);
             state.dialogs.replace(PopupType::error(message));
         }
     }

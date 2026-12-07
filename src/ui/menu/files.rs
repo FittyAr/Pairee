@@ -71,7 +71,7 @@ pub fn journal_label(journal: &Journal, direction: Direction) -> String {
         Direction::Redo => ("menu_redo", "menu_redo_op"),
     };
     match journal.peek(direction) {
-        Some(entry) => t(with_op).replacen("{}", &entry.label(), 1),
+        Some(entry) => t(with_op).replacen("{}", &entry.label_for(direction), 1),
         None => t(plain),
     }
 }

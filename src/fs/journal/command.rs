@@ -5,6 +5,7 @@
 //! undoes it, which is itself an ordinary command (so redo is the inverse of
 //! an applied undo).
 
+use super::history::Direction;
 use crate::config::localization::t;
 use crate::fs::LinkKind;
 use crate::fs::multi_rename::Step;
@@ -273,6 +274,17 @@ impl FsCommand {
             _ => t("journal_items").replacen("{}", &self.count().to_string(), 1),
         };
         format!("{} {}", self.verb(), subject)
+    }
+
+    /// The operation an undo or redo of this entry names: undo names the
+    /// entry ("Undo: Send to trash «a»"). The redo stack keeps what the undo
+    /// did (restoring «a»), so redo names its inverse, the operation it does
+    /// again ("Redo: Send to trash «a»").
+    pub fn label_for(&self, direction: Direction) -> String {
+        match direction {
+            Direction::Undo => self.label(),
+            Direction::Redo => self.inverse().unwrap_or_else(|| self.clone()).label(),
+        }
     }
 }
 

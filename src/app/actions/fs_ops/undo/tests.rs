@@ -91,6 +91,17 @@ fn make_folder_is_undone_and_redone_from_the_dialog() {
     confirm(&mut state, &mut context, Direction::Undo);
     assert!(!made.exists());
     assert!(state.journal.peek(Direction::Redo).is_some());
+    // Redo names the operation it does again, not the undo it reverses.
+    let label = crate::ui::menu::files::journal_label(&state.journal, Direction::Redo);
+    let mkdir = t("journal_verb_mkdir");
+    assert!(label.contains(&mkdir), "{label}");
+    assert!(!label.contains(&t("journal_verb_rmdir")), "{label}");
+    request(&mut state, Direction::Redo);
+    let Some(PopupType::ConfirmUndo(ConfirmUndo { lines, .. })) = state.dialogs.top() else {
+        panic!("{:?}", state.dialogs.top());
+    };
+    assert!(lines[0].contains(&mkdir), "{lines:?}");
+    press(&mut state, &mut context, KeyCode::Esc);
 
     confirm(&mut state, &mut context, Direction::Redo);
     assert!(made.is_dir());
