@@ -4,6 +4,7 @@ use crate::config::localization::t;
 use crate::ui::popup::centered_rect_in;
 use crate::ui::popup::kit::{ListPopup, Scroll};
 use crate::ui::popup::view::{DialogView, ViewCtx};
+use crate::ui::scrollbar::ScrollTargetId;
 use crate::ui::text_width::pad_to_width;
 use ratatui::{Frame, style::Style};
 
@@ -38,9 +39,9 @@ impl DialogView for CompareFoldersResult {
             header: Vec::new(),
             rows,
             cursor: *cursor_idx,
-            scroll: Scroll::HalfPage,
+            scroll: Scroll::Centered,
             hint: Some(t("compare_results_hint")),
-            scrollbar: None,
+            scrollbar: Some((cx.scrollbar(), ScrollTargetId::CompareResults)),
         }
         .render(f, theme);
     }

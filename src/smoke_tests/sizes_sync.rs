@@ -106,3 +106,51 @@ fn sync_left_to_right_applies_the_plan() {
         "left to right keeps extras"
     );
 }
+
+/// The results list shows `name` as a compare row (`name | status`); the
+/// right panel behind the dialog may show the bare name.
+fn compare_row_shown(h: &Harness, name: &str) -> bool {
+    h.screen_text()
+        .lines()
+        .any(|line| line.contains(name) && line.contains(" | "))
+}
+
+fn compare_cursor(h: &Harness) -> usize {
+    match h.state.dialogs.top() {
+        Some(PopupType::CompareFoldersResult(result)) => result.cursor_idx,
+        other => panic!("compare result expected, got {other:?}"),
+    }
+}
+
+#[test]
+fn compare_results_can_be_walked_past_the_first_screen() {
+    let mut h = Harness::builder().size(100, 24).build();
+    for i in 0..40 {
+        h.write(&format!("work/left/file{i:02}.txt"), "x");
+    }
+    h.write("work/right/zz_only_right.txt", "x");
+    h.reread().keys("@compare_folder");
+    h.wait_until("compare result", |h| {
+        matches!(
+            h.state.dialogs.top(),
+            Some(PopupType::CompareFoldersResult(_))
+        )
+    });
+    assert!(!compare_row_shown(&h, "zz_only_right.txt"));
+    h.keys("Down Down");
+    assert_eq!(compare_cursor(&h), 2);
+    h.keys("PageDown");
+    assert_eq!(compare_cursor(&h), 12);
+    // The last entry, not in the first screen, comes into view.
+    h.keys("End");
+    assert_eq!(compare_cursor(&h), 40);
+    assert!(compare_row_shown(&h, "zz_only_right.txt"));
+    h.keys("Home");
+    assert_eq!(compare_cursor(&h), 0);
+    assert!(!compare_row_shown(&h, "zz_only_right.txt"));
+    // The mouse wheel over the list moves through it too.
+    h.render().wheel(50, 12, true);
+    assert!(compare_cursor(&h) > 0);
+    h.keys("Esc");
+    assert!(h.state.dialogs.is_empty());
+}

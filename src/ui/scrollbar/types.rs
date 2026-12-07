@@ -29,6 +29,7 @@ pub enum ScrollTargetId {
     TransferLog,
     PluginSelect,
     MultiRenamePreview,
+    CompareResults,
 }
 
 /// Geometry + identity for one scrollbar painted last frame.

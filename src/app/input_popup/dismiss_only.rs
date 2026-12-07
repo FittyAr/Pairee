@@ -1,5 +1,5 @@
 use crate::app::context::AppContext;
-use crate::app::list_nav::{ScrollKeys, scroll_key};
+use crate::app::list_nav::{ListKey, ListKeys, ScrollKeys, list_key, scroll_key};
 use crate::app::state::popup::{
     CompareFoldersResult, Dialog, DialogScroll, ErrorMessage, InfoMessage, InfoPanel, KeyHandler,
     KeyOutcome, QuickViewDialog,
@@ -19,6 +19,24 @@ pub fn handle(state: &mut AppState, key: KeyEvent, _context: &mut AppContext) ->
         state.dialogs.clear();
     }
     Ok(None)
+}
+
+/// Keys of the Compare folders results: the list keys (arrows, PgUp / PgDn,
+/// Home / End) move the cursor through the differences, Esc / Enter close.
+fn handle_compare_results(
+    state: &mut AppState,
+    key: KeyEvent,
+    context: &mut AppContext,
+) -> KeyOutcome {
+    let Some(PopupType::CompareFoldersResult(result)) = state.dialogs.top_mut() else {
+        return Err(());
+    };
+    let len = result.diff.len();
+    match list_key(ListKeys::FULL, key.code, &mut result.cursor_idx, len) {
+        ListKey::Moved => Ok(None),
+        ListKey::Activate(_) | ListKey::Close => handle(state, key, context),
+        ListKey::Other => Err(()),
+    }
 }
 
 /// Keys of the quick view: Esc closes it, PgUp / PgDn scroll it.
@@ -93,10 +111,15 @@ message_dialog!(ErrorMessage: resizable false, InfoMessage: resizable false, Inf
 
 impl Dialog for CompareFoldersResult {
     fn key_handler(&self) -> KeyHandler {
-        handle
+        handle_compare_results
     }
     fn resizable(&self) -> bool {
         true
+    }
+    fn scroll_mut(&mut self, id: ScrollTargetId) -> Option<DialogScroll<'_>> {
+        let len = self.diff.len();
+        (id == ScrollTargetId::CompareResults)
+            .then_some(DialogScroll::Cursor(&mut self.cursor_idx, len))
     }
 }
 
