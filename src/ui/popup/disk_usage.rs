@@ -47,7 +47,7 @@ impl DialogView for DiskUsage {
     }
 }
 
-/// `"  12.0 MB  45.3% [█████░░░░░] name/"`.
+/// `"  12.0 MiB  45.3% [█████░░░░░] name/"`.
 fn row_text(node: &DuNode, total: u64) -> String {
     let percent = node.percent_of(total);
     let filled = ((percent / 100.0) * BAR_WIDTH as f64).round() as usize;

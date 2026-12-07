@@ -65,10 +65,10 @@ fn key(state: &mut AppState, context: &mut AppContext, code: KeyCode) {
 fn panel_size_column_shows_computed_folder_size() {
     let dir = tree();
     let (context, mut state) = app(dir.path());
-    assert!(!screen(&context, &state).contains("2.9 KB"));
+    assert!(!screen(&context, &state).contains("2.9 KiB"));
     folder_size::calculate(&mut state);
     state.poll_panel_listings();
-    assert!(screen(&context, &state).contains("2.9 KB"));
+    assert!(screen(&context, &state).contains("2.9 KiB"));
 }
 
 #[test]

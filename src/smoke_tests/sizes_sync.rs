@@ -19,7 +19,7 @@ fn folder_sizes_in_the_panel() {
     let media = h.left().join("media");
     let size = h.state.get_active_panel().dir_sizes.get(&media).cloned();
     assert!(size.is_some(), "size computed");
-    h.assert_screen("2.9 KB");
+    h.assert_screen("2.9 KiB");
 }
 
 #[test]

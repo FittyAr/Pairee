@@ -1,5 +1,6 @@
 use crate::app::state::{AppState, TreeNode};
 use crate::config::localization::t;
+use crate::ui::panel::helpers::format_file_size;
 use std::path::Path;
 use unicode_width::UnicodeWidthStr;
 
@@ -30,16 +31,7 @@ pub fn build_info_panel_lines(state: &AppState) -> Vec<String> {
                 t("info_panel_bytes").replacen("{}", &entry.size.to_string(), 1),
             ));
             if entry.size >= 1024 {
-                lines.push(continuation(format!(
-                    "{:.2} KB",
-                    entry.size as f64 / 1024.0
-                )));
-            }
-            if entry.size >= 1024 * 1024 {
-                lines.push(continuation(format!(
-                    "{:.2} MB",
-                    entry.size as f64 / (1024.0 * 1024.0)
-                )));
+                lines.push(continuation(format_file_size(entry.size)));
             }
         }
 
@@ -61,10 +53,7 @@ pub fn build_info_panel_lines(state: &AppState) -> Vec<String> {
     let (total_files, total_dirs, total_size) = panel.entry_totals();
     lines.push(row(FILES, total_files.to_string()));
     lines.push(row(FOLDERS, total_dirs.to_string()));
-    lines.push(row(
-        TOTAL,
-        format!("{:.2} MB", total_size as f64 / (1024.0 * 1024.0)),
-    ));
+    lines.push(row(TOTAL, format_file_size(total_size)));
     lines.push(String::new());
     lines.push(t("info_panel_close"));
     lines
@@ -165,5 +154,34 @@ mod tests {
             .unwrap();
         assert_eq!(dir.find(" : "), total.find(" : "), "colons line up");
         assert_eq!(lines.last().unwrap(), &t("info_panel_close"));
+    }
+
+    #[test]
+    fn sizes_use_the_units_of_the_panel() {
+        let mut state = AppState::new(PathBuf::from("."), PathBuf::from("."));
+        let entry = |name: &str, size| crate::fs::entry::FileEntry {
+            name: name.into(),
+            path: PathBuf::from(name),
+            size,
+            ..Default::default()
+        };
+        let panel = state.get_active_panel_mut();
+        panel.entries = vec![entry("small", 48)];
+        panel.cursor_index = 0;
+        let lines = build_info_panel_lines(&state);
+        let total = lines
+            .iter()
+            .find(|l| l.contains(&t("info_panel_total")))
+            .unwrap();
+        assert!(total.ends_with(" : 48 B"), "{total}");
+
+        let panel = state.get_active_panel_mut();
+        panel.entries = vec![entry("big", 3 * 1_048_576)];
+        let lines = build_info_panel_lines(&state);
+        assert!(lines.iter().any(|l| l.ends_with(" : 3.0 MiB")), "{lines:?}");
+        assert!(
+            !lines.iter().any(|l| l.contains("KB") || l.contains(" MB")),
+            "{lines:?}"
+        );
     }
 }

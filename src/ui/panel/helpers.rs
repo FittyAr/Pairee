@@ -157,15 +157,25 @@ pub(crate) fn entry_display_name_truncated(
     truncate_to_width(&entry_display_name(name, is_dir, git_status), max_width)
 }
 
+/// A size in binary units (KiB, MiB, GiB...), the units Pairee shows
+/// everywhere (the viewer, the transfers): one decimal below 100 and none
+/// above, so a size column never needs more than 8 cells (`1023 KiB`).
 pub(crate) fn format_file_size(size: u64) -> String {
+    const UNITS: [&str; 6] = ["KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
     if size < 1024 {
-        format!("{} B", size)
-    } else if size < 1024 * 1024 {
-        format!("{:.1} KB", size as f64 / 1024.0)
-    } else if size < 1024 * 1024 * 1024 {
-        format!("{:.1} MB", size as f64 / (1024.0 * 1024.0))
+        return format!("{size} B");
+    }
+    let mut value = size as f64 / 1024.0;
+    let mut unit = 0;
+    while value >= 1024.0 && unit + 1 < UNITS.len() {
+        value /= 1024.0;
+        unit += 1;
+    }
+    // 99.96 would round up to "100.0": compare the rounded value.
+    if value < 99.95 {
+        format!("{value:.1} {}", UNITS[unit])
     } else {
-        format!("{:.1} GB", size as f64 / (1024.0 * 1024.0 * 1024.0))
+        format!("{value:.0} {}", UNITS[unit])
     }
 }
 
@@ -218,6 +228,23 @@ pub(crate) fn free_space_text(free: Option<u64>) -> String {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn sizes_are_in_binary_units_within_eight_cells() {
+        assert_eq!(format_file_size(48), "48 B");
+        assert_eq!(format_file_size(1023), "1023 B");
+        assert_eq!(format_file_size(1536), "1.5 KiB");
+        assert_eq!(format_file_size(3_000), "2.9 KiB");
+        assert_eq!(format_file_size(1_048_575), "1024 KiB");
+        assert_eq!(format_file_size(5 * 1_048_576), "5.0 MiB");
+        assert_eq!(format_file_size(300 * 1_048_576), "300 MiB");
+        assert_eq!(format_file_size(3 << 30), "3.0 GiB");
+        assert_eq!(format_file_size(u64::MAX), "16.0 EiB");
+        assert_eq!(format_file_size(102_399), "100 KiB", "not 100.0 KiB");
+        for exp in 0..64 {
+            assert!(format_file_size((1u64 << exp) - 1).len() <= 8);
+        }
+    }
 
     #[test]
     fn test_build_panel_title_git() {
