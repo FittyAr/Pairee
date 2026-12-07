@@ -233,8 +233,10 @@ impl<'a> CopyJob<'a> {
 
     /// Whether a failed transfer of `src` failed at its destination:
     /// errors only writing can give (a file where a folder of the path
-    /// should be, a full or read-only volume...), or a refusal or a missing
-    /// path while the local source still opens (it was read fine).
+    /// should be, a full or read-only volume...), a missing path while the
+    /// source is still there (Windows reports a destination below a file as
+    /// "path not found", not "not a directory"), or a refusal while the
+    /// local source still opens (it was read fine).
     fn destination_failed(&self, src: &Path, transfer: &TransferOutcome) -> bool {
         use std::io::ErrorKind as K;
         match transfer.kind {
@@ -249,9 +251,8 @@ impl<'a> CopyJob<'a> {
                 | K::FileTooLarge
                 | K::InvalidFilename,
             ) => true,
-            _ if transfer.denied || transfer.kind == Some(K::NotFound) => {
-                self.fs.local && std::fs::File::open(src).is_ok()
-            }
+            Some(K::NotFound) => self.fs.src.stat(src).is_ok(),
+            _ if transfer.denied => self.fs.local && std::fs::File::open(src).is_ok(),
             _ => false,
         }
     }

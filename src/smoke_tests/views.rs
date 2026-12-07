@@ -94,7 +94,7 @@ fn the_copy_dialog_tree_can_pick_a_folder_above_the_destination() {
         .expect("back in the copy dialog");
     assert_eq!(
         prompt.input.text(),
-        h.root().join("work/other").to_string_lossy()
+        h.root().join("work").join("other").to_string_lossy()
     );
 }
 

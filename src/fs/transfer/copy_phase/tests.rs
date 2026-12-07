@@ -469,3 +469,74 @@ async fn copied_folders_keep_their_times() {
         );
     }
 }
+
+/// A destination as Windows sees a path below a file: every lookup and
+/// creation under `self.0` fails with "path not found" (`ERROR_PATH_NOT_FOUND`,
+/// os error 3), not "not a directory".
+#[derive(Debug)]
+struct PathNotFoundBelow(PathBuf);
+
+impl PathNotFoundBelow {
+    fn check(&self, path: &Path) -> std::io::Result<()> {
+        if path.starts_with(&self.0) {
+            return Err(std::io::ErrorKind::NotFound.into());
+        }
+        Ok(())
+    }
+}
+
+impl Vfs for PathNotFoundBelow {
+    fn capabilities(&self) -> crate::fs::vfs::Capabilities {
+        LocalVfs.capabilities()
+    }
+    fn list(&self, dir: &Path) -> std::io::Result<Vec<crate::fs::vfs::VfsEntry>> {
+        self.check(dir)?;
+        LocalVfs.list(dir)
+    }
+    fn stat(&self, path: &Path) -> std::io::Result<crate::fs::vfs::VfsEntry> {
+        self.check(path)?;
+        LocalVfs.stat(path)
+    }
+    fn create_file(&self, path: &Path) -> std::io::Result<Box<dyn std::io::Write + Send>> {
+        self.check(path)?;
+        LocalVfs.create_file(path)
+    }
+    fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        self.check(to)?;
+        LocalVfs.replace(from, to)
+    }
+    fn remove_file(&self, path: &Path) -> std::io::Result<()> {
+        LocalVfs.remove_file(path)
+    }
+}
+
+/// "Path not found" while writing, with the source still there, is the
+/// destination's failure on every system (Windows says it for a
+/// destination below a file), for local and stream copies alike.
+#[tokio::test]
+async fn a_missing_destination_path_names_the_destination() {
+    for endpoints in [Endpoints::local(), stream_endpoints()] {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("a.txt");
+        std::fs::write(&src, b"a").unwrap();
+        let file = dir.path().join("conf.txt");
+        std::fs::write(&file, b"not a folder").unwrap();
+        let below = file.join("sub");
+        let endpoints = Endpoints {
+            dst: Arc::new(PathNotFoundBelow(file.clone())),
+            same_fs: false,
+            ..endpoints
+        };
+        let results = run_with(
+            endpoints,
+            TransferOperation::Copy,
+            std::slice::from_ref(&src),
+            &below,
+            TransferOptions::default(),
+        )
+        .await;
+        let failed = &results.failed_files[0];
+        assert!(failed.at_destination, "{failed:?}");
+        assert_eq!(failed.refused_path(), failed.dst);
+    }
+}
