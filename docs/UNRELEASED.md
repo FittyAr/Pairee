@@ -27,3 +27,4 @@
 - Print file (Alt+F5, Files menu): prints the selected files, or the one under the cursor, with `lp` or `lpr` (macOS and Linux) or the program registered to print them (Windows), and always says what happened: sent, the print command's error, or that no print command is installed. It did nothing before.
 - Git panel › Log › create tag (`t`): the prompt names the selected commit (`Enter tag name for commit '81797c4':`) instead of a literal `'{}'`.
 - Git panel: the "Confirm Git Action" dialog wraps its message and grows to fit it, so the warnings at the end of long confirmations (abort merge, reset, discard, delete branch, rebase...) are no longer cut off.
+- Git panel and Transfer Engine: the key help at the bottom wraps onto more lines instead of being cut, so the Git *Status* tab shows `[f] Fetch  [l] Pull  [u] Push` and the Transfer Engine shows `[Esc] Minimize`.

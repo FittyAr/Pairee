@@ -33,6 +33,9 @@ const TABS: [(&str, &str, &str); 5] = [
     ("git_tab_tags", "git_tags_empty", "git_hint_tags"),
 ];
 
+/// Rows the key help may take at the bottom of the panel.
+const MAX_HINT_ROWS: usize = 4;
+
 fn tab_keys(tab: usize) -> (&'static str, &'static str, &'static str) {
     TABS[tab.min(TABS.len() - 1)]
 }
@@ -54,13 +57,19 @@ impl DialogView for GitPanelState {
         let inner = block.inner(area);
         f.render_widget(block, area);
 
+        // The key help wraps between its entries, so no key is cut off.
+        let hints: Vec<Line> =
+            crate::ui::wrap::wrap_key_hints(&t(tab_keys(panel.active_tab).2), inner.width.into())
+                .into_iter()
+                .map(|hint| Line::from(Span::styled(hint, Style::default().fg(theme.ui.warning))))
+                .collect();
         let chunks = Layout::default()
             .direction(Direction::Vertical)
             .constraints([
-                Constraint::Length(3), // tab header
-                Constraint::Length(1), // separator
-                Constraint::Min(3),    // content
-                Constraint::Length(1), // hint bar
+                Constraint::Length(3),                                     // tab header
+                Constraint::Length(1),                                     // separator
+                Constraint::Min(3),                                        // content
+                Constraint::Length(hints.len().min(MAX_HINT_ROWS) as u16), // hint bar
             ])
             .split(inner);
 
@@ -73,13 +82,7 @@ impl DialogView for GitPanelState {
             chunks[1],
         );
         render_content(f, chunks[2], panel, loading, theme, scrollbar);
-        f.render_widget(
-            Paragraph::new(Span::styled(
-                t(tab_keys(panel.active_tab).2),
-                Style::default().fg(theme.ui.warning),
-            )),
-            chunks[3],
-        );
+        f.render_widget(Paragraph::new(hints), chunks[3]);
     }
 }
 
@@ -223,4 +226,27 @@ fn render_content(
             id: ScrollTargetId::GitList,
         },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_harness::Harness;
+
+    #[test]
+    fn the_key_help_of_every_tab_is_shown_whole() {
+        let mut h = Harness::builder().size(150, 44).build();
+        for tab in 0..TABS.len() {
+            let repo = h.root().to_path_buf();
+            h.state.dialogs.push(GitPanelState::empty(&repo, tab, 0));
+            let screen = h.screen_text();
+            for entry in t(tab_keys(tab).2).split("  ") {
+                assert!(
+                    screen.contains(entry.trim()),
+                    "{entry:?} missing:\n{screen}"
+                );
+            }
+            h.state.dialogs.pop();
+        }
+    }
 }

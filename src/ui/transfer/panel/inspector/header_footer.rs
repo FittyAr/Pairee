@@ -84,12 +84,23 @@ pub(crate) fn render_header(
     );
 }
 
+/// The key help of the inspector, wrapped between its entries to `width`
+/// columns of the footer box (borders included) with a space each side.
+pub(crate) fn footer_lines(width: u16) -> Vec<String> {
+    crate::ui::wrap::wrap_key_hints(&t("transfer_footer_keys"), width.saturating_sub(4).into())
+        .into_iter()
+        .map(|line| format!(" {line} "))
+        .collect()
+}
+
 pub(crate) fn render_footer(
     f: &mut Frame,
     area: Rect,
+    lines: Vec<String>,
     theme: &crate::ui::resolved_theme::ResolvedTheme,
 ) {
-    let p = Paragraph::new(t("transfer_footer_keys"))
+    let lines: Vec<ratatui::text::Line> = lines.into_iter().map(Into::into).collect();
+    let p = Paragraph::new(lines)
         .block(
             ratatui::widgets::Block::default()
                 .borders(ratatui::widgets::Borders::ALL)

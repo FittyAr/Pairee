@@ -271,3 +271,17 @@ fn summarized_paths_keep_the_folder_and_the_name() {
     assert_eq!(summarize_path(&path), format!("..{sep}folder{sep}file.txt"));
     assert_eq!(summarize_path(std::path::Path::new("file.txt")), "file.txt");
 }
+
+#[test]
+fn the_inspector_footer_shows_every_key() {
+    let mut h = Harness::builder().size(150, 44).build();
+    let job = running(&h, 0, 1);
+    queue(&mut h, vec![job], TransferViewMode::Expanded);
+    let screen = h.screen_text();
+    for entry in t("transfer_footer_keys").split("  ") {
+        assert!(
+            screen.contains(entry.trim()),
+            "{entry:?} missing:\n{screen}"
+        );
+    }
+}

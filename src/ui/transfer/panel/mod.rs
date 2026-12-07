@@ -9,6 +9,9 @@ use crate::config::localization::t;
 use crate::fs::transfer::job::TransferJob;
 use crate::ui::popup::centered_rect_in;
 
+/// Rows the key help may take in the inspector footer.
+const MAX_FOOTER_ROWS: usize = 3;
+
 mod file_list;
 mod inspector;
 mod jobs;
@@ -108,13 +111,15 @@ fn render_inspector(
     let inner_inspector = inspector_block.inner(inspector_area);
     f.render_widget(inspector_block, inspector_area);
 
+    let footer = inspector::footer_lines(inner_inspector.width);
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(4), // Cabecera
             Constraint::Length(3), // Pestañas
             Constraint::Min(5),    // Contenido
-            Constraint::Length(3), // Footer (Acciones)
+            // Footer (actions): its key help wraps, so no key is cut off.
+            Constraint::Length(footer.len().min(MAX_FOOTER_ROWS) as u16 + 2),
         ])
         .split(inner_inspector);
 
@@ -154,7 +159,7 @@ fn render_inspector(
     }
 
     // Footer
-    inspector::render_footer(f, chunks[3], theme);
+    inspector::render_footer(f, chunks[3], footer, theme);
 }
 
 pub fn summarize_path(path: &std::path::Path) -> String {

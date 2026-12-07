@@ -1,6 +1,7 @@
 //! Word wrapping by display width (help, release notes, About box, plugin
 //! manager details). The only wrapping helper in the UI: [`wrap_lines`] keeps
-//! span styles, [`wrap_text`] is the plain-text form.
+//! span styles, [`wrap_text`] is the plain-text form and [`wrap_key_hints`]
+//! wraps the key help at the bottom of a dialog.
 
 use crate::ui::text_width::{display_width, split_at_column};
 use ratatui::style::Style;
@@ -37,6 +38,37 @@ pub fn wrap_text(text: &str, width: usize) -> Vec<String> {
         .into_iter()
         .map(|line| line.spans.iter().map(|s| s.content.as_ref()).collect())
         .collect()
+}
+
+/// Wraps a key help line such as `[p] Pause  [s] Skip  [Esc] Close` at
+/// `width` display columns, breaking only between its entries (separated
+/// by two spaces) so a key never parts from its label. An entry wider than
+/// a line is wrapped by words.
+pub fn wrap_key_hints(text: &str, width: usize) -> Vec<String> {
+    const GAP: &str = "  ";
+    let width = width.max(1);
+    let mut lines = Vec::new();
+    let mut current = String::new();
+    for entry in text.split(GAP).map(str::trim).filter(|e| !e.is_empty()) {
+        let gap = if current.is_empty() { 0 } else { GAP.len() };
+        if !current.is_empty() && display_width(&current) + gap + display_width(entry) > width {
+            lines.push(std::mem::take(&mut current));
+        }
+        if display_width(entry) > width {
+            let mut parts = wrap_text(entry, width);
+            current = parts.pop().unwrap_or_default().trim_end().to_string();
+            lines.extend(parts.into_iter().map(|p| p.trim_end().to_string()));
+            continue;
+        }
+        if !current.is_empty() {
+            current.push_str(GAP);
+        }
+        current.push_str(entry);
+    }
+    if !current.is_empty() {
+        lines.push(current);
+    }
+    lines
 }
 
 /// Splits `text` into alternating word / whitespace tokens.
@@ -128,6 +160,35 @@ mod tests {
     #[test]
     fn wraps_at_whitespace_and_drops_break_space() {
         assert_eq!(wrap_text("aaa bbb ccc", 7), vec!["aaa bbb", "ccc"]);
+    }
+
+    #[test]
+    fn key_hints_break_between_entries() {
+        let hint = " [p] Pause/Resume  [s] Skip file  [Esc] Minimize ";
+        assert_eq!(
+            wrap_key_hints(hint, 31),
+            vec!["[p] Pause/Resume  [s] Skip file", "[Esc] Minimize"]
+        );
+        assert_eq!(
+            wrap_key_hints(hint, 30),
+            vec!["[p] Pause/Resume", "[s] Skip file  [Esc] Minimize"]
+        );
+    }
+
+    #[test]
+    fn key_hints_that_fit_stay_on_one_line() {
+        assert_eq!(
+            wrap_key_hints("[a] One  [b] Two", 80),
+            vec!["[a] One  [b] Two"]
+        );
+    }
+
+    #[test]
+    fn a_key_hint_wider_than_the_line_is_wrapped_by_words() {
+        assert_eq!(
+            wrap_key_hints("[a] One  [Space] Stage or unstage  [b] Two", 12),
+            vec!["[a] One", "[Space]", "Stage or", "unstage", "[b] Two"]
+        );
     }
 
     #[test]
