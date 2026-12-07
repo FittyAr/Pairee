@@ -54,18 +54,30 @@ fn summary(view: &FileCompareView, theme: &ResolvedTheme) -> Vec<Line<'static>> 
         CompareStatus::Text => {
             let (added, removed) = view.viewer.doc.stats();
             if added + removed > 0 {
-                lines.push(colored(
-                    t("compare_files_text_summary")
-                        .replace("{added}", &added.to_string())
-                        .replace("{removed}", &removed.to_string()),
-                    theme.ui.warning,
-                ));
+                lines.push(colored(text_summary(added, removed), theme.ui.warning));
             }
         }
         CompareStatus::Binary(binary) => lines.extend(binary_lines(binary, theme)),
     }
     lines.push(Line::from(""));
     lines
+}
+
+/// "1 line added, 3 removed": each count with the word for one or many.
+fn text_summary(added: usize, removed: usize) -> String {
+    let count = |n: usize, key: &str| {
+        let key = if n == 1 {
+            format!("{key}_one")
+        } else {
+            key.to_string()
+        };
+        t(&key).replacen("{}", &n.to_string(), 1)
+    };
+    format!(
+        "{}, {}",
+        count(added, "compare_files_added"),
+        count(removed, "compare_files_removed")
+    )
 }
 
 fn path_line(key: &str, path: &Path) -> Line<'static> {
@@ -100,4 +112,22 @@ fn binary_lines(binary: &BinaryComparison, theme: &ResolvedTheme) -> Vec<Line<'s
         side("compare_files_old_hash", binary.sizes.0, &binary.hashes.0),
         side("compare_files_new_hash", binary.sizes.1, &binary.hashes.1),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text_summary;
+    use crate::config::localization::translator::with_test_language;
+
+    #[test]
+    fn one_line_is_singular() {
+        with_test_language("en", || {
+            assert_eq!(text_summary(1, 0), "1 line added, 0 removed");
+            assert_eq!(text_summary(2, 1), "2 lines added, 1 removed");
+        });
+        with_test_language("es", || {
+            assert_eq!(text_summary(1, 1), "1 línea añadida, 1 eliminada");
+            assert_eq!(text_summary(3, 2), "3 líneas añadidas, 2 eliminadas");
+        });
+    }
 }
