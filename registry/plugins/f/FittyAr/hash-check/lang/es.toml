@@ -1,0 +1,31 @@
+[msg]
+local_only    = "hash-check solo funciona en carpetas locales (las herramientas de hash corren en esta computadora)."
+no_file       = "Primero poné el cursor sobre un archivo."
+bad_algorithm = "Algoritmo '{algo}' desconocido en los ajustes del plugin (usá md5, sha1, sha256, sha384 o sha512)."
+tool_failed   = "no se pudo ejecutar {tool}: {err}"
+tool_status   = "{tool} terminó con estado {status}"
+bad_output    = "{tool} devolvió algo que no es un hash"
+hash_failed   = "No se pudo calcular el hash de {file}: {err}"
+copied        = "{algo} de {file} copiado al portapapeles:\n{hash}"
+copy_failed   = "No se pudo copiar el hash ({err}). Es este:\n{hash}"
+compare_title = "Hash esperado de {file}"
+not_a_hash    = "Eso no es un hash MD5, SHA-1, SHA-256, SHA-384 ni SHA-512."
+match         = "COINCIDE: el {algo} de {file} es el esperado."
+mismatch      = "NO COINCIDE: {file}\nesperado {algo} {expected}\nobtenido {algo} {actual}"
+read_failed   = "No se puede leer {file}: {err}"
+not_a_list    = "{file} no tiene líneas de sumas (\"<hash>  <archivo>\" o \"SHA256 (archivo) = <hash>\")."
+got           = "se obtuvo {actual}"
+summary       = "{list}: {ok} OK · {failed} con error · {missing} faltantes · {errors} errores · {skipped} líneas ignoradas"
+all_ok        = "Los {total} archivos coinciden. El informe está en la Vista rápida (Ctrl+Q)."
+some_bad      = "{bad} de {total} archivos fallaron o faltan ({ok} OK). El informe está en la Vista rápida (Ctrl+Q)."
+
+[status]
+ok      = "OK"
+failed  = "FALLÓ"
+missing = "FALTA"
+error   = "ERROR"
+
+[header]
+status = "Estado"
+file   = "Archivo"
+detail = "Detalle"
