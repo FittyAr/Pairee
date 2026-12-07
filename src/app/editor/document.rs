@@ -153,14 +153,17 @@ pub fn load(path: &Path) -> Result<LoadedText, LoadError> {
 pub fn save(path: &Path, lines: &[String], format: &TextFormat) -> anyhow::Result<DiskStamp> {
     let data = serialize(lines, format);
     let target = link_target(path);
-    let existing = std::fs::metadata(&target).ok();
-    if existing.as_ref().is_some_and(has_other_links) {
-        std::fs::write(&target, data)?;
-    } else {
-        crate::config::write_atomic(&target, data.as_bytes())?;
-        if let Some(meta) = existing {
-            std::fs::set_permissions(&target, meta.permissions())?;
-        }
+    match std::fs::metadata(&target).ok() {
+        Some(meta) if has_other_links(&meta) => std::fs::write(&target, data)?,
+        Some(meta) => match crate::config::write_atomic(&target, data.as_bytes()) {
+            Ok(()) => std::fs::set_permissions(&target, meta.permissions())?,
+            // No temporary file can be made (or renamed) in a folder that is
+            // not writable, though the file itself may be: rewrite it in
+            // place, as other editors do.
+            Err(e) if crate::fs::is_permission_denied(&e) => std::fs::write(&target, data)?,
+            Err(e) => return Err(e),
+        },
+        None => crate::config::write_atomic(&target, data.as_bytes())?,
     }
     Ok(DiskStamp::of(path))
 }
@@ -279,5 +282,41 @@ mod tests {
         save(&script, &parse("echo c\n").0, &format).unwrap();
         let mode = std::fs::metadata(&script).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o755, "atomic replace keeps the mode");
+    }
+
+    /// QA-07: a writable file in a read-only folder is saved in place; a
+    /// read-only file there still fails, saying why.
+    #[cfg(unix)]
+    #[test]
+    fn save_a_writable_file_in_a_read_only_folder() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let ro = dir.path().join("ro");
+        std::fs::create_dir(&ro).unwrap();
+        let file = ro.join("f.txt");
+        let locked = ro.join("locked.txt");
+        std::fs::write(&file, "a\n").unwrap();
+        std::fs::write(&locked, "a\n").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o444)).unwrap();
+        std::fs::set_permissions(&ro, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let root = std::fs::File::create(ro.join("probe")).is_ok();
+        let (lines, format) = parse("b\n");
+
+        let saved = save(&file, &lines, &format);
+        let refused = save(&locked, &lines, &format);
+        std::fs::set_permissions(&ro, std::fs::Permissions::from_mode(0o755)).unwrap();
+        if root {
+            return; // Running as root: nothing is denied.
+        }
+        saved.unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "b\n");
+        let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o644);
+        let names: Vec<_> = std::fs::read_dir(&ro).unwrap().collect();
+        assert_eq!(names.len(), 2, "no temporary file is left behind");
+        let err = refused.unwrap_err();
+        assert!(crate::fs::is_permission_denied(&err), "{err:#}");
+        assert_eq!(std::fs::read_to_string(&locked).unwrap(), "a\n");
     }
 }

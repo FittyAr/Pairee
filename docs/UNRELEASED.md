@@ -22,3 +22,4 @@
 - File attributes (Ctrl+A): saving no longer makes the file writable by everyone (`600` became `622`, `644` became `666`). The typed mode is applied exactly, and the read-only flag changes the mode only when it is toggled.
 - Create folder (F7): an error says what went wrong (for example that the folder already exists) instead of always "Permission denied", retrying as administrator is offered only when the system denies access, and a nested path such as `a/b/c` creates every missing folder (undo removes them one at a time).
 - Copy and move (F5, F6): copied folders keep the modification time of the original folders, like the files in them, when keeping times is on. Folders that were already at the destination keep their own.
+- Editor (F4): a file you may write is saved even when its folder is read-only (it is rewritten in place, as other editors do), and a failed save says why (for example "Permission denied").

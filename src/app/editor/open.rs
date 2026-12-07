@@ -165,7 +165,7 @@ pub fn save_active_editor(state: &mut AppState, target: Option<PathBuf>, force: 
         }
         Err(e) => {
             state.dialogs.replace(PopupType::error(
-                t("error_save_failed").replace("{}", &e.to_string()),
+                t("error_save_failed").replace("{}", &format!("{e:#}")),
             ));
             false
         }

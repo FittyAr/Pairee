@@ -175,7 +175,7 @@ pub fn save_remote_as(state: &mut AppState, target: PathBuf) {
     let local = ed.path.clone();
     if let Err(e) = ed.save_to(&local) {
         state.dialogs.replace(PopupType::error(
-            crate::config::localization::t("error_save_failed").replace("{}", &e.to_string()),
+            crate::config::localization::t("error_save_failed").replace("{}", &format!("{e:#}")),
         ));
         return;
     }
