@@ -3,7 +3,6 @@
 use super::model::{ContextTab, ShortcutRow};
 use crate::app::text_filter::TextFilter;
 use crate::app::text_input::TextField;
-use crate::config::localization::t;
 
 /// What the modal is doing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,7 +80,21 @@ impl ShortcutsState {
         self.cursor = self.cursor.min(len.saturating_sub(1));
     }
 
-    /// Filters by `chord`, showing the first tab where it is bound.
+    /// Puts the cursor on row `id` after it was edited. A key filter the
+    /// row no longer passes (it was given other keys) is dropped, so the
+    /// row stays in view instead of leaving an empty list.
+    pub fn follow(&mut self, id: &str) {
+        if !self.visible().iter().any(|r| r.id == id) {
+            self.key_filter = None;
+        }
+        match self.visible().iter().position(|r| r.id == id) {
+            Some(i) => self.cursor = i,
+            None => self.clamp_cursor(),
+        }
+    }
+
+    /// Filters by `chord`, showing the first tab where it is bound. The
+    /// mode line names the filter.
     pub fn search_key(&mut self, chord: String) {
         if let Some(tab) = ContextTab::ALL.iter().copied().find(|tab| {
             self.rows
@@ -90,7 +103,6 @@ impl ShortcutsState {
         }) {
             self.tab = tab;
         }
-        self.message = Some(t("shortcuts_key_filter").replace("{}", &chord));
         self.key_filter = Some(chord);
         self.cursor = 0;
     }
@@ -163,6 +175,23 @@ mod tests {
         s.search_key("Ctrl+s".into());
         assert_eq!(s.tab, ContextTab::Editor);
         assert_eq!(s.current().unwrap().id, "save");
+    }
+
+    #[test]
+    fn a_row_edited_out_of_the_key_filter_stays_in_view() {
+        let mut s = state();
+        s.search_key("F6".into());
+        assert!(s.message.is_none(), "the mode line already says it");
+        assert_eq!(s.current().unwrap().id, "move");
+        // "move" was given F7: the F6 filter would list nothing.
+        s.rows[2].chords = vec!["F7".into()];
+        s.follow("move");
+        assert_eq!(s.key_filter, None);
+        assert_eq!(s.current().unwrap().id, "move");
+        // A row still passing the filter keeps it.
+        s.search_key("F5".into());
+        s.follow("copy");
+        assert_eq!(s.key_filter.as_deref(), Some("F5"));
     }
 
     #[test]

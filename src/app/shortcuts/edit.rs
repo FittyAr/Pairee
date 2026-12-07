@@ -31,14 +31,17 @@ fn active_preset(context: &AppContext) -> String {
 }
 
 /// Saves the overrides, rebuilds the live keymap when `s` shows the active
-/// preset, and reloads the rows.
-fn apply(context: &mut AppContext, s: &mut ShortcutsState) {
+/// preset, and reloads the rows, keeping the cursor on row `edited`.
+fn apply(context: &mut AppContext, s: &mut ShortcutsState, edited: Option<&str>) {
     context.config.save_logging();
     if s.preset == active_preset(context) {
         context.resolver = KeybindingResolver::new(&context.config);
     }
     s.rows = rows_for(context, &s.preset);
-    s.clamp_cursor();
+    match edited {
+        Some(id) => s.follow(id),
+        None => s.clamp_cursor(),
+    }
 }
 
 /// Gives the cursor row exactly `chords` (none unbinds it).
@@ -46,22 +49,22 @@ pub fn assign(context: &mut AppContext, s: &mut ShortcutsState, chords: &[String
     let Some(row) = s.current() else {
         return;
     };
-    let id = row.override_id();
+    let (id, row_id) = (row.override_id(), row.id.clone());
     context
         .config
         .keybindings
         .set_override(&s.preset, &id, &chords.join(", "));
     s.message = Some(t("shortcuts_saved"));
-    apply(context, s);
+    apply(context, s, Some(&row_id));
 }
 
 /// Gives the cursor row back the keys of its preset.
 pub fn restore(context: &mut AppContext, s: &mut ShortcutsState) {
     if let Some(row) = s.current() {
-        let id = row.override_id();
+        let (id, row_id) = (row.override_id(), row.id.clone());
         context.config.keybindings.restore(&s.preset, &id);
         s.message = Some(t("shortcuts_restored"));
-        apply(context, s);
+        apply(context, s, Some(&row_id));
     }
 }
 
@@ -69,7 +72,7 @@ pub fn restore(context: &mut AppContext, s: &mut ShortcutsState) {
 pub fn restore_all(context: &mut AppContext, s: &mut ShortcutsState) {
     context.config.keybindings.restore_all(&s.preset);
     s.message = Some(t("shortcuts_restored"));
-    apply(context, s);
+    apply(context, s, None);
 }
 
 /// Shows the next (`step` = 1) or previous (`-1`) preset.

@@ -71,11 +71,38 @@ fn find_a_key_and_rebind_an_editor_command() {
     let s = modal(&h).unwrap();
     assert_eq!(s.tab, crate::app::shortcuts::model::ContextTab::Editor);
     assert_eq!(current_id(&h), "save");
+    // The filter is named once (it was also repeated on the message line).
+    let bound = crate::config::localization::t("shortcuts_key_filter").replace("{}", "Ctrl+s");
+    assert_eq!(h.render().screen_text().matches(&bound).count(), 1);
     h.keys("F2 Ctrl+w Enter");
     assert_eq!(
         h.ctx.resolver.editor.key_for(EditorAction::Save),
         Some("Ctrl+w")
     );
+    // The row left the Ctrl+s filter: the filter goes, the row stays listed
+    // with the tabs and the help (not "Nothing matches." alone).
+    assert_eq!(current_id(&h), "save");
+    assert_eq!(modal(&h).unwrap().key_filter, None);
+    let screen = h.render().screen_text();
+    let empty = crate::config::localization::t("shortcuts_empty");
+    assert!(!screen.contains(&empty), "{screen}");
+    let tab = crate::config::localization::t(
+        crate::app::shortcuts::model::ContextTab::Editor.label_key(),
+    );
+    assert!(screen.contains(&format!("[{tab}]")), "{screen}");
+}
+
+#[test]
+fn an_empty_list_keeps_the_tabs_and_the_help() {
+    let mut h = open();
+    h.text("zzzz-no-such-action");
+    let screen = h.render().screen_text();
+    let empty = crate::config::localization::t("shortcuts_empty");
+    assert!(screen.contains(&empty), "{screen}");
+    assert!(screen.contains("> zzzz-no-such-action"), "{screen}");
+    let hint = crate::config::localization::t("shortcuts_hint");
+    let first = hint.split(" · ").next().unwrap();
+    assert!(screen.contains(first), "{screen}");
 }
 
 #[test]

@@ -60,7 +60,8 @@ pub struct ListPopup<'a> {
     pub area: Rect,
     pub title: String,
     pub border: Color,
-    /// Shown instead of the list when there are no rows.
+    /// Shown instead of the rows when there are none (the header and the
+    /// hint stay).
     pub empty: Option<String>,
     /// Lines above the rows (column titles, filter line...).
     pub header: Vec<Line<'static>>,
@@ -92,7 +93,12 @@ impl ListPopup<'_> {
         if self.rows.is_empty()
             && let Some(empty) = self.empty
         {
-            f.render_widget(Paragraph::new(empty).style(theme.popup_fg()), inner);
+            // The header (filter line, tabs) and the hint stay, so it is
+            // clear why nothing is listed and how to get back.
+            let mut lines = self.header;
+            lines.push(Line::from(Span::styled(empty, theme.popup_fg())));
+            lines.extend(hint_lines(self.hint, theme));
+            f.render_widget(Paragraph::new(lines).style(theme.popup_fg()), inner);
             return;
         }
         // A blank line, then the hint (one row per line of it).
@@ -120,13 +126,7 @@ impl ListPopup<'_> {
                     Line::from(Span::styled(text, style))
                 }),
         );
-        if let Some(hint) = self.hint {
-            lines.push(Line::from(""));
-            lines.extend(
-                hint.lines()
-                    .map(|l| Line::from(Span::styled(l.to_string(), fg(theme.ui.muted)))),
-            );
-        }
+        lines.extend(hint_lines(self.hint, theme));
         f.render_widget(Paragraph::new(lines).style(theme.popup_fg()), inner);
         let header = reserved - hint_rows;
         let rows_area = Rect {
@@ -164,4 +164,17 @@ impl ListPopup<'_> {
             );
         }
     }
+}
+
+/// A blank line, then the dim `hint` (one row per line of it).
+fn hint_lines(hint: Option<String>, theme: &ResolvedTheme) -> Vec<Line<'static>> {
+    let Some(hint) = hint else {
+        return Vec::new();
+    };
+    std::iter::once(Line::from(""))
+        .chain(
+            hint.lines()
+                .map(|l| Line::from(Span::styled(l.to_string(), fg(theme.ui.muted)))),
+        )
+        .collect()
 }
