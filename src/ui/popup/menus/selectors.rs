@@ -63,6 +63,7 @@ pub fn render_drive_select(
         ActivePanel::Left => t("menu_left"),
         ActivePanel::Right => t("menu_right"),
     };
+    let panel_label = crate::ui::hotkey::strip_hotkey(&panel_label);
     menu_popup(
         centered_rect_in(35, 60, panel_rect(*panel, left_rect, right_rect)),
         t("popup_select_drive").replacen("{}", &panel_label, 1),

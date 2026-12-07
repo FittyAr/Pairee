@@ -55,7 +55,9 @@ fn get_user_menu_items() -> Vec<UserMenuItem> {
     // Always append Edit option at the end
     items.push(UserMenuItem {
         key: "E".to_string(),
-        label: crate::config::localization::t("menu_edit_user_menu"),
+        label: crate::ui::hotkey::strip_hotkey(&crate::config::localization::t(
+            "menu_edit_user_menu",
+        )),
         command: None,
         action: Some(Action::EditUserMenu),
     });
