@@ -150,7 +150,7 @@ fn confirmed_action_runs_in_background_and_reports() {
     let mut state = state_with_panel(dir.path());
     {
         let repo = git2::Repository::open(dir.path()).unwrap();
-        crate::git::tags::create_tag(&repo, "v1", "HEAD", None).unwrap();
+        crate::git::tags::create_tag(&repo, "v1", "HEAD", None, &Default::default()).unwrap();
     }
     open_confirm(
         &mut state,

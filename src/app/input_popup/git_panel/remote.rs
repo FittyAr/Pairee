@@ -6,6 +6,7 @@
 use crate::app::git_ops::{FollowUp, GitNetOp};
 use crate::app::state::{AppState, PopupType};
 use crate::config::localization::t;
+use crate::git::signature::Identity;
 use std::path::Path;
 
 pub fn handle_fetch(state: &mut AppState, repo_path: &Path) {
@@ -17,12 +18,20 @@ pub fn handle_fetch(state: &mut AppState, repo_path: &Path) {
     );
 }
 
-pub fn handle_pull(state: &mut AppState, repo_path: &Path, active_tab: usize, cursor_idx: usize) {
+/// Pulls the checked-out branch; a merge commit is made by `identity`.
+pub fn handle_pull(
+    state: &mut AppState,
+    repo_path: &Path,
+    active_tab: usize,
+    cursor_idx: usize,
+    identity: Identity,
+) {
     if let Some((_, branch)) = checked_out_branch(state, repo_path) {
         state.start_git_op(
             GitNetOp::Pull {
                 repo_path: repo_path.to_path_buf(),
                 branch,
+                identity,
             },
             FollowUp::RefreshGitPanel {
                 repo_path: repo_path.to_path_buf(),

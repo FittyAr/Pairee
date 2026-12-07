@@ -13,6 +13,7 @@ use crate::app::state::types::GitConfirmedAction;
 use crate::app::state::{AppState, PopupType};
 use crate::config::localization::t;
 use crate::git::branches::BranchDeletion;
+use crate::git::signature::Identity;
 use crate::keybindings::Action;
 use crossterm::event::KeyEvent;
 use git2::Repository;
@@ -35,7 +36,7 @@ pub fn open_confirm(
 pub fn handle_confirm_action(
     state: &mut AppState,
     key: KeyEvent,
-    _context: &mut AppContext,
+    context: &mut AppContext,
 ) -> Result<Option<Action>, ()> {
     if !matches!(state.dialogs.top(), Some(PopupType::GitConfirmAction(_))) {
         return Err(());
@@ -46,7 +47,11 @@ pub fn handle_confirm_action(
     if let Some(PopupType::GitConfirmAction(confirm)) = state.dialogs.pop() {
         // Declined: the dialog under it (the Git panel) is on top again.
         if confirmed {
-            run(state, confirm);
+            run(
+                state,
+                confirm,
+                Identity::from_settings(&context.config.settings),
+            );
         }
     }
     Ok(None)
@@ -78,7 +83,8 @@ impl After {
     }
 }
 
-fn run(state: &mut AppState, confirm: GitConfirmActionState) {
+/// Runs the confirmed action; commits it makes are by `identity`.
+fn run(state: &mut AppState, confirm: GitConfirmActionState, identity: Identity) {
     let GitConfirmActionState {
         repo_path, action, ..
     } = confirm;
@@ -127,7 +133,7 @@ fn run(state: &mut AppState, confirm: GitConfirmActionState) {
             );
         }
         action => {
-            let (exec, error_key, after) = plan(action);
+            let (exec, error_key, after) = plan(action, identity);
             let reload = repo_path.clone();
             state.run_git_local(
                 &repo_path,
@@ -149,8 +155,9 @@ fn run(state: &mut AppState, confirm: GitConfirmActionState) {
 /// The Git call of a confirmed action (runs on the job thread).
 type Exec = Box<dyn FnOnce(&mut Repository) -> anyhow::Result<()> + Send>;
 
-/// Git call, error message key and follow-up of `action`.
-fn plan(action: GitConfirmedAction) -> (Exec, &'static str, After) {
+/// Git call, error message key and follow-up of `action`; the commits it
+/// makes (merge, cherry-pick, revert, rebase) are by `identity`.
+fn plan(action: GitConfirmedAction, identity: Identity) -> (Exec, &'static str, After) {
     use crate::git::{branches, cherry_pick, merge, rebase, reset, revert, stage, stash, tags};
     use GitConfirmedAction as A;
     const OK: &str = "git_operation_success";
@@ -161,12 +168,12 @@ fn plan(action: GitConfirmedAction) -> (Exec, &'static str, After) {
             After::Nothing,
         ),
         A::MergeBranch(name) => (
-            Box::new(move |r| merge::merge(r, &name).map(|_| ())),
+            Box::new(move |r| merge::merge(r, &name, &identity).map(|_| ())),
             "git_error_merge_failed",
             After::ConflictsOr("git_error_merge_conflicts", "git_merge_success"),
         ),
         A::RebaseBranch(onto) => (
-            Box::new(move |r| rebase::rebase_branch(r, &onto).map(|_| ())),
+            Box::new(move |r| rebase::rebase_branch(r, &onto, &identity).map(|_| ())),
             "git_error_rebase_failed",
             After::Info(OK),
         ),
@@ -201,12 +208,12 @@ fn plan(action: GitConfirmedAction) -> (Exec, &'static str, After) {
             After::Nothing,
         ),
         A::CherryPick(hash) => (
-            Box::new(move |r| cherry_pick::cherry_pick(r, &hash).map(|_| ())),
+            Box::new(move |r| cherry_pick::cherry_pick(r, &hash, &identity).map(|_| ())),
             "git_error_cherry_pick_failed",
             After::ConflictsOr("git_error_cherry_pick_conflicts", OK),
         ),
         A::Revert(hash) => (
-            Box::new(move |r| revert::revert(r, &hash).map(|_| ())),
+            Box::new(move |r| revert::revert(r, &hash, &identity).map(|_| ())),
             "git_error_revert_failed",
             After::ConflictsOr("git_error_revert_conflicts", OK),
         ),
@@ -225,5 +232,59 @@ fn plan(action: GitConfirmedAction) -> (Exec, &'static str, After) {
 impl Dialog for GitConfirmActionState {
     fn key_handler(&self) -> KeyHandler {
         handle_confirm_action
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_harness::Harness;
+
+    /// Writes `name` in `repo` and commits it on HEAD as the Git config user.
+    fn commit_file(repo: &Repository, name: &str, message: &str) {
+        std::fs::write(repo.workdir().unwrap().join(name), name).unwrap();
+        crate::git::stage::stage_file(repo, name).unwrap();
+        crate::git::commit::commit(repo, message, "", "").unwrap();
+    }
+
+    #[test]
+    fn a_confirmed_merge_is_committed_as_the_identity_in_the_settings() {
+        let mut h = Harness::builder()
+            .settings(|s| {
+                s.git_author_name = "Autor Pairee".into();
+                s.git_author_email = "autor@example.invalid".into();
+            })
+            .build();
+        let repo = Repository::init(h.left()).unwrap();
+        let mut config = repo.config().unwrap();
+        config.set_str("user.name", "Git Config User").unwrap();
+        config
+            .set_str("user.email", "config@example.invalid")
+            .unwrap();
+        commit_file(&repo, "base.txt", "base");
+        let main = repo.head().unwrap().shorthand().unwrap().to_string();
+        crate::git::branches::create_branch(&repo, "feature", "HEAD").unwrap();
+        crate::git::checkout::checkout_branch(&repo, "feature").unwrap();
+        commit_file(&repo, "feature.txt", "feature");
+        crate::git::checkout::checkout_branch(&repo, &main).unwrap();
+        commit_file(&repo, "main.txt", "main");
+
+        let left = h.left();
+        open_confirm(
+            &mut h.state,
+            &left,
+            "Merge?".into(),
+            GitConfirmedAction::MergeBranch("feature".into()),
+        );
+        h.keys("Enter");
+        h.wait_until("merge commit", |_| {
+            repo.head()
+                .and_then(|head| head.peel_to_commit())
+                .is_ok_and(|head| head.parent_count() == 2)
+        });
+
+        let head = repo.head().unwrap().peel_to_commit().unwrap();
+        assert_eq!(head.author().name().ok(), Some("Autor Pairee"));
+        assert_eq!(head.committer().email().ok(), Some("autor@example.invalid"));
     }
 }

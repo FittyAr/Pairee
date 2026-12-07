@@ -7,6 +7,7 @@ use crate::app::context::AppContext;
 use crate::app::list_nav::{NavStep, wrap_next, wrap_prev};
 use crate::app::state::popup::{Dialog, DialogScroll, KeyHandler};
 use crate::app::state::{AppState, GitPanelState, PopupType};
+use crate::git::signature::Identity;
 use crate::keybindings::Action;
 use crate::ui::scrollbar::ScrollTargetId;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -20,7 +21,7 @@ const TAGS_TAB: usize = 4;
 pub fn handle(
     state: &mut AppState,
     key: KeyEvent,
-    _context: &mut AppContext,
+    context: &mut AppContext,
 ) -> Result<Option<Action>, ()> {
     let Some(PopupType::GitPanel(panel)) = state.dialogs.top_mut() else {
         return Err(());
@@ -35,7 +36,10 @@ pub fn handle(
     let (repo, tab, cursor) = (&panel.repo_path, panel.active_tab, panel.cursor_idx);
     match key.code {
         KeyCode::Char('f' | 'F') => remote::handle_fetch(state, repo),
-        KeyCode::Char('l' | 'L') => remote::handle_pull(state, repo, tab, cursor),
+        KeyCode::Char('l' | 'L') => {
+            let identity = Identity::from_settings(&context.config.settings);
+            remote::handle_pull(state, repo, tab, cursor, identity)
+        }
         // On the Tags tab `u` pushes the tags (handled by the tab).
         KeyCode::Char('u' | 'U') if tab != TAGS_TAB => remote::handle_push(state, repo),
         _ if tab_action(state, &panel, key.code) => {}

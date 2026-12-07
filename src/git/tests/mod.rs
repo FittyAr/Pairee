@@ -11,6 +11,7 @@ use crate::git::remote::*;
 use crate::git::repo::*;
 use crate::git::reset::*;
 use crate::git::revert::*;
+use crate::git::signature::Identity;
 use crate::git::stage::*;
 use crate::git::stash::*;
 use crate::git::status::*;

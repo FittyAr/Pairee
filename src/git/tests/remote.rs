@@ -196,12 +196,26 @@ fn test_create_tag() {
     let oid = commit(&repo, "tag commit", "Test User", "test@example.com").unwrap();
 
     // Lightweight tag
-    let tag_oid = create_tag(&repo, "v1.0.0", &oid.to_string(), None).unwrap();
+    let tag_oid = create_tag(
+        &repo,
+        "v1.0.0",
+        &oid.to_string(),
+        None,
+        &Identity::default(),
+    )
+    .unwrap();
     assert_eq!(tag_oid, oid);
     assert!(repo.find_reference("refs/tags/v1.0.0").is_ok());
 
     // Annotated tag
-    let tag_annotated_oid = create_tag(&repo, "v2.0.0", "HEAD", Some("annotated release")).unwrap();
+    let tag_annotated_oid = create_tag(
+        &repo,
+        "v2.0.0",
+        "HEAD",
+        Some("annotated release"),
+        &Identity::default(),
+    )
+    .unwrap();
     assert!(!tag_annotated_oid.is_zero());
     assert!(repo.find_reference("refs/tags/v2.0.0").is_ok());
 }
@@ -232,7 +246,7 @@ fn test_cherry_pick() {
     assert!(!dir.path().join("cherry.txt").exists());
 
     // Cherry-pick commit from feature branch: committed like the Git CLI
-    let outcome = cherry_pick(&repo, &feat_oid.to_string()).unwrap();
+    let outcome = cherry_pick(&repo, &feat_oid.to_string(), &Identity::default()).unwrap();
 
     assert!(matches!(outcome, Outcome::Committed(_)));
     assert!(dir.path().join("cherry.txt").exists());
@@ -255,7 +269,7 @@ fn test_revert() {
     let v2_oid = commit(&repo, "update to v2", "Test User", "test@example.com").unwrap();
 
     // Revert v2: committed like the Git CLI
-    let outcome = revert(&repo, &v2_oid.to_string()).unwrap();
+    let outcome = revert(&repo, &v2_oid.to_string(), &Identity::default()).unwrap();
 
     assert!(matches!(outcome, Outcome::Committed(_)));
     assert_eq!(
@@ -277,7 +291,13 @@ fn test_stash_clear_and_diff() {
     // Modify file and stash
     let mut f2 = File::create(&file_path).unwrap();
     writeln!(f2, "modified content for stash").unwrap();
-    stash_save(&mut repo, Some("diff test stash"), false).unwrap();
+    stash_save(
+        &mut repo,
+        Some("diff test stash"),
+        false,
+        &Identity::default(),
+    )
+    .unwrap();
 
     let stashes = list_stashes(&mut repo).unwrap();
     assert_eq!(stashes.len(), 1);
@@ -306,7 +326,13 @@ fn test_stash_untracked() {
     writeln!(f_untracked, "secret untracked content").unwrap();
 
     // Stash with untracked = true
-    stash_save(&mut repo, Some("stash with untracked"), true).unwrap();
+    stash_save(
+        &mut repo,
+        Some("stash with untracked"),
+        true,
+        &Identity::default(),
+    )
+    .unwrap();
     assert!(!untracked_path.exists());
 
     // Apply stash
@@ -346,7 +372,7 @@ fn test_rebase_branch() {
 
     // Rebase feat onto default branch
     checkout_branch(&repo, "feat").unwrap();
-    rebase_branch(&repo, &default_branch).unwrap();
+    rebase_branch(&repo, &default_branch, &Identity::default()).unwrap();
 
     // After rebase, feat branch must contain both feat.txt and main.txt
     assert!(dir.path().join("feat.txt").exists());
@@ -404,8 +430,15 @@ fn test_list_and_delete_tags() {
     stage_file(&repo, "t.txt").unwrap();
     commit(&repo, "c1", "Test User", "test@example.com").unwrap();
 
-    create_tag(&repo, "v0.1.0", "HEAD", None).unwrap();
-    create_tag(&repo, "v0.2.0", "HEAD", Some("beta release")).unwrap();
+    create_tag(&repo, "v0.1.0", "HEAD", None, &Identity::default()).unwrap();
+    create_tag(
+        &repo,
+        "v0.2.0",
+        "HEAD",
+        Some("beta release"),
+        &Identity::default(),
+    )
+    .unwrap();
 
     let tags = list_tags(&repo).unwrap();
     assert_eq!(tags.len(), 2);
@@ -444,7 +477,7 @@ fn test_push_tags() {
     add_remote(&repo, "origin", &bare_path).unwrap();
     push(&repo, "origin", &default_branch, true, NetHooks::default()).unwrap();
 
-    create_tag(&repo, "v1.5.0", "HEAD", None).unwrap();
+    create_tag(&repo, "v1.5.0", "HEAD", None, &Identity::default()).unwrap();
     push_tags(&repo, "origin", NetHooks::default()).unwrap();
 
     // Verify remote bare repository received the tag

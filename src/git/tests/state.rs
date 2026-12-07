@@ -46,7 +46,8 @@ fn test_clean_merge_is_committed_with_both_parents() {
     let (_dir, repo, _main, feature) = repo_with_feature();
     let ours = write_and_commit(&repo, "main.txt", "main", "main work");
 
-    let Outcome::Committed(merge_oid) = merge(&repo, "feature").unwrap() else {
+    let Outcome::Committed(merge_oid) = merge(&repo, "feature", &Identity::default()).unwrap()
+    else {
         panic!("a clean merge is committed");
     };
 
@@ -63,7 +64,7 @@ fn test_clean_merge_is_committed_with_both_parents() {
 fn test_conflicted_merge_stays_in_progress_until_resolved_and_committed() {
     let (_dir, repo) = repo_with_conflict();
 
-    let outcome = merge(&repo, "feature").unwrap();
+    let outcome = merge(&repo, "feature", &Identity::default()).unwrap();
 
     assert_eq!(outcome, Outcome::Conflicts(vec!["conflict.txt".into()]));
     assert_eq!(PendingOperation::of(&repo), Some(PendingOperation::Merge));
@@ -89,7 +90,7 @@ fn test_fast_forward_merge_refuses_to_overwrite_local_changes() {
     write_file(&repo, "feature.txt", "untracked work in the way");
     let before = repo.head().unwrap().target();
 
-    let err = merge(&repo, "feature").unwrap_err();
+    let err = merge(&repo, "feature", &Identity::default()).unwrap_err();
 
     assert_eq!(err.to_string(), t("git_error_local_changes_overwritten"));
     assert_eq!(read_file(&repo, "feature.txt"), "untracked work in the way");
@@ -100,7 +101,9 @@ fn test_fast_forward_merge_refuses_to_overwrite_local_changes() {
 fn test_clean_cherry_pick_is_committed_with_the_original_message_and_author() {
     let (_dir, repo, _main, feature) = repo_with_feature();
 
-    let Outcome::Committed(oid) = cherry_pick(&repo, &feature.to_string()).unwrap() else {
+    let Outcome::Committed(oid) =
+        cherry_pick(&repo, &feature.to_string(), &Identity::default()).unwrap()
+    else {
         panic!("a clean cherry-pick is committed");
     };
 
@@ -124,7 +127,7 @@ fn test_conflicted_cherry_pick_waits_and_can_be_aborted() {
         .unwrap();
     let before = repo.head().unwrap().target();
 
-    let outcome = cherry_pick(&repo, &feature.to_string()).unwrap();
+    let outcome = cherry_pick(&repo, &feature.to_string(), &Identity::default()).unwrap();
 
     assert_eq!(outcome, Outcome::Conflicts(vec!["conflict.txt".into()]));
     assert_eq!(
@@ -143,7 +146,8 @@ fn test_clean_revert_is_committed() {
     write_and_commit(&repo, "file.txt", "v1", "v1");
     let v2 = write_and_commit(&repo, "file.txt", "v2", "v2");
 
-    let Outcome::Committed(oid) = revert(&repo, &v2.to_string()).unwrap() else {
+    let Outcome::Committed(oid) = revert(&repo, &v2.to_string(), &Identity::default()).unwrap()
+    else {
         panic!("a clean revert is committed");
     };
 
@@ -175,7 +179,7 @@ fn test_abort_merge_keeps_unrelated_local_changes() {
     write_and_commit(&repo, "conflict.txt", "main", "main");
 
     write_file(&repo, "notes.txt", "uncommitted notes");
-    merge(&repo, "feature").unwrap();
+    merge(&repo, "feature", &Identity::default()).unwrap();
     assert!(repo.index().unwrap().has_conflicts());
 
     abort_merge(&repo).unwrap();
@@ -200,7 +204,7 @@ fn test_rebase_skips_already_applied_commit() {
     write_and_commit(&repo, "same.txt", "same", "on feat");
     write_and_commit(&repo, "feat.txt", "feat", "feat only");
 
-    rebase_branch(&repo, &main).unwrap();
+    rebase_branch(&repo, &main, &Identity::default()).unwrap();
 
     let head = repo.head().unwrap().peel_to_commit().unwrap();
     assert_eq!(head.message().unwrap(), "feat only");
@@ -214,7 +218,7 @@ fn test_stash_pop_restores_and_drops() {
     let (_dir, mut repo) = setup_temp_repo();
     write_and_commit(&repo, "file.txt", "committed", "base");
     write_file(&repo, "file.txt", "work in progress");
-    stash_save(&mut repo, Some("wip"), false).unwrap();
+    stash_save(&mut repo, Some("wip"), false, &Identity::default()).unwrap();
     assert_eq!(read_file(&repo, "file.txt"), "committed");
 
     let oid = stash_oid(&mut repo, 0);
@@ -233,9 +237,9 @@ fn test_merge_like_operations_refuse_staged_changes_and_keep_them() {
     let before = repo.head().unwrap().target();
 
     for err in [
-        merge(&repo, "feature").unwrap_err(),
-        cherry_pick(&repo, &feature.to_string()).unwrap_err(),
-        revert(&repo, &before.unwrap().to_string()).unwrap_err(),
+        merge(&repo, "feature", &Identity::default()).unwrap_err(),
+        cherry_pick(&repo, &feature.to_string(), &Identity::default()).unwrap_err(),
+        revert(&repo, &before.unwrap().to_string(), &Identity::default()).unwrap_err(),
     ] {
         assert_eq!(err.to_string(), t("git_error_staged_changes"));
     }
@@ -260,13 +264,13 @@ fn test_no_new_operation_while_one_is_pending() {
         .target()
         .unwrap();
     assert!(matches!(
-        merge(&repo, "feature").unwrap(),
+        merge(&repo, "feature", &Identity::default()).unwrap(),
         Outcome::Conflicts(_)
     ));
     write_file(&repo, "conflict.txt", "resolved\n");
     stage_file(&repo, "conflict.txt").unwrap();
 
-    let err = cherry_pick(&repo, &feature.to_string()).unwrap_err();
+    let err = cherry_pick(&repo, &feature.to_string(), &Identity::default()).unwrap_err();
     assert_eq!(err.to_string(), t("git_error_operation_pending"));
     assert!(commit_amend(&repo, "amend", "", "").is_err());
     assert_eq!(PendingOperation::of(&repo), Some(PendingOperation::Merge));
@@ -278,7 +282,7 @@ fn test_stash_pop_with_conflicts_keeps_the_stash() {
     write_and_commit(&repo, "file.txt", "base\n", "base");
     write_file(&repo, "file.txt", "stashed\n");
     stage_file(&repo, "file.txt").unwrap();
-    stash_save(&mut repo, Some("wip"), false).unwrap();
+    stash_save(&mut repo, Some("wip"), false, &Identity::default()).unwrap();
     write_and_commit(&repo, "file.txt", "committed later\n", "later");
     let oid = stash_oid(&mut repo, 0);
 
@@ -299,11 +303,11 @@ fn test_stash_drop_follows_the_commit_id_not_a_stale_index() {
     let (_dir, mut repo) = setup_temp_repo();
     write_and_commit(&repo, "file.txt", "base", "base");
     write_file(&repo, "file.txt", "first");
-    stash_save(&mut repo, Some("first"), false).unwrap();
+    stash_save(&mut repo, Some("first"), false, &Identity::default()).unwrap();
     let first = stash_oid(&mut repo, 0);
     // Another stash shifts `first` to stash@{1}.
     write_file(&repo, "file.txt", "second");
-    stash_save(&mut repo, Some("second"), false).unwrap();
+    stash_save(&mut repo, Some("second"), false, &Identity::default()).unwrap();
 
     stash_drop(&mut repo, &first).unwrap();
 
@@ -384,4 +388,114 @@ fn test_discard_removes_a_dangling_untracked_symlink() {
     discard_file_changes(&repo, "dangling").unwrap();
 
     assert!(link.symlink_metadata().is_err());
+}
+
+/// The identity set in Pairee's settings, unlike the repository's Git
+/// config (`Test User`).
+fn pairee_identity() -> Identity {
+    Identity {
+        name: "Autor Pairee".into(),
+        email: "autor@example.invalid".into(),
+    }
+}
+
+/// Names of the author and the committer of `oid`.
+fn made_by(repo: &git2::Repository, oid: git2::Oid) -> (String, String) {
+    let commit = repo.find_commit(oid).unwrap();
+    let name = |sig: git2::Signature<'_>| sig.name().unwrap().to_string();
+    (name(commit.author()), name(commit.committer()))
+}
+
+fn pairee() -> (String, String) {
+    ("Autor Pairee".into(), "Autor Pairee".into())
+}
+
+#[test]
+fn a_merge_commit_is_made_by_the_pairee_identity() {
+    let (_dir, repo, _main, _feature) = repo_with_feature();
+    write_and_commit(&repo, "main.txt", "main", "main work");
+    let Outcome::Committed(oid) = merge(&repo, "feature", &pairee_identity()).unwrap() else {
+        panic!("a clean merge is committed");
+    };
+    assert_eq!(made_by(&repo, oid), pairee());
+    let author = repo.find_commit(oid).unwrap().author().to_owned();
+    assert_eq!(author.email().ok(), Some("autor@example.invalid"));
+}
+
+#[test]
+fn without_a_pairee_identity_the_git_config_one_is_used() {
+    let (_dir, repo, _main, _feature) = repo_with_feature();
+    write_and_commit(&repo, "main.txt", "main", "main work");
+    let Outcome::Committed(oid) = merge(&repo, "feature", &Identity::default()).unwrap() else {
+        panic!("a clean merge is committed");
+    };
+    assert_eq!(
+        made_by(&repo, oid),
+        ("Test User".to_string(), "Test User".to_string())
+    );
+}
+
+#[test]
+fn a_revert_commit_is_made_by_the_pairee_identity() {
+    let (_dir, repo) = setup_temp_repo();
+    write_and_commit(&repo, "file.txt", "v1", "v1");
+    let v2 = write_and_commit(&repo, "file.txt", "v2", "v2");
+    let Outcome::Committed(oid) = revert(&repo, &v2.to_string(), &pairee_identity()).unwrap()
+    else {
+        panic!("a clean revert is committed");
+    };
+    assert_eq!(made_by(&repo, oid), pairee());
+}
+
+#[test]
+fn a_cherry_pick_keeps_its_author_and_is_committed_by_the_pairee_identity() {
+    let (_dir, repo, _main, feature) = repo_with_feature();
+    let Outcome::Committed(oid) =
+        cherry_pick(&repo, &feature.to_string(), &pairee_identity()).unwrap()
+    else {
+        panic!("a clean cherry-pick is committed");
+    };
+    assert_eq!(
+        made_by(&repo, oid),
+        ("Test User".to_string(), "Autor Pairee".to_string())
+    );
+}
+
+#[test]
+fn a_rebase_keeps_the_authors_and_is_committed_by_the_pairee_identity() {
+    let (_dir, repo) = setup_temp_repo();
+    write_and_commit(&repo, "base.txt", "base", "base");
+    let main = current_branch(&repo);
+    create_branch(&repo, "feat", "HEAD").unwrap();
+    write_and_commit(&repo, "main.txt", "main", "on main");
+    checkout_branch(&repo, "feat").unwrap();
+    write_and_commit(&repo, "feat.txt", "feat", "feat only");
+
+    rebase_branch(&repo, &main, &pairee_identity()).unwrap();
+
+    let head = repo.head().unwrap().target().unwrap();
+    assert_eq!(
+        made_by(&repo, head),
+        ("Test User".to_string(), "Autor Pairee".to_string())
+    );
+}
+
+#[test]
+fn a_stash_is_made_by_the_pairee_identity() {
+    let (_dir, mut repo) = setup_temp_repo();
+    write_and_commit(&repo, "file.txt", "committed", "base");
+    write_file(&repo, "file.txt", "changed");
+    stash_save(&mut repo, Some("wip"), false, &pairee_identity()).unwrap();
+    let oid = git2::Oid::from_str(&stash_oid(&mut repo, 0)).unwrap();
+    assert_eq!(made_by(&repo, oid), pairee());
+}
+
+#[test]
+fn an_annotated_tag_is_tagged_by_the_pairee_identity() {
+    let (_dir, repo) = setup_temp_repo();
+    write_and_commit(&repo, "file.txt", "v1", "v1");
+    let oid = create_tag(&repo, "v1", "HEAD", Some("release"), &pairee_identity()).unwrap();
+    let tag = repo.find_tag(oid).unwrap();
+    let tagger = tag.tagger().unwrap();
+    assert_eq!(tagger.name().ok(), Some("Autor Pairee"));
 }

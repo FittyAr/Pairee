@@ -197,6 +197,7 @@ fn pull_with_conflicts_reports_the_files_instead_of_success() {
         GitNetOp::Pull {
             repo_path: work.path().to_path_buf(),
             branch,
+            identity: Default::default(),
         },
         FollowUp::Info,
     );

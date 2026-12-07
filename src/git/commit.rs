@@ -1,4 +1,4 @@
-use crate::git::signature::{fallback_identity, resolve_signature};
+use crate::git::signature::{Identity, fallback_identity, resolve_signature};
 
 /// File in the git directory listing the other parents of an in-progress merge.
 const MERGE_HEAD_FILE: &str = "MERGE_HEAD";
@@ -16,15 +16,16 @@ pub fn commit(
     commit_as(repo, message, &sig, &sig)
 }
 
-/// Commits the index as `author` (the configured identity when `None`),
-/// committed by the configured identity, recording every parent of an
-/// in-progress merge and ending a pending merge / cherry-pick / revert.
+/// Commits the index as `author` (`identity` when `None`), committed by
+/// `identity`, recording every parent of an in-progress merge and ending a
+/// pending merge / cherry-pick / revert.
 pub fn commit_staged(
     repo: &git2::Repository,
     message: &str,
     author: Option<&git2::Signature<'_>>,
+    identity: &Identity,
 ) -> anyhow::Result<git2::Oid> {
-    let committer = resolve_signature(repo, "", "", fallback_identity())?;
+    let committer = identity.signature(repo)?;
     commit_as(repo, message, author.unwrap_or(&committer), &committer)
 }
 
@@ -92,8 +93,8 @@ pub fn commit_amend(
     let parent = head.peel_to_commit()?;
 
     // Like `git commit --amend`, the original author stays unless one is
-    // given; the committer is the configured identity.
-    let committer = resolve_signature(repo, "", "", fallback_identity())?;
+    // given; the committer is the given identity (else the Git config's).
+    let committer = resolve_signature(repo, author_name, author_email, fallback_identity())?;
     let author = if author_name.is_empty() && author_email.is_empty() {
         parent.author().to_owned()
     } else {

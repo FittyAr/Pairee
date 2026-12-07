@@ -15,8 +15,13 @@ fn abort_with(rebase: &mut git2::Rebase<'_>, err: anyhow::Error) -> anyhow::Erro
     }
 }
 
-/// Rebase the current branch onto `onto_branch_name`.
-pub fn rebase_branch(repo: &git2::Repository, onto_branch_name: &str) -> Result<()> {
+/// Rebase the current branch onto `onto_branch_name`. The rebased commits
+/// keep their authors and are committed by `identity`.
+pub fn rebase_branch(
+    repo: &git2::Repository,
+    onto_branch_name: &str,
+    identity: &crate::git::signature::Identity,
+) -> Result<()> {
     // Find the target branch reference and annotated commit
     let onto_branch = repo
         .find_branch(onto_branch_name, git2::BranchType::Local)
@@ -32,7 +37,7 @@ pub fn rebase_branch(repo: &git2::Repository, onto_branch_name: &str) -> Result<
         .rebase(None, Some(&onto_annotated), None, Some(&mut rebase_opts))
         .map_err(|e| failed("git_error_rebase_start", e))?;
 
-    let sig = crate::git::signature::default_signature(repo)?;
+    let sig = identity.signature(repo)?;
 
     while let Some(op_res) = rebase.next() {
         if let Err(e) = op_res {

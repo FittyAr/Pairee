@@ -69,7 +69,13 @@ fn test_get_stash_diff() {
 
     std::fs::write(&file_path, "stashed changes\n").unwrap();
 
-    stash_save(&mut repo, Some("my test stash"), false).unwrap();
+    stash_save(
+        &mut repo,
+        Some("my test stash"),
+        false,
+        &Identity::default(),
+    )
+    .unwrap();
     let stashes = list_stashes(&mut repo).unwrap();
     assert_eq!(stashes.len(), 1);
 

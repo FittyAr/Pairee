@@ -29,6 +29,8 @@ pub enum GitNetOp {
     Pull {
         repo_path: PathBuf,
         branch: String,
+        /// Who makes the merge commit, if the pull needs one.
+        identity: crate::git::signature::Identity,
     },
     Push {
         repo_path: PathBuf,

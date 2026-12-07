@@ -6,6 +6,7 @@ use crate::app::git_local::{GitContext, GitFailure, reload_panel};
 use crate::app::state::popup::{Dialog, GitNameAction, GitNamePromptState as Prompt, KeyHandler};
 use crate::app::state::{AppState, PopupType};
 use crate::app::text_input::TextField;
+use crate::git::signature::Identity;
 use crate::keybindings::Action;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use git2::Repository;
@@ -21,7 +22,7 @@ pub fn open_name_prompt(state: &mut AppState, repo_path: &Path, action: GitNameA
 pub fn handle_prompt(
     state: &mut AppState,
     key: KeyEvent,
-    _context: &mut AppContext,
+    context: &mut AppContext,
 ) -> Result<Option<Action>, ()> {
     let Some(PopupType::GitNamePrompt(prompt)) = state.dialogs.top_mut() else {
         return Err(());
@@ -37,7 +38,7 @@ pub fn handle_prompt(
     let field = (prompt.cursor_idx == 0).then_some(&mut prompt.input);
     match Prompt::FORM.handle(&mut prompt.cursor_idx, field, &key) {
         FormKey::Activate(Prompt::BUTTON_CANCEL) | FormKey::Cancel => back(state),
-        FormKey::Activate(_) => submit(state),
+        FormKey::Activate(_) => submit(state, Identity::from_settings(&context.config.settings)),
         FormKey::Toggle(_) | FormKey::Handled | FormKey::Other => {}
     }
     Ok(None)
@@ -48,8 +49,9 @@ fn back(state: &mut AppState) {
     state.dialogs.pop_as::<Prompt>();
 }
 
-/// OK: runs the action in the background over the restored Git panel.
-fn submit(state: &mut AppState) {
+/// OK: runs the action in the background over the restored Git panel,
+/// as `identity`.
+fn submit(state: &mut AppState, identity: Identity) {
     let Some(PopupType::GitNamePrompt(prompt)) = state.dialogs.top() else {
         return;
     };
@@ -69,7 +71,7 @@ fn submit(state: &mut AppState) {
     let name = input.text().to_string();
     state.run_git_local(
         &repo_path,
-        move |repo| run(&action, repo, &name),
+        move |repo| run(&action, repo, &name, &identity),
         reload_panel(&repo_path),
     );
 }
@@ -85,7 +87,12 @@ fn is_noop(action: &GitNameAction, name: &str) -> bool {
 }
 
 /// Runs `action` with the typed `name` (on the job thread).
-fn run(action: &GitNameAction, repo: &mut Repository, name: &str) -> Result<(), GitFailure> {
+fn run(
+    action: &GitNameAction,
+    repo: &mut Repository,
+    name: &str,
+    identity: &Identity,
+) -> Result<(), GitFailure> {
     use crate::git::{branches, stash, tags};
     match action {
         GitNameAction::CreateBranch { start_point } => {
@@ -96,13 +103,15 @@ fn run(action: &GitNameAction, repo: &mut Repository, name: &str) -> Result<(), 
         }
         GitNameAction::SaveStash { include_untracked } => {
             let message = (!name.trim().is_empty()).then_some(name);
-            stash::stash_save(repo, message, *include_untracked)
+            stash::stash_save(repo, message, *include_untracked, identity)
                 .map(|_| ())
                 .ctx("git_error_stash_save_failed")
         }
-        GitNameAction::CreateTag { target } => tags::create_tag(repo, name.trim(), target, None)
-            .map(|_| ())
-            .ctx("git_error_create_tag_failed"),
+        GitNameAction::CreateTag { target } => {
+            tags::create_tag(repo, name.trim(), target, None, identity)
+                .map(|_| ())
+                .ctx("git_error_create_tag_failed")
+        }
     }
 }
 

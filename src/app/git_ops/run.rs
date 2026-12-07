@@ -42,10 +42,14 @@ fn execute(op: &GitNetOp, hooks: NetHooks<'_>) -> anyhow::Result<Vec<String>> {
             let remote_name = remote::resolve_remote_name(&repo, None)?;
             done(remote::fetch(&repo, &remote_name, hooks))
         }
-        GitNetOp::Pull { repo_path, branch } => {
+        GitNetOp::Pull {
+            repo_path,
+            branch,
+            identity,
+        } => {
             let repo = open(repo_path)?;
             let remote_name = remote::resolve_remote_name(&repo, Some(branch))?;
-            match remote::pull(&repo, &remote_name, branch, hooks)? {
+            match remote::pull(&repo, &remote_name, branch, hooks, identity)? {
                 Outcome::Conflicts(paths) => Ok(paths),
                 _ => Ok(Vec::new()),
             }

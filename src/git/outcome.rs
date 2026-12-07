@@ -127,18 +127,19 @@ pub fn conflicted_paths(repo: &git2::Repository) -> anyhow::Result<Vec<String>> 
 }
 
 /// After the index and working tree hold the operation's result: reports
-/// the conflicts, or commits the result with `message` (by `author`, or the
-/// configured identity) and ends the operation.
+/// the conflicts, or commits the result with `message` (by `author`, or
+/// `identity`; committed by `identity`) and ends the operation.
 pub fn commit_or_conflicts(
     repo: &git2::Repository,
     message: &str,
     author: Option<&git2::Signature<'_>>,
+    identity: &crate::git::signature::Identity,
 ) -> anyhow::Result<Outcome> {
     let conflicts = conflicted_paths(repo)?;
     if !conflicts.is_empty() {
         return Ok(Outcome::Conflicts(conflicts));
     }
-    let oid = crate::git::commit::commit_staged(repo, message, author)?;
+    let oid = crate::git::commit::commit_staged(repo, message, author, identity)?;
     Ok(Outcome::Committed(oid))
 }
 

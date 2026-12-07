@@ -1,5 +1,6 @@
 use crate::config::localization::t;
 use crate::git::outcome::{Outcome, PendingOperation, commit_or_conflicts, prepared_message};
+use crate::git::signature::Identity;
 use crate::git::worktree::{fast_forward, local_changes_error};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -11,22 +12,29 @@ use std::path::PathBuf;
 /// once with Git's default message, conflicts leave the merge in progress
 /// (`MERGE_HEAD`, conflict markers in the files) for the user to resolve and
 /// commit or abort. Both refuse when local changes would be overwritten.
-pub fn merge(repo: &git2::Repository, branch_name: &str) -> anyhow::Result<Outcome> {
+/// The merge commit is made by `identity`.
+pub fn merge(
+    repo: &git2::Repository,
+    branch_name: &str,
+    identity: &Identity,
+) -> anyhow::Result<Outcome> {
     let branch = repo
         .find_branch(branch_name, git2::BranchType::Local)
         .or_else(|_| repo.find_branch(branch_name, git2::BranchType::Remote))
         .map_err(|_| anyhow::anyhow!(t("git_error_branch_not_found").replace("{}", branch_name)))?;
     let annotated_commit = repo.reference_to_annotated_commit(branch.get())?;
-    merge_annotated(repo, &annotated_commit, branch_name, None)
+    merge_annotated(repo, &annotated_commit, branch_name, None, identity)
 }
 
 /// Merges `theirs` (the branch `label`) into HEAD. The merge commit gets
-/// `message`, or the one Git prepared (`MERGE_MSG`, else "Merge branch").
+/// `message`, or the one Git prepared (`MERGE_MSG`, else "Merge branch"),
+/// and is made by `identity`.
 pub fn merge_annotated(
     repo: &git2::Repository,
     theirs: &git2::AnnotatedCommit<'_>,
     label: &str,
     message: Option<&str>,
+    identity: &Identity,
 ) -> anyhow::Result<Outcome> {
     crate::git::outcome::ensure_no_pending(repo)?;
     let (analysis, _) = repo.merge_analysis(&[theirs])?;
@@ -42,7 +50,7 @@ pub fn merge_annotated(
         let message = message
             .map(str::to_string)
             .unwrap_or_else(|| prepared_message(repo, &format!("Merge branch '{label}'")));
-        commit_or_conflicts(repo, &message, None)
+        commit_or_conflicts(repo, &message, None, identity)
     } else {
         anyhow::bail!(t("git_error_merge_unsupported"))
     }

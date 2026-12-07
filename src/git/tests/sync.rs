@@ -86,7 +86,14 @@ fn test_pull_fast_forward_keeps_unrelated_local_changes() {
     write_file(&pair.local, "local.txt", "local edit");
     let branch = current_branch(&pair.local);
 
-    pull(&pair.local, "origin", &branch, NetHooks::default()).unwrap();
+    pull(
+        &pair.local,
+        "origin",
+        &branch,
+        NetHooks::default(),
+        &Identity::default(),
+    )
+    .unwrap();
 
     assert_eq!(head_oid(&pair.local), pushed);
     assert_eq!(read_file(&pair.local, "shared.txt"), "shared v2");
@@ -102,7 +109,14 @@ fn test_pull_refuses_to_overwrite_local_changes() {
     let before = head_oid(&pair.local);
     let branch = current_branch(&pair.local);
 
-    let err = pull(&pair.local, "origin", &branch, NetHooks::default()).unwrap_err();
+    let err = pull(
+        &pair.local,
+        "origin",
+        &branch,
+        NetHooks::default(),
+        &Identity::default(),
+    )
+    .unwrap_err();
 
     assert_eq!(err.to_string(), t("git_error_local_changes_overwritten"));
     assert_eq!(read_file(&pair.local, "shared.txt"), "uncommitted work");
@@ -116,7 +130,14 @@ fn test_pull_normal_merge_records_both_parents() {
     let ours = write_and_commit(&pair.local, "ours.txt", "ours", "local work");
     let branch = current_branch(&pair.local);
 
-    pull(&pair.local, "origin", &branch, NetHooks::default()).unwrap();
+    pull(
+        &pair.local,
+        "origin",
+        &branch,
+        NetHooks::default(),
+        &Identity::default(),
+    )
+    .unwrap();
 
     let head = pair.local.head().unwrap().peel_to_commit().unwrap();
     let parents: Vec<git2::Oid> = head.parent_ids().collect();
@@ -128,13 +149,46 @@ fn test_pull_normal_merge_records_both_parents() {
 }
 
 #[test]
+fn a_pull_merge_commit_is_made_by_the_given_identity() {
+    let pair = setup_pair();
+    other_pushes(&pair, "theirs.txt", "theirs");
+    write_and_commit(&pair.local, "ours.txt", "ours", "local work");
+    let branch = current_branch(&pair.local);
+    let identity = Identity {
+        name: "Autor Pairee".into(),
+        email: "autor@example.invalid".into(),
+    };
+
+    pull(
+        &pair.local,
+        "origin",
+        &branch,
+        NetHooks::default(),
+        &identity,
+    )
+    .unwrap();
+
+    let head = pair.local.head().unwrap().peel_to_commit().unwrap();
+    assert_eq!(head.parent_count(), 2);
+    assert_eq!(head.author().name().ok(), Some("Autor Pairee"));
+    assert_eq!(head.committer().email().ok(), Some("autor@example.invalid"));
+}
+
+#[test]
 fn test_pull_with_conflicts_leaves_the_merge_in_progress() {
     let pair = setup_pair();
     other_pushes(&pair, "shared.txt", "theirs\n");
     write_and_commit(&pair.local, "shared.txt", "ours\n", "local work");
     let branch = current_branch(&pair.local);
 
-    let outcome = pull(&pair.local, "origin", &branch, NetHooks::default()).unwrap();
+    let outcome = pull(
+        &pair.local,
+        "origin",
+        &branch,
+        NetHooks::default(),
+        &Identity::default(),
+    )
+    .unwrap();
 
     assert_eq!(outcome, Outcome::Conflicts(vec!["shared.txt".into()]));
     assert_eq!(pair.local.state(), git2::RepositoryState::Merge);
@@ -168,7 +222,14 @@ fn test_pull_uses_configured_upstream() {
         .unwrap();
 
     // There is no origin/topic: only the configured upstream can satisfy this.
-    pull(&pair.local, "origin", "topic", NetHooks::default()).unwrap();
+    pull(
+        &pair.local,
+        "origin",
+        "topic",
+        NetHooks::default(),
+        &Identity::default(),
+    )
+    .unwrap();
 
     assert_eq!(head_oid(&pair.local), pushed);
     assert_eq!(read_file(&pair.local, "shared.txt"), "published");

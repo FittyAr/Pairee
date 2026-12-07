@@ -25,13 +25,15 @@ pub fn list_stashes(repo: &mut git2::Repository) -> anyhow::Result<Vec<StashInfo
     Ok(list)
 }
 
-/// Saves the working directory and index changes to a new stash entry.
+/// Saves the working directory and index changes to a new stash entry,
+/// made by `identity`.
 pub fn stash_save(
     repo: &mut git2::Repository,
     message: Option<&str>,
     include_untracked: bool,
+    identity: &crate::git::signature::Identity,
 ) -> anyhow::Result<()> {
-    let sig = crate::git::signature::default_signature(repo)?;
+    let sig = identity.signature(repo)?;
     let mut flags = git2::StashFlags::DEFAULT;
     if include_untracked {
         flags.insert(git2::StashFlags::INCLUDE_UNTRACKED);

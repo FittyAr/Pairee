@@ -1,13 +1,15 @@
-/// Creates a new tag pointing to `target` (commit hash, branch, or HEAD).
+/// Creates a new tag pointing to `target` (commit hash, branch, or HEAD);
+/// an annotated one (with `message`) is tagged by `identity`.
 pub fn create_tag(
     repo: &git2::Repository,
     tag_name: &str,
     target: &str,
     message: Option<&str>,
+    identity: &crate::git::signature::Identity,
 ) -> anyhow::Result<git2::Oid> {
     let obj = repo.revparse_single(target)?;
     if let Some(msg) = message {
-        let sig = crate::git::signature::default_signature(repo)?;
+        let sig = identity.signature(repo)?;
         let oid = repo.tag(tag_name, &obj, &sig, msg, false)?;
         Ok(oid)
     } else {
