@@ -145,15 +145,15 @@ fn finish_submit_wizard(
             developer_tool::progress_finish(Some(tx), None, Some(err));
             return;
         }
+        let (name, version) = manifest_name_version(&plugin_path);
         if token.is_empty() {
             let temp_dir = crate::plugin::developer_tool::temp_registry_dir();
-            let result =
-                t("plugin_dev_no_token_inst").replace("{}", &temp_dir.display().to_string());
+            let result = developer_tool::manual_instructions(&temp_dir, &name, &version);
             developer_tool::progress_finish(Some(tx), Some(result), None);
             return;
         }
-        let plugin_name = manifest_name(&plugin_path);
-        tokio::spawn(submit_in_background(token, commit_msg, plugin_name, tx));
+        let plugin = PluginId { name, version };
+        tokio::spawn(submit_in_background(token, commit_msg, plugin, tx));
     });
     menu.installed = super::super::reload_installed_plugins(context, menu.index.as_ref());
 }
@@ -166,19 +166,32 @@ fn package_and_commit(plugin_path: &Path, commit_msg: &str, tx: &DevTx) -> Resul
         .map_err(|e| t("plugin_dev_err_git_commit").replace("{:?}", &format!("{:?}", e)))
 }
 
-/// Plugin name from `manifest.toml`, empty when it cannot be read.
-fn manifest_name(plugin_path: &Path) -> String {
+/// Plugin name and version from `manifest.toml`, empty when it cannot be
+/// read.
+fn manifest_name_version(plugin_path: &Path) -> (String, String) {
     std::fs::read_to_string(plugin_path.join("manifest.toml"))
         .ok()
         .and_then(|content| crate::plugin::loader::PluginManifest::parse(&content).ok())
-        .map(|manifest| manifest.name)
+        .map(|manifest| (manifest.name, manifest.version))
         .unwrap_or_default()
 }
 
-/// Forks, pushes and opens the registry pull request, reporting with a toast.
-async fn submit_in_background(token: String, commit_msg: String, plugin_name: String, tx: DevTx) {
+/// The submitted plugin's name and version.
+struct PluginId {
+    name: String,
+    version: String,
+}
+
+/// Pushes a new branch (to the fork, or to the official repository for its
+/// owner) and opens the registry pull request, reporting with a toast.
+async fn submit_in_background(token: String, commit_msg: String, plugin: PluginId, tx: DevTx) {
     use crate::app::input_popup::plugin_menu::toast::{Toast, notify};
-    match developer_tool::run_automatic_submit(&token, &commit_msg, &plugin_name).await {
+    let submission = developer_tool::Submission {
+        name: &plugin.name,
+        version: &plugin.version,
+        message: &commit_msg,
+    };
+    match developer_tool::run_automatic_submit(&token, &submission).await {
         Ok(msg) => {
             let title = t("plugin_dev_toast_submitted_title");
             notify(Toast { title, msg }, "info").await;
@@ -190,7 +203,7 @@ async fn submit_in_background(token: String, commit_msg: String, plugin_name: St
         }
         Err(e) => {
             let title = t("plugin_dev_toast_submit_fail_title");
-            let msg = format!("{:?}", e);
+            let msg = format!("{e:#}");
             notify(
                 Toast {
                     title,

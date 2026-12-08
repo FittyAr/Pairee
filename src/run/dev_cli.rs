@@ -134,7 +134,7 @@ async fn submit() -> Result<()> {
         anyhow::bail!(err_msg);
     }
     let content = std::fs::read_to_string(path.join("manifest.toml"))?;
-    let plugin_name = crate::plugin::loader::PluginManifest::parse(&content)?.name;
+    let manifest = crate::plugin::loader::PluginManifest::parse(&content)?;
 
     // 1. Package into the temp registry clone.
     println!(
@@ -155,11 +155,16 @@ async fn submit() -> Result<()> {
     let token = prompt_secret(&t("plugin_dev_submit_prompt"))?;
     if token.is_empty() {
         let temp_dir = crate::plugin::developer_tool::temp_registry_dir();
-        let msg = t("plugin_dev_no_token_inst").replace("{}", &temp_dir.display().to_string());
+        let msg = developer_tool::manual_instructions(&temp_dir, &manifest.name, &manifest.version);
         println!("\n{msg}");
     } else {
         println!("{}", t("plugin_dev_submit_sending"));
-        match developer_tool::run_automatic_submit(&token, &commit_msg, &plugin_name).await {
+        let submission = developer_tool::Submission {
+            name: &manifest.name,
+            version: &manifest.version,
+            message: &commit_msg,
+        };
+        match developer_tool::run_automatic_submit(&token, &submission).await {
             Ok(success_msg) => println!("{success_msg}"),
             Err(e) => anyhow::bail!(t("plugin_dev_submit_failed").replace("{}", &format!("{e:#}"))),
         }

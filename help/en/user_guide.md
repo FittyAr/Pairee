@@ -196,9 +196,9 @@ If you wish to write your own custom plugins, review safety rules, or submit to 
 * **Package (Option 3):** Prepares a local temporary clone of the official `plugin-registry` branch, validates metadata files, copies all plugin assets into the branch, appends/updates its index entry in the master `registry/index.toml` file (metadata only), and embeds the file list with SHA-256 hashes into the manifest copy. It also auto-assigns the MIT license and generates a license file if none is present. It also outputs the absolute path of the local registry cache where the plugin was packaged.
 * **Install local development plugin (Option 4):** Copies the active development plugin directly into Pairee's runtime directory and registers it in the lockfile (`plugins.lock`). This makes it appear instantly in the "Installed Plugins" list (Tab 0) so you can execute and test it locally.
 * **Submit plugin (GitHub PR) (Option 5):** Prompts for a commit description and initiates the submission process.
-   - **With GitHub Token:** Automatically forks the official `FittyAr/Pairee` repository, pushes the branch, and creates a Pull Request.
+   - **With GitHub Token:** Pushes a new branch `plugin/<name>-<version>` and opens a Pull Request against `plugin-registry`: from your fork of `FittyAr/Pairee` (made automatically), or, if you own that repository or may push to it, from a new, unused branch of the repository itself. It never pushes to `plugin-registry`, `master` or `main`, so every submission is reviewed.
    - **Without GitHub Token (Manual):** Performs a local git commit in the temporary folder and prints the exact commands you need to run in your terminal to push and open the Pull Request manually.
-   - **Security Note:** If provided, the token is never stored on disk or environment variables; it is only held in temporary memory during the PR transaction.
+   - **Security Note:** The token is shown as `*` while typed. It is never stored on disk or in environment variables; it is only held in memory during the PR transaction.
 
 For technical deep-dives:
 * 📚 [**Plugin Developer Guide on GitHub**](https://github.com/FittyAr/Pairee/blob/master/docs/plugin-dev-guide.md)

@@ -390,14 +390,17 @@ With `pairee developer` (CLI) or the Developer Tools tab, shown when `plugins_de
    pairee developer package
    ```
    This generates `sha256.sum` containing hashes of every file in the directory. Nothing is signed locally: the registry signs after the merge (section 10).
-3. Runs the submit wizard (`pairee developer submit`, or **Submit Plugin** in the Developer Tools tab). It packages the plugin, asks for a commit description and commits the staged registry copy on the `plugin-registry` branch of the local registry clone (`<cache>/temp_registry`); no other branch is created. A clone that still holds packaged but unsubmitted work is kept as it is, offline or not, instead of being reset to the registry.
-4. Optionally gives a GitHub personal access token (typed without echo in the CLI). There is no fork URL to enter: the fork is the token owner's. With a token the Rust engine:
-   * reads the account's login from the token (`GET /user`) and forks `FittyAr/Pairee` into it (`POST /repos/FittyAr/Pairee/forks`);
-   * waits until the fork exists (polls for up to a minute; forking is asynchronous);
-   * force-pushes `plugin-registry` to `https://github.com/<login>/Pairee.git` (refspec `+refs/heads/plugin-registry:refs/heads/plugin-registry`, the token goes through the credentials callback, at most one attempt, and a ref the server rejects is an error);
-   * opens a Pull Request from `<login>:plugin-registry` to the official `plugin-registry` branch.
+3. Runs the submit wizard (`pairee developer submit`, or **Submit Plugin** in the Developer Tools tab). It packages the plugin, asks for a commit description and commits the staged registry copy on the `plugin-registry` branch of the local registry clone (`<cache>/temp_registry`); that commit is pushed as a new branch of the remote repository (step 4), never as its `plugin-registry`. A clone that still holds packaged but unsubmitted work is kept as it is, offline or not, instead of being reset to the registry.
+4. Optionally gives a GitHub personal access token (typed without echo in the CLI, shown as `*` in the TUI). There is no fork URL to enter. A submission always goes through a new branch, `plugin/<name>-<version>`, and a pull request against `plugin-registry`. With a token the Rust engine (`plugin::developer_tool::submit`):
+   * reads the account's login (`GET /user`) and the official repository (`GET /repos/FittyAr/Pairee`);
+   * when the account owns it or has the `push`, `maintain` or `admin` permission (GitHub does not fork a repository into its owner), picks the first branch name the repository does not have (`GET /repos/FittyAr/Pairee/branches/<name>` answers 404; `-2`, `-3`... up to 20 tries) and pushes `refs/heads/plugin-registry:refs/heads/<branch>` there, never forced; the pull request's head is that branch;
+   * otherwise forks `FittyAr/Pairee` into the account (`POST /repos/FittyAr/Pairee/forks`; an answer naming `FittyAr/Pairee` itself takes the previous route), waits until the fork exists (polls for up to a minute; forking is asynchronous) and force-pushes `+refs/heads/plugin-registry:refs/heads/<branch>` to the fork; the pull request's head is `<fork owner>:<branch>`;
+   * refuses, before anything is sent, a refspec whose destination is not a full `refs/heads/<branch>` name or is `plugin-registry`, `master` or `main` (any case); the token goes through the credentials callback (at most one attempt, never into the clone's configuration), and a ref the server rejects is an error;
+   * opens a pull request from that head to the official `plugin-registry` branch.
 
-   Without a token the wizard prints the manual commands (add your fork as a remote, push `plugin-registry`, open the PR).
+   Without a token the wizard prints the manual commands: push the clone's `plugin-registry` to `refs/heads/plugin/<name>-<version>` of the fork (or of `FittyAr/Pairee` for its owner), then open the pull request.
+
+   The branch's ruleset should also require a pull request (rule `pull_request`), so that no push, from Pairee or anyone else, can reach `plugin-registry` without review.
 
 ---
 
