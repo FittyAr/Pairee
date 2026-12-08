@@ -4,17 +4,24 @@
 /// error is reported and the item is left in place, so the user can decide to
 /// delete it permanently instead.
 pub(super) fn send_to_recycle_bin_helper(path: &std::path::Path) -> std::io::Result<()> {
-    trash::delete(path).map_err(|e| {
-        // The trash libraries do not always say why (macOS reports only an
-        // OS status): a folder refusing the removal is checked directly.
-        let (kind, reason) = match removal_refused(path) {
-            Some(refused) => (refused.kind(), refused.to_string()),
-            None => trash_reason(e),
-        };
+    let failed = |kind, reason: &str| {
         let message = crate::config::localization::t("error_trash_failed")
             .replacen("{}", &path.to_string_lossy(), 1)
-            .replacen("{}", &reason, 1);
+            .replacen("{}", reason, 1);
         std::io::Error::new(kind, message)
+    };
+    // Checked first: when the folder holding `path` refuses the removal,
+    // the XDG trash falls back to the home trash, and when that is on
+    // another file system it copies the item there and deletes it: the
+    // contents go before the item itself fails, so the item is left
+    // emptied. The trash libraries do not always say why either (macOS
+    // reports only an OS status).
+    if let Some(refused) = removal_refused(path) {
+        return Err(failed(refused.kind(), &refused.to_string()));
+    }
+    trash::delete(path).map_err(|e| {
+        let (kind, reason) = trash_reason(e);
+        failed(kind, &reason)
     })
 }
 
