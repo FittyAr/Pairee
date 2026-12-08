@@ -33,6 +33,9 @@ pub struct QuickViewState {
     /// Requested preview and when it was requested (debounce).
     pending: Option<(PreviewKey, Instant)>,
     cache: PreviewCache,
+    /// Whether images were allowed by the last update, for the updates
+    /// made when a listing arrives.
+    allow_image: bool,
 }
 
 impl AppState {
@@ -40,6 +43,7 @@ impl AppState {
     /// previews are shown at once, others are loaded by
     /// [`AppState::poll_quick_view`] once the cursor settles.
     pub fn update_quick_view_images(&mut self, allow_image: bool) {
+        self.quick_view.allow_image = allow_image;
         if !self.panels.quick_view_active {
             return;
         }
@@ -80,6 +84,22 @@ impl AppState {
                 self.quick_view.pending = Some((key, Instant::now()));
             }
         }
+    }
+
+    /// A new listing of the active panel arrived: the entry under the
+    /// cursor may be another one (entering or leaving a folder updates the
+    /// quick view before the new listing is read). Points the quick view,
+    /// and its plugin widget, at the new target when it changed.
+    pub(crate) fn retarget_quick_view(&mut self) {
+        if !self.panels.quick_view_active {
+            return;
+        }
+        if let Some(PopupType::QuickViewPanel(qv)) = self.dialogs.top()
+            && self.quick_view_target().is_some_and(|e| e.path == qv.path)
+        {
+            return;
+        }
+        self.update_quick_view_images(self.quick_view.allow_image);
     }
 
     /// Starts debounced loads and applies finished ones. Returns `true` when

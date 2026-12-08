@@ -230,3 +230,30 @@ fn files_after_the_cursor_are_preloaded_ahead() {
         .collect();
     assert_eq!(names, ["b.txt", "c.txt", "d.txt"]);
 }
+
+#[test]
+fn a_new_listing_points_the_quick_view_at_the_new_cursor_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let sub = dir.path().join("sub1");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::write(sub.join("inner.txt"), "inner").unwrap();
+    let mut state = AppState::new(dir.path().to_path_buf(), dir.path().to_path_buf());
+    state.refresh_panel(ActivePanel::Left, false, true);
+    state.panels.quick_view_active = true;
+    let shown = |state: &AppState| match state.dialogs.top() {
+        Some(PopupType::QuickViewPanel(qv)) => Some(qv.path.clone()),
+        _ => None,
+    };
+    let panel = state.panels.side_mut(ActivePanel::Left);
+    panel.cursor_index = panel.entries.iter().position(|e| e.path == sub).unwrap();
+    state.update_quick_view_images(false);
+    assert_eq!(shown(&state), Some(sub.clone()));
+
+    // Entering `sub1`: the action updates the quick view while the old
+    // listing is still shown; the new one arrives afterwards.
+    state.panels.side_mut(ActivePanel::Left).current_path = sub.clone();
+    state.refresh_panel(ActivePanel::Left, false, true);
+    let target = state.quick_view_target().expect("an entry").path;
+    assert_ne!(target, sub, "the cursor is inside sub1 now");
+    assert_eq!(shown(&state), Some(target));
+}

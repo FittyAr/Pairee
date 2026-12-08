@@ -125,9 +125,12 @@ impl AppState {
     pub fn poll_panel_listings(&mut self) -> bool {
         let mut changed = false;
         let mut failed = Vec::new();
+        let active_tab = self.panels.active_tab_id(self.panels.active);
+        let mut active_listed = false;
         for (_, tab) in self.panels.all_tabs_mut() {
             let panel = &mut tab.panel;
             if let Some(listing) = panel.listing.poll() {
+                active_listed |= tab.id == active_tab;
                 let show_hidden = listing.show_hidden;
                 settle_restore_check(panel, &listing);
                 if let Some(failure) = apply_listing(panel, listing) {
@@ -156,6 +159,9 @@ impl AppState {
                 Some(path) => self.report_not_entered(&path, &failure.error),
                 None => self.leave_unreadable_archive(id, &failure.error, show_hidden),
             }
+        }
+        if active_listed {
+            self.retarget_quick_view();
         }
         if changed {
             self.mark_ui_dirty();
