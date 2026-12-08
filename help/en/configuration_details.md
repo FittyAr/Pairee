@@ -72,7 +72,7 @@ Controls layout columns, directory display filters and updates.
 
 ### Sorting
 * **Sort folder names by extension:**
-  - *Description:* Sorts directories by their folder extension suffix instead of treating folders as having no extension.
+  - *Description:* When sorting by extension, orders the folders among themselves by their suffix (`lib.d` after `src`) instead of treating folders as having no extension. Folders are listed above the files either way.
 * **Allow reverse sort modes** (`allow_reverse_sort`, off by default):
   - *Description:* Choosing the sort mode the panel already uses again (`Ctrl+F3`...`Ctrl+F11`, **Left/Right → Sort by**) reverses the order; choosing it once more sorts ascending again, and choosing another mode sorts by it in ascending order. Folders stay above the files in either direction. Off, choosing the current mode changes nothing. The order can always be reversed with the *Reverse order* box of **Sort modes** (`Ctrl+F12`).
 * **Show sort mode letter:**

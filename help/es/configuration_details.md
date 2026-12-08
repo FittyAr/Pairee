@@ -69,7 +69,7 @@ Controla las columnas del listado, filtros y actualizaciones.
 
 ### Ordenación
 * **Sort folder names by extension (Ordenar carpetas por extensión):**
-  - *Descripción:* Ordena las carpetas basándose en su sufijo de extensión, en lugar de tratarlas como directorios sin extensión.
+  - *Descripción:* Al ordenar por extensión, ordena las carpetas entre sí por su sufijo (`lib.d` después de `src`) en lugar de tratarlas como carpetas sin extensión. Las carpetas quedan arriba de los archivos en los dos casos.
 * **Allow reverse sort modes (Permitir modos de orden inverso)** (`allow_reverse_sort`, desactivado por defecto):
   - *Descripción:* Volver a elegir el modo de orden que el panel ya usa (`Ctrl+F3`...`Ctrl+F11`, **Izquierda/Derecha → Ordenar por**) invierte el orden; elegirlo otra vez vuelve al orden ascendente, y elegir otro modo ordena por él en orden ascendente. Las carpetas quedan arriba de los archivos en los dos sentidos. Desactivado, elegir el modo actual no cambia nada. El orden siempre se puede invertir con la casilla *Orden inverso* de **Modos de orden** (`Ctrl+F12`).
 * **Show sort mode letter (Mostrar letra de ordenamiento):**

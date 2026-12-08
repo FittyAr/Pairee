@@ -151,18 +151,14 @@ pub fn sort_entries(
                 return std::cmp::Ordering::Greater;
             }
 
-            // Extension sort: folders and files are mixed by extension key
-            // All other sorts: directories sort before files, also in
-            // reverse order (as in Far, reversing only orders the folders
-            // and the files among themselves)
-            let dir_order = if matches!(sort_field, SortField::Extension) {
-                std::cmp::Ordering::Equal
-            } else {
-                match (a.is_dir, b.is_dir) {
-                    (true, false) => std::cmp::Ordering::Less,
-                    (false, true) => std::cmp::Ordering::Greater,
-                    _ => std::cmp::Ordering::Equal,
-                }
+            // Directories sort before files in every mode, also in reverse
+            // order (as in Far, reversing only orders the folders and the
+            // files among themselves). By extension, "Sort folder names by
+            // extension" only decides how the folders sort among themselves.
+            let dir_order = match (a.is_dir, b.is_dir) {
+                (true, false) => std::cmp::Ordering::Less,
+                (false, true) => std::cmp::Ordering::Greater,
+                _ => std::cmp::Ordering::Equal,
             };
 
             if dir_order != std::cmp::Ordering::Equal {
@@ -287,6 +283,55 @@ mod tests {
         sort_entries(&mut entries, SortField::Name, true, false, false, false);
         let names: Vec<String> = entries.into_iter().map(|e| e.name).collect();
         assert_eq!(names, ["..", "y", "x", "b.txt", "a.txt"]);
+    }
+
+    /// QD-02: by extension the folders were mixed with the files, so in
+    /// reverse order (`X▼`) they ended up below them.
+    #[test]
+    fn folders_stay_first_by_extension_in_both_directions() {
+        let dir = |name: &str| FileEntry {
+            is_dir: true,
+            ..entry(name)
+        };
+        let list = || {
+            vec![
+                entry("b.zip"),
+                dir("src"),
+                entry("a.txt"),
+                dir("lib.d"),
+                entry("README"),
+                dir(".."),
+            ]
+        };
+        let sort = |reverse: bool, folders_by_ext: bool| {
+            let mut entries = list();
+            sort_entries(
+                &mut entries,
+                SortField::Extension,
+                reverse,
+                false,
+                false,
+                folders_by_ext,
+            );
+            entries.into_iter().map(|e| e.name).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            sort(false, false),
+            ["..", "lib.d", "src", "README", "a.txt", "b.zip"]
+        );
+        assert_eq!(
+            sort(true, false),
+            ["..", "src", "lib.d", "b.zip", "a.txt", "README"]
+        );
+        // The option only orders the folders among themselves by their suffix.
+        assert_eq!(
+            sort(false, true),
+            ["..", "src", "lib.d", "README", "a.txt", "b.zip"]
+        );
+        assert_eq!(
+            sort(true, true),
+            ["..", "lib.d", "src", "b.zip", "a.txt", "README"]
+        );
     }
 
     #[test]
