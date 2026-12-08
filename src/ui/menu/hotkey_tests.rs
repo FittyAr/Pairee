@@ -73,3 +73,42 @@ fn menu_items_never_share_a_hotkey() {
         });
     }
 }
+
+/// An entry goes without a letter only when none is left for it: every
+/// letter of its label (that a keyboard types directly: ASCII or `ñ`) is
+/// already the letter of another entry of the menu. The Files menu has
+/// more entries than the alphabet has letters, so some must.
+#[test]
+fn an_entry_lacks_a_hotkey_only_when_its_letters_are_taken() {
+    let typeable = |c: &char| c.is_ascii_alphabetic() || *c == 'ñ';
+    let mut free = Vec::new();
+    for code in ["en", "es"] {
+        with_test_language(code, || {
+            for (menu, labels) in all_menus() {
+                let taken: Vec<char> = labels
+                    .iter()
+                    .filter_map(|label| parse_hotkey(label).hotkey)
+                    .collect();
+                for label in &labels {
+                    let parsed = parse_hotkey(label);
+                    if parsed.hotkey.is_some() {
+                        continue;
+                    }
+                    let left: String = parsed
+                        .clean_text
+                        .to_lowercase()
+                        .chars()
+                        .filter(typeable)
+                        .filter(|c| !taken.contains(c))
+                        .collect();
+                    if !left.is_empty() {
+                        free.push(format!("{code} menu {menu}: {label} could use {left:?}"));
+                    }
+                }
+            }
+        });
+    }
+    free.sort();
+    free.dedup();
+    assert!(free.is_empty(), "{free:#?}");
+}
