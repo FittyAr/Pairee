@@ -25,25 +25,42 @@ pub fn fetch_or_clone_registry(temp_dir: &std::path::Path) -> anyhow::Result<git
         let _ = std::fs::remove_dir_all(temp_dir);
     }
 
-    std::fs::create_dir_all(temp_dir)?;
-
-    let url = if let Some(local_path) = find_pairee_repo(BRANCH) {
+    let mut sources = Vec::new();
+    if let Some(local_path) = find_pairee_repo(BRANCH) {
         log::debug!(
             "plugin-registry: Using local repository clone for registry: {:?}",
             local_path
         );
-        local_path.to_string_lossy().into_owned()
-    } else {
-        log::debug!(
-            "plugin-registry: Local repo not found. Cloning registry from remote GitHub..."
-        );
-        GITHUB_URL.to_string()
-    };
+        sources.push(local_path.to_string_lossy().into_owned());
+    }
+    sources.push(GITHUB_URL.to_string());
+    clone_first(temp_dir, &sources)
+}
 
-    let mut builder = git2::build::RepoBuilder::new();
-    builder.branch(BRANCH);
-    let repo = builder.clone(&url, temp_dir)?;
-    Ok(repo)
+/// Clones `BRANCH` from the first of `sources` that has it. A local
+/// checkout may know the branch only as `origin/plugin-registry` (it was
+/// fetched, never checked out), which a clone cannot take; GitHub is the
+/// last source. A failed attempt leaves nothing behind for the next one.
+fn clone_first(temp_dir: &std::path::Path, sources: &[String]) -> anyhow::Result<git2::Repository> {
+    let mut last_error = None;
+    for url in sources {
+        let _ = std::fs::remove_dir_all(temp_dir);
+        std::fs::create_dir_all(temp_dir)?;
+        let mut builder = git2::build::RepoBuilder::new();
+        builder.branch(BRANCH);
+        match builder.clone(url, temp_dir) {
+            Ok(repo) => return Ok(repo),
+            Err(error) => {
+                log::debug!("plugin-registry: cannot clone {BRANCH} from {url}: {error}");
+                last_error = Some(error);
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(temp_dir);
+    Err(last_error.map_or_else(
+        || anyhow::anyhow!("no source to clone the registry from"),
+        anyhow::Error::from,
+    ))
 }
 
 /// The existing clone, brought up to date when that loses nothing. `None`
@@ -165,6 +182,36 @@ mod tests {
         // Uncommitted files are work too.
         std::fs::write(work.join("draft.txt"), "x").unwrap();
         assert!(has_unpushed_work(&kept));
+    }
+
+    #[test]
+    fn a_checkout_with_only_a_fetched_registry_falls_back_to_the_next_source() {
+        let root = tempfile::tempdir().unwrap();
+        let upstream = origin(&root.path().join("origin"));
+        // A checkout of master that knows plugin-registry only as
+        // origin/plugin-registry, like a developer's working copy.
+        let checkout = git2::Repository::init(root.path().join("checkout")).unwrap();
+        commit_file(&checkout, "README.md", "pairee", "master");
+        let fetched = upstream.head().unwrap().target().unwrap();
+        drop(checkout.reference(ORIGIN_REF, fetched, true, "fetch"));
+        let work = root.path().join("clone");
+        let sources = [
+            checkout.workdir().unwrap().to_string_lossy().into_owned(),
+            upstream.workdir().unwrap().to_string_lossy().into_owned(),
+        ];
+
+        let repo = clone_first(&work, &sources).expect("cloned from the second source");
+        assert!(repo.workdir().unwrap().join("index.toml").exists());
+        assert!(repo.find_reference(ORIGIN_REF).is_ok());
+    }
+
+    #[test]
+    fn no_source_with_the_registry_leaves_no_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let work = root.path().join("clone");
+        let missing = root.path().join("missing").to_string_lossy().into_owned();
+        assert!(clone_first(&work, &[missing]).is_err());
+        assert!(!work.exists());
     }
 
     #[test]
