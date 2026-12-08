@@ -32,9 +32,10 @@ impl DialogView for ScreensMenu {
             .max()
             .unwrap_or(0);
         let hint = t("screens_menu_hint");
+        let title = t("screens_menu_title");
         ListPopup {
-            area: list_area_with_hint(size, width.max(20), rows.len(), &hint, 20),
-            title: t("screens_menu_title"),
+            area: list_area_with_hint(size, &title, width.max(20), rows.len(), &hint, 20),
+            title,
             border: theme.ui.warning,
             empty: None,
             header: Vec::new(),

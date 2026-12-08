@@ -24,9 +24,15 @@ pub enum Scroll {
 }
 
 /// A centered box for a list of `rows` entries up to `width` columns wide
-/// (plus borders), at least 5 and at most `max_height` rows tall.
-pub fn list_area(screen: Rect, width: usize, rows: usize, max_height: u16) -> Rect {
-    let width = (width as u16 + 4).min(screen.width.saturating_sub(4));
+/// (plus borders), at least 5 and at most `max_height` rows tall. It is as
+/// wide as `title` too, so the title is never cut; never wider than the
+/// screen.
+pub fn list_area(screen: Rect, title: &str, width: usize, rows: usize, max_height: u16) -> Rect {
+    let width = width.max(crate::ui::text_width::display_width(title));
+    let width = u16::try_from(width)
+        .unwrap_or(u16::MAX)
+        .saturating_add(4)
+        .min(screen.width.saturating_sub(4));
     let height = (rows as u16 + 2)
         .clamp(5, max_height)
         .min(screen.height.saturating_sub(4));
@@ -37,6 +43,7 @@ pub fn list_area(screen: Rect, width: usize, rows: usize, max_height: u16) -> Re
 /// hint's longest line, and tall enough for the blank line and the hint.
 pub fn list_area_with_hint(
     screen: Rect,
+    title: &str,
     width: usize,
     rows: usize,
     hint: &str,
@@ -48,7 +55,13 @@ pub fn list_area_with_hint(
         .max()
         .unwrap_or(0);
     let hint_rows = 1 + hint.lines().count();
-    list_area(screen, width.max(hint_width), rows + hint_rows, max_height)
+    list_area(
+        screen,
+        title,
+        width.max(hint_width),
+        rows + hint_rows,
+        max_height,
+    )
 }
 
 /// `" >  item "` for the cursor row, `"    item "` otherwise.
@@ -177,4 +190,25 @@ fn hint_lines(hint: Option<String>, theme: &ResolvedTheme) -> Vec<Line<'static>>
                 .map(|l| Line::from(Span::styled(l.to_string(), fg(theme.ui.muted)))),
         )
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_list_box_is_as_wide_as_its_title_within_the_screen() {
+        let screen = Rect::new(0, 0, 100, 30);
+        let title = " Elegir el plugin en desarrollo activo ";
+        let area = list_area(screen, title, 20, 3, 15);
+        assert!(
+            usize::from(area.width) >= title.chars().count() + 2,
+            "the title fits between the corners: {area:?}"
+        );
+        // Entries wider than the title still decide.
+        assert_eq!(list_area(screen, " T ", 40, 3, 15).width, 44);
+        // Never wider than the screen.
+        let narrow = Rect::new(0, 0, 30, 30);
+        assert!(list_area(narrow, title, 20, 3, 15).width <= 26);
+    }
 }

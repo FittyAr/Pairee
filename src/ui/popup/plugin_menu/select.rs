@@ -15,13 +15,14 @@ impl DialogView for SelectDevPlugin {
         } = self;
         let width = options
             .iter()
-            .map(|(name, _)| name.len())
+            .map(|(name, _)| crate::ui::text_width::display_width(name))
             .max()
             .unwrap_or(0);
+        let title = t("dev_plugin_select_title");
         ListPopup {
             // Two extra columns for the scrollbar.
-            area: list_area(size, width.max(30) + 2, options.len(), 15),
-            title: t("dev_plugin_select_title"),
+            area: list_area(size, &title, width.max(30) + 2, options.len(), 15),
+            title,
             border: theme.ui.warning,
             empty: None,
             header: Vec::new(),

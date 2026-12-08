@@ -37,9 +37,10 @@ fn render_encodings(
         .collect();
     let width = rows.iter().map(|(text, _)| text.len()).max().unwrap_or(0);
     let hint = t("viewer_encoding_hint");
+    let title = t("viewer_encoding_title");
     ListPopup {
-        area: list_area_with_hint(size, width, rows.len(), &hint, 20),
-        title: t("viewer_encoding_title"),
+        area: list_area_with_hint(size, &title, width, rows.len(), &hint, 20),
+        title,
         border: theme.popup_border,
         empty: None,
         header: Vec::new(),
