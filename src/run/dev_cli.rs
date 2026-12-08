@@ -156,6 +156,12 @@ async fn submit() -> Result<()> {
     if token.is_empty() {
         let temp_dir = crate::plugin::developer_tool::temp_registry_dir();
         let msg = developer_tool::manual_instructions(&temp_dir, &manifest.name, &manifest.version);
+        // The instructions open with the "committed locally" line the TUI
+        // shows; it was just printed above.
+        let staged = t("plugin_dev_local_staged");
+        let msg = msg
+            .strip_prefix(staged.as_str())
+            .map_or(msg.as_str(), str::trim_start);
         println!("\n{msg}");
     } else {
         println!("{}", t("plugin_dev_submit_sending"));
