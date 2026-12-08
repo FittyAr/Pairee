@@ -73,7 +73,7 @@ pub async fn run_copy_phase(
     let ScanOutcome {
         mappings,
         dst_dirs,
-        dir_times,
+        copied_dirs,
         mut dirs_to_delete,
         refused,
         skipped,
@@ -94,7 +94,7 @@ pub async fn run_copy_phase(
     for (index, mapping) in mappings.into_iter().enumerate() {
         job.file(index, mapping).await?;
     }
-    job.date_folders(&dir_times);
+    job.finish_folders(&copied_dirs);
     let results = job.finish();
     if request.operation == TransferOperation::Move {
         cleanup_source_dirs(&mut dirs_to_delete, ctl, endpoints.src.as_ref());

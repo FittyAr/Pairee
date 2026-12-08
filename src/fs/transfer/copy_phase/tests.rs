@@ -590,6 +590,76 @@ async fn copied_folders_keep_their_times() {
     }
 }
 
+/// QC-08: with *Copy files access mode* copied folders keep their mode,
+/// as their files do (a private `700` folder no longer becomes `755`),
+/// locally and through the adapters. A folder that refuses writing (`500`)
+/// still gets its files, since its mode is set once they are written;
+/// without the option the folders get the default mode.
+#[cfg(unix)]
+#[tokio::test]
+async fn copied_folders_keep_their_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o7777;
+    let chmod = |p: &Path, m: u32| {
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
+    };
+    for endpoints in [Endpoints::local(), stream_endpoints()] {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("src").join("private");
+        std::fs::create_dir_all(src.join("sealed")).unwrap();
+        std::fs::write(src.join("a.txt"), b"a").unwrap();
+        std::fs::write(src.join("sealed").join("b.txt"), b"b").unwrap();
+        chmod(&src.join("a.txt"), 0o600);
+        chmod(&src.join("sealed"), 0o500);
+        chmod(&src, 0o700);
+        let dst = dir.path().join("dst");
+        std::fs::create_dir(&dst).unwrap();
+        chmod(&dst, 0o755);
+
+        let results = run_with(
+            endpoints.clone(),
+            TransferOperation::Copy,
+            std::slice::from_ref(&src),
+            &dst,
+            TransferOptions::default(),
+        )
+        .await;
+        assert_eq!(results.completed_files.len(), 2, "{results:?}");
+        let copy = dst.join("private");
+        assert_eq!(mode(&copy), 0o700);
+        assert_eq!(mode(&copy.join("a.txt")), 0o600);
+        assert_eq!(mode(&copy.join("sealed")), 0o500);
+        assert_eq!(
+            std::fs::read(copy.join("sealed").join("b.txt")).unwrap(),
+            b"b"
+        );
+        assert_eq!(mode(&dst), 0o755, "the existing folder keeps its mode");
+
+        // Without the option the copies get the default mode.
+        let plain = dir.path().join("plain");
+        std::fs::create_dir(&plain).unwrap();
+        let options = TransferOptions {
+            preserve_permissions: false,
+            ..TransferOptions::default()
+        };
+        run_with(
+            endpoints,
+            TransferOperation::Copy,
+            std::slice::from_ref(&src),
+            &plain,
+            options,
+        )
+        .await;
+        assert_ne!(mode(&plain.join("private")), 0o700);
+
+        // The test folder can be removed.
+        for copy in [&copy, &plain.join("private")] {
+            chmod(&copy.join("sealed"), 0o700);
+        }
+        chmod(&src.join("sealed"), 0o700);
+    }
+}
+
 /// A destination as Windows sees a path below a file: every lookup and
 /// creation under `self.0` fails with "path not found" (`ERROR_PATH_NOT_FOUND`,
 /// os error 3), not "not a directory".

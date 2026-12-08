@@ -45,7 +45,7 @@ fn folder_pair(
     modified: Option<std::time::SystemTime>,
     out: &mut ScanOutcome,
 ) {
-    out.dst_dir(to.to_path_buf(), modified);
+    out.dst_dir(from, to.to_path_buf(), modified);
     out.dirs_to_delete.push(from.to_path_buf());
     for item in Walker::new(&LocalVfs, from, WalkOptions::default()) {
         let item = match item {
@@ -60,7 +60,7 @@ fn folder_pair(
         };
         let dst = to.join(rel);
         if item.descends {
-            out.dst_dir(dst, item.entry.modified);
+            out.dst_dir(&item.entry.path, dst, item.entry.modified);
             out.dirs_to_delete.push(item.entry.path);
         } else {
             let size = if item.is_kept_link() {

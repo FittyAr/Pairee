@@ -113,17 +113,40 @@ fn copy_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
             ),
         ));
     }
-    std::fs::create_dir_all(dst)?;
+    // The folders this copy creates, parents first, with their source.
+    let mut created = Vec::new();
+    make_dir(src, dst, &mut created)?;
     for item in Walker::new(&LocalVfs, src, WalkOptions::following(true)) {
         let item = item?;
         let target = dst.join(item.path().strip_prefix(src).unwrap_or(item.path()));
         if item.is_dir() {
-            std::fs::create_dir_all(&target)?;
+            make_dir(item.path(), &target, &mut created)?;
         } else {
             copy_file(item.path(), &target)?;
         }
     }
+    // Their mode and times, as their files get, once everything is written
+    // in them (a file written in a folder changes its time, and a mode such
+    // as `500` would refuse the files): deepest first, best effort. Folders
+    // that were already there keep their own.
+    let options = crate::fs::transfer::options::TransferOptions::default();
+    for (src, dst) in created.iter().rev() {
+        let _ = crate::fs::transfer::metadata::preserve_metadata(src, dst, &options);
+    }
     Ok(())
+}
+
+/// Creates the folder `dst` (and its parents) for the source folder `src`,
+/// recording it in `created` when it was not there.
+fn make_dir(
+    src: &Path,
+    dst: &Path,
+    created: &mut Vec<(std::path::PathBuf, std::path::PathBuf)>,
+) -> std::io::Result<()> {
+    if !dst.exists() {
+        created.push((src.to_path_buf(), dst.to_path_buf()));
+    }
+    std::fs::create_dir_all(dst)
 }
 
 /// One file, through the atomic write every local copy uses, with its
@@ -197,6 +220,52 @@ mod tests {
             std::fs::read(moved.join("sub").join("f.txt")).unwrap(),
             b"data"
         );
+    }
+
+    /// QC-08: a folder copied as administrator keeps its mode and its
+    /// time, as its files do, once its files are written (also inside a
+    /// folder that refuses writing); a folder already there keeps its own.
+    #[cfg(unix)]
+    #[test]
+    fn copied_folders_keep_their_mode_and_time() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o7777;
+        let chmod = |p: &Path, m: u32| {
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
+        };
+        let modified = |p: &Path| std::fs::metadata(p).unwrap().modified().unwrap();
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_500_000_000);
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("private");
+        std::fs::create_dir_all(src.join("sealed")).unwrap();
+        std::fs::write(src.join("sealed").join("b.txt"), b"b").unwrap();
+        chmod(&src.join("sealed"), 0o500);
+        chmod(&src, 0o700);
+        crate::fs::set_modified(&src, old).unwrap();
+        let dst = dir.path().join("copy");
+        copy_recursive(&src, &dst).unwrap();
+        assert_eq!(mode(&dst), 0o700);
+        assert_eq!(modified(&dst), old);
+        assert_eq!(mode(&dst.join("sealed")), 0o500);
+        assert_eq!(
+            std::fs::read(dst.join("sealed").join("b.txt")).unwrap(),
+            b"b"
+        );
+
+        // Copied over a folder that is already there: that one is kept.
+        let existing = dir.path().join("existing");
+        std::fs::create_dir(&existing).unwrap();
+        chmod(&existing, 0o755);
+        copy_recursive(&src, &existing).unwrap();
+        assert_eq!(mode(&existing), 0o755);
+
+        for sealed in [
+            src.join("sealed"),
+            dst.join("sealed"),
+            existing.join("sealed"),
+        ] {
+            chmod(&sealed, 0o700);
+        }
     }
 
     /// QA-25: a refused file of a copy is retried alone, into the folder

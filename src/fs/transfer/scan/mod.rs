@@ -51,16 +51,25 @@ pub struct ScanRequest<'a> {
     pub dst_links: bool,
 }
 
+/// A destination folder made for a source folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopiedDir {
+    pub src: PathBuf,
+    pub dst: PathBuf,
+    /// The source folder's modification time, when known.
+    pub modified: Option<SystemTime>,
+}
+
 /// Result of the scan phase.
 #[derive(Debug, Default)]
 pub struct ScanOutcome {
     pub mappings: Vec<FileMapping>,
     /// Destination folders to create, parents first.
     pub dst_dirs: Vec<PathBuf>,
-    /// The destination folders of copied source folders, parents first,
-    /// with the source folder's modification time (dated once their
-    /// contents are written).
-    pub dir_times: Vec<(PathBuf, SystemTime)>,
+    /// The destination folders of copied source folders, parents first
+    /// (given the source folder's time and mode once their contents are
+    /// written).
+    pub copied_dirs: Vec<CopiedDir>,
     /// Source folders removed after a move or delete, parents first.
     pub dirs_to_delete: Vec<PathBuf>,
     /// Entries that cannot be transferred, with the reason.
@@ -108,11 +117,14 @@ fn is_plain_path(rel: &Path) -> bool {
 }
 
 impl ScanOutcome {
-    /// A destination folder for a source folder modified at `modified`.
-    pub(super) fn dst_dir(&mut self, dst: PathBuf, modified: Option<SystemTime>) {
-        if let Some(time) = modified {
-            self.dir_times.push((dst.clone(), time));
-        }
+    /// A destination folder for the source folder `src`, modified at
+    /// `modified`.
+    pub(super) fn dst_dir(&mut self, src: &Path, dst: PathBuf, modified: Option<SystemTime>) {
+        self.copied_dirs.push(CopiedDir {
+            src: src.to_path_buf(),
+            dst: dst.clone(),
+            modified,
+        });
         self.dst_dirs.push(dst);
     }
 
@@ -289,7 +301,7 @@ impl Scanner<'_> {
         }
         if !self.is_delete() {
             let modified = self.req.src_fs.metadata(src).ok().and_then(|e| e.modified);
-            self.out.dst_dir(base_dst.to_path_buf(), modified);
+            self.out.dst_dir(src, base_dst.to_path_buf(), modified);
         }
         let ctl = self.ctl;
         let cancelled = || ctl.is_cancelled();
@@ -327,7 +339,7 @@ impl Scanner<'_> {
                 self.out.dirs_to_delete.push(item.entry.path.clone());
             }
             if !self.is_delete() {
-                self.out.dst_dir(dst, item.entry.modified);
+                self.out.dst_dir(&item.entry.path, dst, item.entry.modified);
             }
             return self.progress();
         }

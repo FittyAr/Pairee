@@ -8,7 +8,7 @@ use super::super::job::{
     FailedFile, FileTransferResult, SkippedFile, TransferOperation, TransferResults,
 };
 use super::super::options::TransferOptions;
-use super::super::scan::{FileMapping, guard};
+use super::super::scan::{CopiedDir, FileMapping, guard};
 use super::super::speed::SpeedReporter;
 use super::retry::TransferOutcome;
 use super::{Endpoints, file_copy};
@@ -18,7 +18,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
-use std::time::{Instant, SystemTime};
+use std::time::Instant;
 
 /// State of the copy phase of one job.
 pub(super) struct CopyJob<'a> {
@@ -99,16 +99,30 @@ impl<'a> CopyJob<'a> {
         Ok(())
     }
 
-    /// Gives the folders this job created the modification time of their
-    /// source folder, once everything is written in them (writing a file
-    /// in a folder changes its time). Deepest first; best effort.
-    pub fn date_folders(&self, dir_times: &[(PathBuf, SystemTime)]) {
-        if !self.options.preserve_timestamps {
+    /// Gives the folders this job created the modification time and (with
+    /// *Copy files access mode*) the access mode of their source folder,
+    /// as their files get, once everything is written in them: writing a
+    /// file in a folder changes its time, and a mode such as `500` would
+    /// refuse the files. Deepest first; best effort. Folders that were
+    /// already there keep their own.
+    pub fn finish_folders(&self, dirs: &[CopiedDir]) {
+        let times = self.options.preserve_timestamps;
+        let modes = self.options.preserve_permissions;
+        if !times && !modes {
             return;
         }
-        for (dir, modified) in dir_times.iter().rev() {
-            if self.new_dirs.contains(dir) {
-                let _ = self.fs.dst.set_metadata(dir, Some(*modified), None);
+        for dir in dirs.iter().rev() {
+            if !self.new_dirs.contains(&dir.dst) {
+                continue;
+            }
+            let modified = dir.modified.filter(|_| times);
+            // 0 where the source has no Unix mode (a local Windows folder).
+            let mode = modes
+                .then(|| self.fs.src.attributes(&dir.src).ok().map(|a| a.mode))
+                .flatten()
+                .filter(|&m| m != 0);
+            if modified.is_some() || mode.is_some() {
+                let _ = self.fs.dst.set_metadata(&dir.dst, modified, mode);
             }
         }
     }
