@@ -88,14 +88,11 @@ fn print_one(file: &std::path::Path) -> io::Result<()> {
 mod tests {
     use super::*;
     use crate::config::localization::t;
-    use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
 
     /// A fake print command in `dir` running the shell `script`.
     fn fake_command(dir: &Path, name: &str, script: &str) {
-        let path = dir.join(name);
-        std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::fs::privileges::fake::script(dir, name, script);
     }
 
     #[test]

@@ -409,14 +409,30 @@ fn read_helper_result(temp_file: &Path) -> Result<()> {
 /// folder, so no test ever runs the real `sudo`.
 #[cfg(all(test, not(target_os = "windows")))]
 pub(crate) mod fake {
-    use std::os::unix::fs::PermissionsExt;
+    use std::io::Write;
     use std::path::{Path, PathBuf};
+    use std::process::{Command, Stdio};
 
     /// The executable shell script `name` in `dir` running `body`.
+    ///
+    /// A child process writes it: had this process opened it for writing,
+    /// a child another test thread forks meanwhile would hold that
+    /// descriptor until its `exec`, and running the script then fails with
+    /// "Text file busy" (ETXTBSY).
     pub fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
         let path = dir.join(name);
-        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut writer = Command::new("/bin/sh")
+            .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+            .arg(&path)
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = writer.stdin.take().unwrap();
+        stdin
+            .write_all(format!("#!/bin/sh\n{body}\n").as_bytes())
+            .unwrap();
+        drop(stdin);
+        assert!(writer.wait().unwrap().success(), "writing {path:?}");
         path
     }
 

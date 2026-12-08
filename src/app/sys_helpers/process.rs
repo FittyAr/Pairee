@@ -409,15 +409,31 @@ mod signal_tests {
         assert!(!process_exists(0));
     }
 
+    /// The command line of `pid` once its `exec` has finished. `spawn`
+    /// returns as soon as `execve` is past its point of no return, before
+    /// the kernel has laid out the new program's arguments: until then
+    /// `/proc/<pid>/cmdline` is empty.
+    #[cfg(target_os = "linux")]
+    fn started_cmdline(pid: u32) -> Vec<u8> {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap();
+            if !cmdline.is_empty() || std::time::Instant::now() >= deadline {
+                return cmdline;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn a_restarted_process_runs_detached_with_the_same_command() {
         let old =
             crate::shell::spawn_detached(std::process::Command::new("sleep").arg("30")).unwrap();
+        assert_eq!(started_cmdline(old), b"sleep\x0030\x00");
         let new = restart_process(old, EndSignal::Terminate).unwrap();
         assert!(!process_exists(old), "the old one ended first");
-        let cmdline = std::fs::read(format!("/proc/{new}/cmdline")).unwrap();
-        assert_eq!(cmdline, b"sleep\x0030\x00");
+        assert_eq!(started_cmdline(new), b"sleep\x0030\x00");
         let raw = rustix::process::Pid::from_raw(new as i32).unwrap();
         assert_eq!(rustix::process::getsid(Some(raw)).unwrap(), raw);
         end_process(new, EndSignal::Kill).unwrap();
