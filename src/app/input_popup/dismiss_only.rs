@@ -100,15 +100,17 @@ const QUICK_VIEW_SCROLL: ScrollKeys = ScrollKeys {
     page: 15,
 };
 
-/// Messages close on Esc / Enter or a click outside them.
+/// Messages close on Esc / Enter, and warnings and notes also on a click
+/// outside them. An error does not: the click that brings the terminal back
+/// into focus (after a sudo prompt, say) would close it unread.
 macro_rules! message_dialog {
-    ($($ty:ty: resizable $resizable:literal),*) => {$(
+    ($($ty:ty: resizable $resizable:literal, outside_click $outside:literal),*) => {$(
         impl Dialog for $ty {
             fn key_handler(&self) -> KeyHandler {
                 handle
             }
             fn closes_on_outside_click(&self) -> bool {
-                true
+                $outside
             }
             fn resizable(&self) -> bool {
                 $resizable
@@ -117,9 +119,9 @@ macro_rules! message_dialog {
     )*};
 }
 message_dialog!(
-    ErrorMessage: resizable false,
-    WarningMessage: resizable false,
-    InfoMessage: resizable false
+    ErrorMessage: resizable false, outside_click false,
+    WarningMessage: resizable false, outside_click true,
+    InfoMessage: resizable false, outside_click true
 );
 
 impl Dialog for InfoPanel {
@@ -160,5 +162,19 @@ impl Dialog for QuickViewDialog {
     }
     fn passes_other_keys(&self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// QD-06: the click that focuses the terminal again (after a sudo
+    /// prompt, say) must not close an error before it is read.
+    #[test]
+    fn an_error_stays_open_on_a_click_outside_it() {
+        assert!(!ErrorMessage("x".into()).closes_on_outside_click());
+        assert!(WarningMessage("x".into()).closes_on_outside_click());
+        assert!(InfoMessage("x".into()).closes_on_outside_click());
     }
 }
