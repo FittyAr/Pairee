@@ -152,7 +152,9 @@ pub fn sort_entries(
             }
 
             // Extension sort: folders and files are mixed by extension key
-            // All other sorts: directories sort before files
+            // All other sorts: directories sort before files, also in
+            // reverse order (as in Far, reversing only orders the folders
+            // and the files among themselves)
             let dir_order = if matches!(sort_field, SortField::Extension) {
                 std::cmp::Ordering::Equal
             } else {
@@ -164,11 +166,7 @@ pub fn sort_entries(
             };
 
             if dir_order != std::cmp::Ordering::Equal {
-                return if sort_reverse {
-                    dir_order.reverse()
-                } else {
-                    dir_order
-                };
+                return dir_order;
             }
 
             let by_name = || {
@@ -270,6 +268,25 @@ mod tests {
     fn sorted(mut entries: Vec<FileEntry>, field: SortField) -> Vec<String> {
         sort_entries(&mut entries, field, false, false, false, false);
         entries.into_iter().map(|e| e.name).collect()
+    }
+
+    /// QA-28: the reverse order left the folders at the end of the list.
+    #[test]
+    fn folders_stay_first_in_reverse_order() {
+        let dir = |name: &str| FileEntry {
+            is_dir: true,
+            ..entry(name)
+        };
+        let mut entries = vec![
+            entry("a.txt"),
+            dir("x"),
+            entry("b.txt"),
+            dir("y"),
+            dir(".."),
+        ];
+        sort_entries(&mut entries, SortField::Name, true, false, false, false);
+        let names: Vec<String> = entries.into_iter().map(|e| e.name).collect();
+        assert_eq!(names, ["..", "y", "x", "b.txt", "a.txt"]);
     }
 
     #[test]

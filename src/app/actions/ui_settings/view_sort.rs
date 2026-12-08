@@ -64,11 +64,15 @@ pub fn cycle_action(state: &mut AppState, action: &Action, context: &AppContext)
 }
 
 /// Sorts `panel` by `field`. With *Allow reverse sort modes* on, choosing
-/// the field it already sorts by reverses the order instead (as in Far).
+/// the field it already sorts by reverses the order instead, and choosing
+/// another one sorts by it in ascending order (as in Far).
 fn choose_sort_field(panel: &mut PanelState, field: SortField, allow_reverse: bool) {
     if allow_reverse && panel.sort_field == field {
         panel.sort_reverse = !panel.sort_reverse;
     } else {
+        if allow_reverse {
+            panel.sort_reverse = false;
+        }
         panel.sort_field = field;
     }
 }
@@ -186,10 +190,17 @@ mod tests {
         choose_sort_field(&mut panel, SortField::Name, true);
         assert!(!panel.sort_reverse, "a third time sorts ascending again");
 
-        // Another field is just selected, keeping the direction.
+        // QA-28: another field sorts ascending (Ctrl+F3 from X▼ gives N▲).
         panel.sort_reverse = true;
         choose_sort_field(&mut panel, SortField::Size, true);
         assert_eq!(panel.sort_field, SortField::Size);
+        assert!(!panel.sort_reverse);
+
+        // Off, the direction is the one set in the Sort modes dialog (or
+        // with its own key): changing the field keeps it.
+        panel.sort_reverse = true;
+        choose_sort_field(&mut panel, SortField::Name, false);
+        assert_eq!(panel.sort_field, SortField::Name);
         assert!(panel.sort_reverse);
     }
 }
