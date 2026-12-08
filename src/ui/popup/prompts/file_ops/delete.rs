@@ -1,12 +1,17 @@
 use crate::app::state::popup::ConfirmDelete;
 use crate::config::localization::t;
 use crate::ui::popup::view::{DialogView, ViewCtx};
+use crate::ui::wrap::wrap_text;
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
     style::Style,
+    text::Line,
     widgets::Paragraph,
 };
+
+/// Width of the delete confirmation, borders included.
+const WIDTH: u16 = 50;
 
 impl DialogView for ConfirmDelete {
     fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
@@ -22,20 +27,6 @@ impl DialogView for ConfirmDelete {
         } else {
             "prompt_delete_title"
         });
-        let inner = crate::ui::popup::kit::dialog_frame(
-            f,
-            size,
-            (50, 8),
-            title,
-            crate::ui::popup::kit::fg(theme.ui.danger),
-            theme,
-        );
-
-        let chunks = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([Constraint::Length(4), Constraint::Length(2)])
-            .split(inner);
-
         let folders_count = *folders;
         let files_count = paths.len().saturating_sub(folders_count);
 
@@ -65,11 +56,31 @@ impl DialogView for ConfirmDelete {
             "delete_confirm_msg"
         };
         let text = t(message).replacen("{}", &target_desc, 1);
+        // Wrapped beforehand, so the dialog grows with a long message (a
+        // folder's "and all their contents") and keeps the blank line
+        // above the buttons.
+        let lines: Vec<Line<'static>> = wrap_text(&text, usize::from(WIDTH - 2))
+            .into_iter()
+            .map(|line| Line::raw(line.trim().to_string()))
+            .collect();
+        let message_rows = u16::try_from(lines.len() + 1).unwrap_or(u16::MAX);
+
+        let inner = crate::ui::popup::kit::dialog_frame(
+            f,
+            size,
+            (WIDTH, message_rows + 4),
+            title,
+            crate::ui::popup::kit::fg(theme.ui.danger),
+            theme,
+        );
+        let chunks = Layout::default()
+            .direction(Direction::Vertical)
+            .constraints([Constraint::Length(message_rows), Constraint::Length(2)])
+            .split(inner);
 
         f.render_widget(
-            Paragraph::new(text)
+            Paragraph::new(lines)
                 .alignment(ratatui::layout::Alignment::Center)
-                .wrap(ratatui::widgets::Wrap { trim: true })
                 .style(Style::default().fg(theme.popup_fg)),
             chunks[0],
         );
@@ -121,6 +132,20 @@ mod tests {
         std::fs::remove_dir(h.left().join("sub")).unwrap();
         h.render();
         h.assert_screen(&shown);
+    }
+
+    #[test]
+    fn a_folder_deletion_keeps_the_blank_line_above_the_buttons() {
+        let mut h = Harness::new();
+        h.mkdir("work/left/sub");
+        h.write("work/left/a.txt", "x");
+        for name in ["sub", "a.txt"] {
+            h.reread().focus(name).keys("@delete");
+            let (_, last) = h.locate("This cannot be undone.");
+            let (_, buttons) = h.locate(&t("btn_delete_bracket"));
+            assert_eq!(buttons, last + 2, "{name}:\n{}", h.screen_text());
+            h.keys("Esc");
+        }
     }
 
     #[test]
