@@ -113,3 +113,31 @@ fn empty_review_and_progress_popup_render() {
     let counts = t("sync_scan_progress").replacen("{}", "0", 2);
     assert!(screen(&state).contains(counts.trim()));
 }
+
+/// QD-01: a long path in the "Right:" row was cut at the border without
+/// `…`; it is shortened from the left so its end (the folder) shows.
+#[test]
+fn long_paths_are_shortened_from_the_left_with_an_ellipsis() {
+    let long = |side: &str| {
+        let mut path = std::path::PathBuf::from(format!("start-of-{side}"));
+        for i in 0..8 {
+            path = path.join(format!("a-rather-long-folder-name-{i}"));
+        }
+        path.join(format!("end-of-{side}"))
+    };
+    let dialog = SyncDialog::new(
+        long("left"),
+        long("right"),
+        SyncOptions::default(),
+        HashAlgorithm::Blake3,
+    );
+    let text = screen(&state_with(dialog));
+    for side in ["left", "right"] {
+        let line = text
+            .lines()
+            .find(|line| line.contains(&format!("end-of-{side}")))
+            .unwrap_or_else(|| panic!("end of the {side} path not shown:\n{text}"));
+        assert!(line.contains('…'), "{line:?}");
+        assert!(!line.contains(&format!("start-of-{side}")), "{line:?}");
+    }
+}

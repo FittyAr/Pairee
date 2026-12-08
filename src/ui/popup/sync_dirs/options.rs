@@ -37,6 +37,16 @@ fn form_width(screen: Rect) -> u16 {
         .min(screen.width)
 }
 
+/// A "Left:" / "Right:" row: `template` with `path` in its `{}`, the path
+/// shortened from the left with `…` (as the panel titles do) so the row
+/// fits in `width` columns; the end of a path tells folders apart.
+fn path_row(template: &str, path: &std::path::Path, width: u16) -> String {
+    use crate::ui::text_width::{display_width, shorten_left};
+    let fixed = display_width(&template.replacen("{}", "", 1));
+    let room = usize::from(width).saturating_sub(fixed);
+    template.replacen("{}", &shorten_left(&path.display().to_string(), room), 1)
+}
+
 pub(super) fn render(f: &mut Frame, dialog: &SyncDialog, theme: &ResolvedTheme, size: Rect) {
     let inner = kit::dialog_frame(
         f,
@@ -59,7 +69,7 @@ pub(super) fn render(f: &mut Frame, dialog: &SyncDialog, theme: &ResolvedTheme, 
     let styles = FocusStyles::from_theme(theme);
     let fg = theme.popup_fg();
     let path_line = |key: &str, path: &std::path::Path| {
-        Paragraph::new(t(key).replacen("{}", &path.display().to_string(), 1)).style(fg)
+        Paragraph::new(path_row(&t(key), path, inner.width)).style(fg)
     };
     f.render_widget(path_line("sync_left_path", &dialog.left), chunks[0]);
     f.render_widget(path_line("sync_right_path", &dialog.right), chunks[1]);
