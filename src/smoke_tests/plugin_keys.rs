@@ -400,3 +400,52 @@ fn the_submit_token_is_masked_and_not_kept() {
     assert!(menu.search_query.is_empty(), "the token is dropped");
     assert!(menu.dev_wizard_data.is_empty());
 }
+
+/// Esc out of the Search typing mode keeps the plugin that was selected, so
+/// `i` afterwards installs that one and not the first row.
+#[test]
+fn leaving_search_typing_keeps_the_selected_plugin() {
+    use crate::app::state::popup::PluginMenuState;
+    let entry = |name: &str| {
+        (
+            name.to_string(),
+            "1.0.0".into(),
+            String::new(),
+            String::new(),
+        )
+    };
+    let all = vec![
+        entry("archive-inspect"),
+        entry("disk-usage"),
+        entry("hash-check"),
+    ];
+    let mut h = Harness::new();
+    h.state.dialogs.replace(PluginMenuState {
+        active_tab: 1,
+        editing_query: true,
+        registry: all.clone(),
+        all_registry: all,
+        ..Default::default()
+    });
+
+    h.keys("Down Esc");
+    let menu = h
+        .state
+        .dialogs
+        .top_as::<PluginMenuState>()
+        .expect("manager");
+    assert!(!menu.editing_query);
+    assert_eq!(menu.registry[menu.cursor_idx].0, "disk-usage");
+
+    // Filtered, then Esc: the full list, still on the plugin found.
+    h.keys("/");
+    h.text("hash");
+    h.keys("Esc");
+    let menu = h
+        .state
+        .dialogs
+        .top_as::<PluginMenuState>()
+        .expect("manager");
+    assert_eq!(menu.registry.len(), 3);
+    assert_eq!(menu.registry[menu.cursor_idx].0, "hash-check");
+}

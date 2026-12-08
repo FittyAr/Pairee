@@ -35,14 +35,18 @@ pub fn handle(
 
     if key.code == KeyCode::Esc {
         if menu.editing_query && (menu.active_tab == 1 || menu.active_tab == 2) {
-            // Esc from search mode: clear query and restore full list
+            // Esc from search mode: clear the query and show the full list,
+            // still on the plugin that was selected.
             menu.editing_query = false;
             // A cancelled wizard answer (the GitHub token among them) is
             // not kept.
             menu.search_query.clear();
             if menu.active_tab == 1 {
-                menu.registry = menu.all_registry.clone();
-                menu.cursor_idx = 0;
+                search::show_all_keeping_selection(
+                    &mut menu.registry,
+                    &menu.all_registry,
+                    &mut menu.cursor_idx,
+                );
             }
             menu.dev_wizard_step = 0;
             menu.dev_wizard_data.clear();

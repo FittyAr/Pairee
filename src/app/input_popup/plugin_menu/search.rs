@@ -61,6 +61,21 @@ pub fn handle_search(
     }
 }
 
+/// Shows every entry of `all_registry` again, leaving the cursor on the
+/// plugin it was on (the first row if nothing was selected).
+pub fn show_all_keeping_selection(
+    registry: &mut Vec<(String, String, String, String)>,
+    all_registry: &[(String, String, String, String)],
+    cursor_idx: &mut usize,
+) {
+    let selected = registry.get(*cursor_idx).map(|(name, ..)| name.clone());
+    registry.clear();
+    registry.extend_from_slice(all_registry);
+    *cursor_idx = selected
+        .and_then(|name| registry.iter().position(|(n, ..)| *n == name))
+        .unwrap_or(0);
+}
+
 /// Filters `all_registry` into `registry` based on `query`.
 /// If query is empty, all entries are shown.
 pub fn apply_filter(
@@ -76,4 +91,38 @@ pub fn apply_filter(
         })
         .cloned()
         .collect();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(name: &str) -> (String, String, String, String) {
+        (name.into(), "1.0.0".into(), String::new(), String::new())
+    }
+
+    #[test]
+    fn showing_all_keeps_the_selected_plugin() {
+        let all = vec![
+            entry("archive-inspect"),
+            entry("disk-usage"),
+            entry("hash-check"),
+        ];
+        // Unfiltered: the cursor stays where it was.
+        let mut registry = all.clone();
+        let mut cursor = 1;
+        show_all_keeping_selection(&mut registry, &all, &mut cursor);
+        assert_eq!(registry, all);
+        assert_eq!(cursor, 1);
+        // Filtered down to one row: the cursor follows that plugin.
+        apply_filter(&mut registry, &all, "hash");
+        let mut cursor = 0;
+        show_all_keeping_selection(&mut registry, &all, &mut cursor);
+        assert_eq!(registry[cursor].0, "hash-check");
+        // Nothing matched: back to the first row.
+        apply_filter(&mut registry, &all, "zzz");
+        let mut cursor = 0;
+        show_all_keeping_selection(&mut registry, &all, &mut cursor);
+        assert_eq!(cursor, 0);
+    }
 }
