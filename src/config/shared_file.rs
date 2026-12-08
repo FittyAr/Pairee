@@ -199,6 +199,18 @@ impl TomlBase {
     /// file changed on disk since this instance last read or wrote it, only
     /// the keys this instance changed are written over it.
     pub fn save(&self, path: &Path, text: &str) -> Result<()> {
+        self.save_tidied(path, text, |_| {})
+    }
+
+    /// [`Self::save`], with `tidy` applied to a merged document before it
+    /// is written (to drop keys the disk kept that `text` replaces, such
+    /// as the old name of a renamed key).
+    pub fn save_tidied(
+        &self,
+        path: &Path,
+        text: &str,
+        tidy: impl FnOnce(&mut toml::Table),
+    ) -> Result<()> {
         let mine = parse(text);
         with_lock(path, || {
             let mut base = self.0.lock_safe();
@@ -211,7 +223,11 @@ impl TomlBase {
             }
             let merged = match (base.as_ref(), mine.as_ref(), disk) {
                 (Some(base), Some(mine), Some(disk)) if disk != *base => {
-                    Some(toml::to_string_pretty(&merge_toml(base, mine, &disk))?)
+                    let mut merged = merge_toml(base, mine, &disk);
+                    if let toml::Value::Table(table) = &mut merged {
+                        tidy(table);
+                    }
+                    Some(toml::to_string_pretty(&merged)?)
                 }
                 _ => None,
             };

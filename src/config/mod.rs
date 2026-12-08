@@ -190,7 +190,10 @@ impl AppConfig {
             );
         } else {
             let settings_toml = serialize_settings(&self.settings)?;
-            self.settings_base.save(&settings_path, &settings_toml)?;
+            self.settings_base
+                .save_tidied(&settings_path, &settings_toml, |doc| {
+                    settings::rename_old_keys(doc);
+                })?;
         }
 
         let keybindings_path = paths::get_keybindings_file_path();
@@ -495,5 +498,87 @@ mod tests {
             "atomic write left temp file behind: {:?}",
             stray
         );
+    }
+}
+
+#[cfg(test)]
+mod renamed_key_tests {
+    use super::*;
+
+    /// Writes `config.toml`: the defaults with `old` in place of the
+    /// connections, `mouse` and `[security]`.
+    fn write_config(old: &str) {
+        let mut table: toml::Table =
+            toml::from_str(&toml::to_string(&Settings::default()).unwrap()).unwrap();
+        for key in ["connections", "mouse", "security"] {
+            table.remove(key);
+        }
+        table.extend(toml::from_str::<toml::Table>(old).unwrap());
+        let path = paths::get_config_file_path();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, toml::to_string(&table).unwrap()).unwrap();
+    }
+
+    fn a_connection() -> settings::Connection {
+        settings::Connection {
+            name: "web".into(),
+            host: "example.com".into(),
+            port: "22".into(),
+            username: "me".into(),
+            ..settings::Connection::default()
+        }
+    }
+
+    /// An older release wrote `ssh_presets = []`, `mouse_support` and
+    /// `[security] ssh_passwords_in_config`. Saving such a file must not
+    /// leave the old next to the new name of a key (`duplicate field
+    /// `connections`` at the next start).
+    #[test]
+    fn saving_an_older_config_drops_the_old_key_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let _root = paths::test_root::redirect(dir.path());
+        credentials::test_store::set_available(true);
+        write_config(
+            "mouse_support = false\nssh_presets = []\n\
+             [security]\nssh_passwords_in_config = true\n",
+        );
+
+        let mut config = AppConfig::load_or_create().unwrap();
+        assert_eq!(config.take_load_error(), None);
+        config.settings.connections.push(a_connection());
+        config.settings.mouse = settings::MouseMode::On;
+        config.save().unwrap();
+
+        let text = fs::read_to_string(paths::get_config_file_path()).unwrap();
+        for old in ["ssh_presets", "mouse_support", "ssh_passwords_in_config"] {
+            assert!(!text.contains(old), "{old} left in:\n{text}");
+        }
+        let mut again = AppConfig::load_or_create().unwrap();
+        assert_eq!(again.take_load_error(), None);
+        assert_eq!(again.settings.connections[0].host, "example.com");
+        assert_eq!(again.settings.mouse, settings::MouseMode::On);
+        assert!(again.settings.security.passwords_in_config);
+    }
+
+    /// A file a release with this bug already saved holds both names: it
+    /// loads with the new one (the one that release kept up to date).
+    #[test]
+    fn a_config_with_both_names_of_a_key_loads_the_new_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let _root = paths::test_root::redirect(dir.path());
+        credentials::test_store::set_available(true);
+        write_config(
+            "mouse_support = false\nmouse = \"on\"\nssh_presets = []\n\
+             [[connections]]\nname = \"web\"\nhost = \"example.com\"\n\
+             port = \"22\"\nusername = \"me\"\n\
+             [security]\nssh_passwords_in_config = false\npasswords_in_config = true\n",
+        );
+
+        let mut config = AppConfig::load_or_create().unwrap();
+        assert_eq!(config.take_load_error(), None);
+        assert!(!config.settings_save_locked());
+        assert_eq!(config.settings.connections[0].host, "example.com");
+        assert_eq!(config.settings.mouse, settings::MouseMode::On);
+        assert!(config.settings.security.passwords_in_config);
     }
 }

@@ -21,6 +21,44 @@ pub use types::{
     default_viewer_codepage, upgrade_plugins_dev_dir,
 };
 
+/// Keys older releases wrote under another name, still read through a
+/// serde `alias`: `(table, old name, new name)`, `None` for the top level.
+/// A file holding both names of one would not load (`duplicate field`).
+const RENAMED_KEYS: &[(Option<&str>, &str, &str)] = &[
+    (None, "ssh_presets", "connections"),
+    (None, "mouse_support", "mouse"),
+    (
+        Some("security"),
+        "ssh_passwords_in_config",
+        "passwords_in_config",
+    ),
+];
+
+/// Gives each renamed key of a `config.toml` document its new name: the
+/// old one is dropped when the new one is there too, renamed otherwise.
+/// Returns whether a key held both names. Releases up to 0.14 kept an old
+/// name found on disk when saving the new one next to it, and the new one
+/// is what they kept up to date.
+pub fn rename_old_keys(doc: &mut toml::Table) -> bool {
+    let mut both = false;
+    for &(table, old, new) in RENAMED_KEYS {
+        let table = match table {
+            None => Some(&mut *doc),
+            Some(name) => doc.get_mut(name).and_then(toml::Value::as_table_mut),
+        };
+        let Some(table) = table else { continue };
+        let Some(value) = table.remove(old) else {
+            continue;
+        };
+        if table.contains_key(new) {
+            both = true;
+        } else {
+            table.insert(new.to_owned(), value);
+        }
+    }
+    both
+}
+
 /// User settings stored in `config.toml`.
 ///
 /// Unknown keys are ignored when reading, so `config.toml` files written by

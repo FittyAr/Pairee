@@ -56,6 +56,7 @@ pub(super) fn load_settings(settings_path: &Path) -> Result<(Settings, Option<St
         // load guard backs it up and keeps it from being overwritten.
         Err(e) => return Ok((Settings::default(), Some(e.to_string()))),
     };
+    let content = without_renamed_keys(content);
     match toml::from_str::<Settings>(&content) {
         Ok(mut s) => {
             crate::ui::highlight::upgrade_saved_rules(&mut s.highlight_rules);
@@ -72,6 +73,19 @@ pub(super) fn load_settings(settings_path: &Path) -> Result<(Settings, Option<St
             Ok((fallback, Some(e.to_string())))
         }
     }
+}
+
+/// `content` without the old names of renamed keys it also holds under
+/// the new name (see [`super::settings::rename_old_keys`]); unchanged
+/// otherwise, so parse errors keep pointing at the user's own lines.
+fn without_renamed_keys(content: String) -> String {
+    let Ok(mut doc) = content.parse::<toml::Table>() else {
+        return content;
+    };
+    if !super::settings::rename_old_keys(&mut doc) {
+        return content;
+    }
+    toml::to_string(&doc).unwrap_or(content)
 }
 
 /// The `language` of a `config.toml` text, if it is valid TOML and has one.
