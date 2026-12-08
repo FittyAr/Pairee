@@ -7,7 +7,7 @@ pub struct CommitInfo {
     pub hash_full: String,
     /// Author display name
     pub author: String,
-    /// ISO date string (YYYY-MM-DD)
+    /// ISO date string (YYYY-MM-DD) in the local time zone
     pub date: String,
     /// First line of the commit message
     pub message: String,
@@ -59,10 +59,7 @@ pub fn get_log_from(
 
             let author = commit.author().name().unwrap_or("unknown").to_string();
 
-            let timestamp = commit.author().when().seconds();
-            let naive = chrono::DateTime::from_timestamp(timestamp, 0)
-                .map(|dt| dt.format("%Y-%m-%d").to_string())
-                .unwrap_or_else(|| "????-??-??".to_string());
+            let date = commit_date(commit.author().when().seconds());
 
             let message = commit
                 .message()
@@ -76,7 +73,7 @@ pub fn get_log_from(
                 hash_short,
                 hash_full,
                 author,
-                date: naive,
+                date,
                 message,
             })
         })
@@ -84,4 +81,35 @@ pub fn get_log_from(
         .take(limit)
         .collect();
     Some(commits)
+}
+
+/// The date of a commit made `seconds` after the Unix epoch, in the local
+/// time zone, as the panels and `git log` show it.
+fn commit_date(seconds: i64) -> String {
+    commit_date_in(seconds, &chrono::Local)
+}
+
+/// The date (`YYYY-MM-DD`) of the instant `seconds` in the time zone `zone`.
+fn commit_date_in<Tz: chrono::TimeZone>(seconds: i64, zone: &Tz) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
+    chrono::DateTime::from_timestamp(seconds, 0)
+        .map(|dt| dt.with_timezone(zone).format("%Y-%m-%d").to_string())
+        .unwrap_or_else(|| "????-??-??".to_string())
+}
+
+#[cfg(test)]
+mod date_tests {
+    use super::commit_date_in;
+
+    #[test]
+    fn a_commit_date_is_shown_in_the_local_time_zone() {
+        // 2026-12-07 21:41 at -03:00 is 2026-12-08 00:41 UTC.
+        let seconds = 1_796_690_460;
+        let utc = chrono::FixedOffset::east_opt(0).unwrap();
+        let buenos_aires = chrono::FixedOffset::west_opt(3 * 3600).unwrap();
+        assert_eq!(commit_date_in(seconds, &utc), "2026-12-08");
+        assert_eq!(commit_date_in(seconds, &buenos_aires), "2026-12-07");
+    }
 }
