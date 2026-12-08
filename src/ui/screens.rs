@@ -83,7 +83,8 @@ fn terminal_hint(ts: &crate::app::state::TerminalState, context: &AppContext) ->
 }
 
 /// One panel, replaced by the quick view when that is open and the panel is
-/// the passive one.
+/// the passive one. A dialog or notification over the quick view (it is in
+/// the dialog stack) does not bring the file list back behind it.
 fn render_side(
     f: &mut Frame,
     state: &AppState,
@@ -99,9 +100,13 @@ fn render_side(
         return;
     }
     let is_active = state.panels.active == side;
+    let quick_view = state.dialogs.iter().find_map(|popup| match popup {
+        PopupType::QuickViewPanel(qv) => Some(qv),
+        _ => None,
+    });
     if state.panels.quick_view_active
         && !is_active
-        && let Some(PopupType::QuickViewPanel(qv)) = state.dialogs.top()
+        && let Some(qv) = quick_view
     {
         quickview::draw_quick_view(
             f,

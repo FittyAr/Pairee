@@ -97,6 +97,10 @@ fn a_notification_keeps_the_plugin_widget_of_the_quick_view() {
     );
     notify(&mut h, "demo", "report ready", "info");
     assert!(matches!(h.state.dialogs.top(), Some(PopupType::Info(_))));
+    // The quick view stays drawn in its panel behind the notice (it showed
+    // the file list there).
+    h.render().assert_screen("REPORT-ONE");
+    h.assert_screen("report ready");
     apply_request(
         &mut h.state,
         &h.ctx,

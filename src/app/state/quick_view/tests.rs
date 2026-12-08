@@ -257,3 +257,24 @@ fn a_new_listing_points_the_quick_view_at_the_new_cursor_entry() {
     assert_ne!(target, sub, "the cursor is inside sub1 now");
     assert_eq!(shown(&state), Some(target));
 }
+
+/// A preview that finishes loading while a notification is over the quick
+/// view goes into the quick view under it; the notification stays.
+#[test]
+fn a_preview_loaded_under_a_notification_is_shown_behind_it() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("a.txt"), "alpha").unwrap();
+    let mut state = AppState::new(dir.path().into(), dir.path().into());
+    state.refresh_panel(ActivePanel::Left, false, true);
+    state.panels.quick_view_active = true;
+    let left = state.panels.side_mut(ActivePanel::Left);
+    left.cursor_index = left.entries.iter().position(|e| e.name == "a.txt").unwrap();
+    state.update_quick_view_images(false);
+    state.dialogs.notify(PopupType::info("report ready"));
+
+    std::thread::sleep(QUICK_VIEW_DEBOUNCE + Duration::from_millis(30));
+    assert!(state.poll_quick_view());
+    assert!(matches!(state.dialogs.top(), Some(PopupType::Info(_))));
+    state.dialogs.pop();
+    assert_eq!(quick_view_lines(&state), Some(vec!["alpha".to_string()]));
+}

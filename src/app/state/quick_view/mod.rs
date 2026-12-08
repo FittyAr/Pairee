@@ -176,8 +176,24 @@ impl AppState {
     }
 }
 
-/// Shows `preview` if the quick view still targets `key.path`.
+/// Shows `preview` if the quick view still targets `key.path`. Under a
+/// dialog or notification (still drawn behind it) the quick view is
+/// updated where it is, leaving the dialogs over it as they are.
 fn show_preview(state: &mut AppState, key: &PreviewKey, preview: &QuickViewPreview) -> bool {
+    let covered = state.dialogs.depth() > 1;
+    if covered {
+        let quick_view = state.dialogs.iter_mut().find_map(|popup| match popup {
+            PopupType::QuickViewPanel(qv) if qv.path == key.path && qv.plugin.is_none() => Some(qv),
+            _ => None,
+        });
+        let Some(qv) = quick_view else {
+            return false;
+        };
+        qv.content = preview.content.clone();
+        qv.image_data = preview.image.clone();
+        qv.scroll = 0;
+        return true;
+    }
     let still_wanted = match state.dialogs.top() {
         Some(PopupType::QuickViewPanel(qv)) => qv.path == key.path && qv.plugin.is_none(),
         None => true,
