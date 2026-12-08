@@ -55,6 +55,9 @@ fn handle_quick_view(state: &mut AppState, key: KeyEvent, _context: &mut AppCont
         return Err(());
     };
     match key.code {
+        // A command line being typed is cleared first, as without the
+        // quick view; the next Esc closes the quick view.
+        KeyCode::Esc if state.cli.is_active() => return Err(()),
         KeyCode::Esc => {
             state.dialogs.clear();
             state.panels.quick_view_active = false;

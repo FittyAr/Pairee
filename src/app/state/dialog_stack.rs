@@ -54,6 +54,14 @@ impl DialogStack {
         !self.frames.is_empty()
     }
 
+    /// The top dialog owns the keyboard: the panels and the command line
+    /// get no key, typed or pasted. A dialog that passes the keys it does
+    /// not use on (the quick view beside the panels) leaves them theirs.
+    pub fn holds_keys(&self) -> bool {
+        self.top()
+            .is_some_and(|top| !top.dialog().passes_other_keys())
+    }
+
     /// Every open dialog, bottom to top.
     pub fn iter(&self) -> impl Iterator<Item = &PopupType> {
         self.frames.iter()

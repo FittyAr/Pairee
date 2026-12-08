@@ -21,7 +21,8 @@ pub fn handle_cli_input(
     key: KeyEvent,
     context: &mut AppContext,
 ) -> Result<(), ()> {
-    if state.dialogs.is_open() {
+    // The quick view leaves the command line its keys, as in Far.
+    if state.dialogs.holds_keys() {
         return Err(());
     }
     if state.cli.is_active() {

@@ -124,3 +124,36 @@ fn plugin_widget_scroll_uses_the_widget_length() {
     assert_eq!(quick_view_scroll(&h), last);
     h.render().assert_screen("item 39");
 }
+
+/// QD-09: with the quick view open, typing goes to the command line (a
+/// space there marks nothing), and so does a paste; the arrows still move
+/// the panel while the line is empty, `PgDn` still scrolls the preview,
+/// and `Esc` clears a typed line before it closes the quick view.
+#[test]
+fn the_command_line_takes_typing_while_the_quick_view_shows() {
+    let mut h = Harness::new();
+    h.write("work/left/a.txt", "a");
+    h.write("work/left/b.txt", "b");
+    h.reread().focus("a.txt").keys("@quick_view");
+    assert_eq!(quick_view_path(&h), Some(h.left().join("a.txt")));
+
+    h.keys("Down");
+    assert_eq!(h.cursor_name(), "b.txt", "the panel keeps its arrows");
+
+    h.text("echo hola");
+    assert_eq!(h.state.cli.text(), "echo hola");
+    assert!(
+        h.state.get_active_panel().selected_paths.is_empty(),
+        "the space marked a file"
+    );
+    assert_eq!(quick_view_path(&h), Some(h.left().join("b.txt")));
+    h.paste(" mundo");
+    assert_eq!(h.state.cli.text(), "echo hola mundo");
+
+    h.keys("Esc");
+    assert_eq!(h.state.cli.text(), "", "Esc clears the line first");
+    assert_eq!(quick_view_path(&h), Some(h.left().join("b.txt")));
+    h.keys("Esc");
+    assert!(h.state.dialogs.top().is_none());
+    assert!(!h.state.panels.quick_view_active);
+}

@@ -3,7 +3,7 @@ use crate::app::state::AppState;
 use crate::app::text_input::first_paste_line;
 
 /// Insert a paste into the focused text field, the editor screen (every
-/// line), or the CLI when no overlay is open.
+/// line), or the CLI when no dialog holds the keys.
 pub fn handle_paste(state: &mut AppState, raw: &str) {
     if state.dialogs.is_empty()
         && (crate::app::screen_input::editor::paste_into_editor(state, raw)
@@ -15,7 +15,9 @@ pub fn handle_paste(state: &mut AppState, raw: &str) {
     if line.is_empty() {
         return;
     }
-    if state.dialogs.is_open() {
+    // A dialog that passes keys on (the quick view) has no field: the
+    // command line under it gets the paste, as it gets typed keys.
+    if state.dialogs.holds_keys() {
         if let Some(popup) = state.dialogs.top_mut() {
             let _ = popup.apply_paste(&line);
         }
