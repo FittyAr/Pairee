@@ -316,6 +316,35 @@ fn a_conflict_names_the_file_and_offers_the_answers() {
 }
 
 #[test]
+fn a_conflict_wraps_long_paths_and_shows_both_whole() {
+    let mut h = Harness::new();
+    let job = running(&h, 0, 1);
+    let id = job.id;
+    queue(&mut h, vec![job], TransferViewMode::Expanded);
+    let deep = |root: std::path::PathBuf| {
+        root.join("a-rather-long-folder-name")
+            .join("another-long-folder-name")
+            .join("last.txt")
+    };
+    let (src, dst) = (deep(h.left()), deep(h.right()));
+    let conflict = ConflictInfo {
+        src_path: src,
+        dst_path: dst.clone(),
+        src_size: 2,
+        dst_size: 1,
+        src_modified: None,
+        dst_modified: None,
+    };
+    h.state.transfer.as_mut().unwrap().active_conflict_info = Some((id, dst, conflict));
+    let screen = h.screen_text();
+    // Both paths end on screen, and the destination's size line under them.
+    assert_eq!(screen.matches("last.txt").count(), 3, "{screen}");
+    assert!(screen.contains("Size: 2 B"), "{screen}");
+    assert!(screen.contains("Size: 1 B"), "{screen}");
+    assert!(screen.contains("[x] Cancel job"), "{screen}");
+}
+
+#[test]
 fn summarized_paths_keep_the_folder_and_the_name() {
     use crate::ui::transfer::panel::summarize_path;
     let sep = std::path::MAIN_SEPARATOR;
