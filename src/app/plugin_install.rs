@@ -296,4 +296,29 @@ mod tests {
         let lock = crate::plugin::updater::try_read_lockfile().unwrap();
         assert_eq!(lock.plugins["demo"].files.len(), 3);
     }
+
+    /// A plugin made in the default development folder installs: that
+    /// folder is not the plugins folder (it used to be, and the install
+    /// was always refused as "the installed copy itself").
+    #[test]
+    fn a_plugin_in_the_default_development_folder_installs() {
+        let root = tempfile::tempdir().unwrap();
+        let _redirect = crate::config::paths::test_root::redirect(root.path());
+        let dev_dir = PathBuf::from(crate::config::settings::default_plugins_dev_dir());
+        let src = dev_dir.join("demo.pairee");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(
+            src.join("manifest.toml"),
+            "name = \"demo\"\nversion = \"1.0.0\"\n",
+        )
+        .unwrap();
+        std::fs::write(src.join("main.lua"), "-- v1").unwrap();
+        let done = install_local(&src, &|_, _, _| {}).expect("installed");
+        assert_eq!(done.files, 2);
+        assert!(done.dest.join("main.lua").exists());
+        assert!(
+            src.join("main.lua").exists(),
+            "the source is left as it was"
+        );
+    }
 }

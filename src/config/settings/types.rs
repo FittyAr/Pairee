@@ -269,27 +269,32 @@ pub fn default_git_log_limit() -> u32 {
     100
 }
 
+/// Where the Developer Tools create and look for plugins under
+/// development: `<config>/plugins-dev`, beside the plugins folder and never
+/// it (a plugin there would be its own installed copy, and *Install
+/// locally* could not copy it anywhere).
 pub fn default_plugins_dev_dir() -> String {
-    #[cfg(target_os = "windows")]
-    {
-        if let Ok(appdata) = std::env::var("APPDATA") {
-            std::path::PathBuf::from(appdata)
-                .join("pairee")
-                .join("config")
-                .join("plugins")
-                .to_string_lossy()
-                .into_owned()
-        } else {
-            "./config/plugins".to_string()
-        }
+    crate::config::paths::get_config_dir()
+        .join("plugins-dev")
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// A development folder saved as the plugins folder itself (the default of
+/// earlier releases, written to every `config.toml`) moves to
+/// [`default_plugins_dev_dir`]. The active development plugin, when it is
+/// named relative to that folder, keeps pointing at the same place.
+pub fn upgrade_plugins_dev_dir(settings: &mut super::Settings) {
+    let plugins = crate::config::paths::get_config_dir().join("plugins");
+    if std::path::Path::new(&settings.plugins_dev_dir) != plugins {
+        return;
     }
-    #[cfg(not(target_os = "windows"))]
+    if let Some(active) = settings.active_dev_plugin.as_mut()
+        && std::path::Path::new(active.as_str()).is_relative()
     {
-        crate::config::paths::get_config_dir()
-            .join("plugins")
-            .to_string_lossy()
-            .into_owned()
+        *active = plugins.join(active.as_str()).to_string_lossy().into_owned();
     }
+    settings.plugins_dev_dir = default_plugins_dev_dir();
 }
 
 pub fn default_transfer_hash() -> String {

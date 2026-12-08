@@ -59,6 +59,7 @@ pub(super) fn load_settings(settings_path: &Path) -> Result<(Settings, Option<St
     match toml::from_str::<Settings>(&content) {
         Ok(mut s) => {
             crate::ui::highlight::upgrade_saved_rules(&mut s.highlight_rules);
+            super::settings::upgrade_plugins_dev_dir(&mut s);
             Ok((s, None))
         }
         Err(e) => {

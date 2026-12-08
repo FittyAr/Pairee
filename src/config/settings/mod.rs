@@ -18,7 +18,7 @@ pub use types::{
     default_compare_mtime_tolerance_secs, default_double_click_ms, default_git_log_limit,
     default_panel_split, default_plugins_dev_dir, default_ssh_timeout_secs,
     default_syntax_highlighting_max_kb, default_terminal_scrollback_lines, default_true,
-    default_viewer_codepage,
+    default_viewer_codepage, upgrade_plugins_dev_dir,
 };
 
 /// User settings stored in `config.toml`.

@@ -115,3 +115,40 @@ fn a_file_missing_some_keys_keeps_the_others() {
     // An existing file without the key is not a first run.
     assert!(parsed.onboarding_completed);
 }
+
+/// The development folder is never the plugins folder: a plugin there is
+/// its own installed copy and *Install locally* cannot install it.
+#[test]
+fn the_development_folder_is_not_the_plugins_folder() {
+    let root = tempfile::tempdir().unwrap();
+    let _redirect = crate::config::paths::test_root::redirect(root.path());
+    let plugins = crate::config::paths::get_config_dir().join("plugins");
+    let default = super::default_plugins_dev_dir();
+    assert_ne!(std::path::Path::new(&default), plugins);
+    assert_eq!(Settings::default().plugins_dev_dir, default);
+
+    // A config.toml saved with the old default moves to the new one; the
+    // active plugin, named inside the old folder, keeps its place.
+    let mut saved = Settings {
+        plugins_dev_dir: format!("{}{}", plugins.display(), std::path::MAIN_SEPARATOR),
+        active_dev_plugin: Some("demo.pairee".into()),
+        ..Settings::default()
+    };
+    super::upgrade_plugins_dev_dir(&mut saved);
+    assert_eq!(saved.plugins_dev_dir, default);
+    assert_eq!(
+        saved.active_dev_plugin.as_deref().map(std::path::Path::new),
+        Some(plugins.join("demo.pairee").as_path())
+    );
+
+    // A folder the user chose stays as it is.
+    let mut chosen = Settings {
+        plugins_dev_dir: root.path().join("mine").display().to_string(),
+        active_dev_plugin: Some("demo.pairee".into()),
+        ..Settings::default()
+    };
+    let before = chosen.plugins_dev_dir.clone();
+    super::upgrade_plugins_dev_dir(&mut chosen);
+    assert_eq!(chosen.plugins_dev_dir, before);
+    assert_eq!(chosen.active_dev_plugin.as_deref(), Some("demo.pairee"));
+}

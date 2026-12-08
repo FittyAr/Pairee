@@ -187,7 +187,7 @@ Permite buscar e instalar nuevos complementos desde el repositorio central ofici
 ---
 
 ### 4.2 Desarrolladores de Plugins
-Si deseas escribir tus propios complementos, auditar la arquitectura de seguridad o colaborar con el registro oficial, te invitamos a habilitar el **Modo Desarrollador** en el panel de Configuración (F9 -> Pestaña 4: Idioma y Plugins). Esto activará la tercera pestaña (**Herramientas de Desarrollo / Developer Tools**) en el Gestor de Plugins y te permitirá configurar tu propio directorio de desarrollo personalizado.
+Si deseas escribir tus propios complementos, auditar la arquitectura de seguridad o colaborar con el registro oficial, te invitamos a habilitar el **Modo Desarrollador** en el panel de Configuración (F9 -> Pestaña 4: Idioma y Plugins). Esto activará la tercera pestaña (**Herramientas de Desarrollo / Developer Tools**) en el Gestor de Plugins y te permitirá configurar tu propio directorio de desarrollo personalizado (`plugins_dev_dir`; por defecto la carpeta `plugins-dev` junto a la carpeta de plugins, nunca la carpeta de plugins misma, para que *Instalar local* pueda copiar un plugin desde ella).
 
 #### Herramientas de Desarrollo Disponibles:
 * **Seleccionar Plugin Activo (Opción 0):** Abre un modal interactivo con la lista de plugins detectados en el sistema. Escanea tanto la carpeta de desarrollo (`plugins_dev_dir`) como las rutas actuales de los paneles activos (Panel 1 y Panel 2) en busca de un archivo `manifest.toml`, permitiéndote elegir con facilidad el plugin sobre el que deseas trabajar.

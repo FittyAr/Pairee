@@ -384,7 +384,7 @@ Plugins follow **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`):
 ## 8. Community Plugin Submission Workflow
 
 With `pairee developer` (CLI) or the Developer Tools tab, shown when `plugins_developer_mode = true` is set in `config.toml`:
-1. The developer prepares their plugin directory locally (`~/.config/FittyAr/Pairee/plugins/my-plugin.pairee`).
+1. The developer prepares their plugin directory locally, in the development folder (`plugins_dev_dir`, by default `~/.config/FittyAr/Pairee/plugins-dev/my-plugin.pairee`; the plugins folder itself holds installed copies).
 2. Runs the publication checks (section 9) and packages the plugin, from inside its folder:
    ```bash
    pairee developer package

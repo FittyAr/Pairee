@@ -187,7 +187,7 @@ Search and install new plugins directly from the official online Pairee registry
 ---
 
 ### 4.2 Plugin Developers
-If you wish to write your own custom plugins, review safety rules, or submit to the official repository index, we invite you to enable **Developer Mode** in the Configuration panel (F9 -> Tab 4: Language & Plugins). This will activate a third tab (**Developer Tools**) in the Plugins Manager and let you specify a custom plugins development path (`plugins_dev_dir`).
+If you wish to write your own custom plugins, review safety rules, or submit to the official repository index, we invite you to enable **Developer Mode** in the Configuration panel (F9 -> Tab 4: Language & Plugins). This will activate a third tab (**Developer Tools**) in the Plugins Manager and let you specify a custom plugins development path (`plugins_dev_dir`; by default the `plugins-dev` folder beside the plugins folder, never the plugins folder itself, so *Install Local* can copy a plugin from it).
 
 #### Available Developer Tools:
 * **Select Active Plugin (Option 0):** Opens an interactive modal selection list displaying all detected development plugins. It scans the default development directory (`plugins_dev_dir`) as well as the active directories of Panel 1 and Panel 2 for a `manifest.toml` file, letting you easily select the active target.
