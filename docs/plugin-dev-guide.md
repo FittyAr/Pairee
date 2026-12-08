@@ -611,7 +611,7 @@ pairee.log.error("Failed to parse row: " .. tostring(err))
 
 ### 12.2 Intercepting Runtime Errors
 * Any runtime exception (such as syntax errors, accessing nil fields, or divide-by-zero) is captured by Pairee's Lua manager wrapper.
-* These exceptions are intercepted and displayed as a visual error toast in the UI indicating the plugin name, the line number, and the specific error message.
+* These exceptions are intercepted and displayed in an error box in the UI indicating the plugin name, the file and line number, and the first line of the error message (also when `main.lua` fails while loading). To avoid a flood, a plugin gets at most one box every 10 seconds and the same message is not shown again for 5 minutes; no box is shown when the plugin itself called `pairee.notify` with level `"error"` or `"warn"` in the 10 seconds before.
 * A full backtrace is written to `app.log` to help you troubleshoot.
 
 ### 12.3 CLI Debug Mode

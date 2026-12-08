@@ -29,6 +29,8 @@ pub struct Worker {
     annotations: Annotations,
     tx: mpsc::Sender<PluginRequest>,
     preloaded: preview::PreloadCache,
+    /// The error boxes shown for this plugin (see [`crate::plugin::failure`]).
+    alerts: std::sync::Mutex<crate::plugin::failure::Alerts>,
 }
 
 impl Worker {
@@ -46,6 +48,7 @@ impl Worker {
             annotations,
             tx,
             preloaded: preview::PreloadCache::default(),
+            alerts: Default::default(),
         }
     }
 
@@ -106,10 +109,20 @@ impl Worker {
         guarded_async(lua, call).await
     }
 
-    /// Logs a failed call of `what`.
+    /// Logs a failed call of `what` and tells the user (sparingly, see
+    /// [`crate::plugin::failure`]).
     fn report<T>(&self, what: &str, result: mlua::Result<T>) -> Option<T> {
         result
-            .inspect_err(|e| tracing::error!("Plugin {} failed in {what}: {e}", self.name))
+            .inspect_err(|e| {
+                tracing::error!("Plugin {} failed in {what}: {e}", self.name);
+                crate::plugin::failure::alert(
+                    &self.tx,
+                    &self.lua,
+                    &self.alerts,
+                    &self.name,
+                    &e.to_string(),
+                );
+            })
             .ok()
     }
 

@@ -334,3 +334,53 @@ fn an_image_shown_many_times_is_decoded_once() {
             .is_some_and(|img| std::sync::Arc::ptr_eq(img, &first))
     }));
 }
+
+/// What the worker asked the main loop to show as a plugin failure.
+fn failures(rx: &mut mpsc::Receiver<PluginRequest>) -> Vec<String> {
+    let mut out = Vec::new();
+    while let Ok(req) = rx.try_recv() {
+        if let PluginRequest::PluginFailed { plugin, message } = req {
+            out.push(format!("{plugin}: {message}"));
+        }
+    }
+    out
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failing_plugin_is_reported_once_not_on_every_call() {
+    let dir = tempfile::tempdir().unwrap();
+    let (w, mut rx) = worker(
+        dir.path(),
+        "local M = {}\nfunction M:entry() local t = nil; return t.x end\nreturn M\n",
+        false,
+    );
+    w.entry(vec!["go".into()]).await;
+    w.entry(vec!["go".into()]).await;
+    let shown = failures(&mut rx);
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert!(shown[0].starts_with("demo: "), "{shown:?}");
+    assert!(
+        shown[0].contains(":2: attempt to index a nil value"),
+        "{shown:?}"
+    );
+    assert!(!shown[0].contains("traceback"), "{shown:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_error_the_plugin_reported_itself_is_not_shown_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let (w, mut rx) = worker(
+        dir.path(),
+        r#"
+        local M = {}
+        function M:entry()
+            pairee.notify({ title = "Demo", content = "no disk", level = "error" })
+            error("no disk")
+        end
+        return M
+        "#,
+        false,
+    );
+    w.entry(vec!["go".into()]).await;
+    assert!(failures(&mut rx).is_empty());
+}

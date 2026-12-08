@@ -113,3 +113,21 @@ fn a_notification_keeps_the_plugin_widget_of_the_quick_view() {
     ));
     h.render().assert_screen("REPORT-TWO");
 }
+
+/// A plugin's Lua error shows in an error box naming the plugin, over what
+/// is open, instead of only in `app.log`.
+#[test]
+fn a_plugin_failure_shows_in_an_error_box() {
+    let mut h = Harness::new();
+    h.keys("@mkdir");
+    let request = PluginRequest::PluginFailed {
+        plugin: "qahola".into(),
+        message: "qahola/main.lua:27: attempt to call a nil value".into(),
+    };
+    apply_request(&mut h.state, &h.ctx, request);
+    assert!(matches!(h.state.dialogs.top(), Some(PopupType::Error(_))));
+    h.render()
+        .assert_screen("Plugin 'qahola' failed: qahola/main.lua:27:");
+    h.keys("Esc");
+    assert!(h.state.dialogs.top_as::<MkDirPrompt>().is_some());
+}

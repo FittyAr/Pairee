@@ -60,16 +60,23 @@ pub fn bind(
         "set_focus",
         fire_and_forget(lua, &tx, |side: String| PluginRequest::SetFocus { side })?,
     )?;
+    // `level` ("info", "warn" or "error") may be left out: info.
+    let tx_notify = tx.clone();
     app.set(
         "notify",
-        // `level` ("info", "warn" or "error") may be left out: info.
-        fire_and_forget(
-            lua,
-            &tx,
-            |(title, msg, level): (String, Option<String>, Option<String>)| PluginRequest::Notify {
-                title,
-                msg: msg.unwrap_or_default(),
-                level: level.unwrap_or_else(|| "info".to_string()),
+        lua.create_async_function(
+            move |lua, (title, msg, level): (String, Option<String>, Option<String>)| {
+                let tx = tx_notify.clone();
+                crate::plugin::failure::note_notify(&lua, level.as_deref());
+                async move {
+                    let request = PluginRequest::Notify {
+                        title,
+                        msg: msg.unwrap_or_default(),
+                        level: level.unwrap_or_else(|| "info".to_string()),
+                    };
+                    let _ = tx.send(request).await;
+                    Ok(())
+                }
             },
         )?,
     )?;

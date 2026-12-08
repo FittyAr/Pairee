@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 
 pub fn bind(lua: &mlua::Lua, tx: mpsc::Sender<PluginRequest>) -> mlua::Result<mlua::Function> {
     let tx_notify = tx;
-    lua.create_async_function(move |_lua, opts: mlua::Table| {
+    lua.create_async_function(move |lua, opts: mlua::Table| {
         let tx = tx_notify.clone();
         async move {
             let title = match opts.get::<mlua::LuaString>("title") {
@@ -36,6 +36,7 @@ pub fn bind(lua: &mlua::Lua, tx: mpsc::Sender<PluginRequest>) -> mlua::Result<ml
                 .transpose()?
                 .or_else(|| Some("info".to_string()));
             let timeout_secs = opts.get::<f64>("timeout").ok();
+            crate::plugin::failure::note_notify(&lua, level.as_deref());
 
             let payload = NotifyPayload {
                 title,

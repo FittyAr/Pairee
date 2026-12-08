@@ -3,6 +3,7 @@ pub mod annotations;
 pub mod command_policy;
 pub mod commands_decl;
 pub mod developer_tool;
+pub mod failure;
 pub mod hooks;
 pub mod installed;
 pub mod keyspec;

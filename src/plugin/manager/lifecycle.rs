@@ -100,9 +100,11 @@ fn spawn_load(planned: PlannedPlugin) {
     tokio::spawn(async move {
         let name = planned.options.name.clone();
         tracing::info!("Loading plugin {} from {:?}", name, planned.dir);
+        let alert_tx = tx.clone();
         if let Err(e) = crate::plugin::loader::load_plugin(&planned.dir, &planned.options, tx).await
         {
             tracing::error!("Failed to load plugin {}: {:?}", name, e);
+            crate::plugin::failure::alert_load(&alert_tx, &name, &format!("{e:#}"));
         }
     });
 }

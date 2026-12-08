@@ -99,6 +99,12 @@ pub enum PluginRequest {
     TrustReset {
         names: Vec<String>,
     },
+    /// A plugin's code failed (`message` is the first line of the error);
+    /// the main loop shows it in an error box.
+    PluginFailed {
+        plugin: String,
+        message: String,
+    },
     /// An install or update started from the Plugin Manager finished (or
     /// failed): the installed plugins on disk may have changed.
     InstalledChanged,
