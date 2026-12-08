@@ -298,3 +298,26 @@ fn trust_is_reset_when_a_plugins_source_changes() {
     h.send(Event::Tick);
     assert!(!h.ctx.config.settings.plugins["other"].trusted);
 }
+
+/// The Plugin Manager's key help wraps between its entries: on a
+/// 150-column terminal the last keys (Update, Uninstall, Close) used to be
+/// cut off at the border.
+#[test]
+fn plugin_manager_key_help_shows_every_key() {
+    use crate::app::state::popup::PluginMenuState;
+    for width in [150, 100] {
+        let mut h = Harness::builder().size(width, 40).build();
+        h.state.dialogs.replace(PluginMenuState::default());
+        h.render();
+        for key in [
+            "[Tab] Switch Tab",
+            "[p] Toggle Pin",
+            "[u] Update Selected",
+            "[U] Update All",
+            "[Del/d] Uninstall",
+            "[Esc] Close",
+        ] {
+            h.assert_screen(key);
+        }
+    }
+}

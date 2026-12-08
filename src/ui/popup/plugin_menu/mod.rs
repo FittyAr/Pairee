@@ -37,6 +37,18 @@ pub(crate) fn spinner_frame() -> &'static str {
     FRAMES[(now as usize) % FRAMES.len()]
 }
 
+/// Rows the key help may take at the bottom of the manager.
+const MAX_HINT_ROWS: usize = 3;
+
+/// The key help of a tab (localization key).
+fn hint_key(active_tab: usize) -> &'static str {
+    match active_tab {
+        0 => "plugin_hint_tab0",
+        1 => "plugin_hint_tab1",
+        _ => "plugin_hint_tab2",
+    }
+}
+
 /// Whether the current tab shows a one-line input above the list.
 fn has_input_row(menu: &crate::app::state::PluginMenuState) -> bool {
     menu.active_tab == 1 || (menu.active_tab == 2 && menu.editing_query)
@@ -130,12 +142,23 @@ impl DialogView for PluginMenuState {
         let bg_style = Style::default().bg(theme.popup_bg);
         f.render_widget(Block::default().style(bg_style), area);
 
+        // The key help wraps between its entries, so no key is cut off.
+        let hints: Vec<Line> = crate::ui::wrap::wrap_key_hints(
+            &t(hint_key(menu.active_tab)),
+            area.width.saturating_sub(2).into(),
+        )
+        .into_iter()
+        .map(Line::from)
+        .collect();
         let input = has_input_row(menu);
         let mut constraints = vec![Constraint::Length(3)]; // tab bar
         if input {
             constraints.push(Constraint::Length(3)); // search input / prompt
         }
-        constraints.extend([Constraint::Min(1), Constraint::Length(1)]); // content, legend
+        constraints.extend([
+            Constraint::Min(1),                                        // content
+            Constraint::Length(hints.len().min(MAX_HINT_ROWS) as u16), // legend
+        ]);
         let chunks = Layout::default()
             .direction(Direction::Vertical)
             .constraints(constraints)
@@ -184,22 +207,13 @@ impl DialogView for PluginMenuState {
             bg_style,
         };
 
-        let hint_key = match menu.active_tab {
-            0 => {
-                installed::render_installed(f, &pane, menu);
-                "plugin_hint_tab0"
-            }
-            1 => {
-                search::render_search(f, &pane, menu);
-                "plugin_hint_tab1"
-            }
-            _ => {
-                dev::render_dev(f, &pane, menu, &context.config.settings.active_dev_plugin);
-                "plugin_hint_tab2"
-            }
-        };
+        match menu.active_tab {
+            0 => installed::render_installed(f, &pane, menu),
+            1 => search::render_search(f, &pane, menu),
+            _ => dev::render_dev(f, &pane, menu, &context.config.settings.active_dev_plugin),
+        }
         f.render_widget(
-            Paragraph::new(t(hint_key))
+            Paragraph::new(hints)
                 .alignment(ratatui::layout::Alignment::Center)
                 .style(Style::default().fg(theme.ui.muted)),
             legend_area,
