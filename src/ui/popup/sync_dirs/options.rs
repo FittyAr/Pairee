@@ -3,6 +3,7 @@
 use crate::app::state::popup::SyncDialog;
 use crate::app::state::popup::sync::{OPTIONS_FORM, rows};
 use crate::config::localization::t;
+use crate::fs::sync::SyncDirection;
 use crate::ui::popup::kit::{self, FocusStyles};
 use crate::ui::resolved_theme::ResolvedTheme;
 use ratatui::{
@@ -12,11 +13,35 @@ use ratatui::{
     widgets::Paragraph,
 };
 
+/// Width of the options form: 72 columns, or wider when the longest
+/// direction row (with its help) or title needs it, so changing the
+/// direction never cuts it; never wider than the screen.
+fn form_width(screen: Rect) -> u16 {
+    use crate::ui::text_width::display_width;
+    let widest = SyncDirection::ALL
+        .iter()
+        .flat_map(|direction| {
+            let label = t(direction.label_key());
+            let row = t("sync_direction_row").replacen("{}", &label, 1);
+            // The focus marker before the row; the title between corners.
+            [
+                display_width(&row) + 2,
+                display_width(&super::title(*direction)),
+            ]
+        })
+        .max()
+        .unwrap_or(0);
+    u16::try_from(widest + 2)
+        .unwrap_or(u16::MAX)
+        .max(72)
+        .min(screen.width)
+}
+
 pub(super) fn render(f: &mut Frame, dialog: &SyncDialog, theme: &ResolvedTheme, size: Rect) {
     let inner = kit::dialog_frame(
         f,
         size,
-        (72, 12),
+        (form_width(size), 12),
         super::title(dialog.options.direction),
         Style::default().fg(theme.ui.warning),
         theme,

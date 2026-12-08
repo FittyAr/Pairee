@@ -50,6 +50,10 @@ fn options_form_shows_direction_toggles_and_buttons() {
     let dialog = SyncDialog::new("L".into(), "R".into(), options, HashAlgorithm::Blake3);
     let text = screen(&state_with(dialog));
     assert!(text.contains(t("sync_direction_mirror").trim()));
+    // The help after the longest direction is shown whole.
+    let row = t("sync_direction_row");
+    let help = row.rsplit('>').next().unwrap().trim();
+    assert!(text.contains(help), "{help:?} cut:\n{text}");
     assert!(text.contains(t("sync_ignore_hidden").trim()));
     assert!(text.contains("BLAKE3"));
     assert!(text.contains(t("sync_btn_compare").trim()));
