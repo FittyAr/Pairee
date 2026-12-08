@@ -1689,6 +1689,8 @@ action_which_key = "Atajos de teclado"
 action_unfocus = "Cancelar / cerrar"
 action_save_setup = "Guardar configuración"
 action_system_settings = "Ajustes"
+# Otras palabras con las que la paleta de comandos encuentra una acción (palette_keywords_<id>).
+palette_keywords_system_settings = "configuración opciones preferencias"
 action_check_for_updates = "Buscar actualizaciones"
 action_reload_syntax_definitions = "Recargar definiciones de resaltado de sintaxis"
 action_sort_menu = "Menú de orden"

@@ -1689,6 +1689,8 @@ action_which_key = "Keyboard shortcuts"
 action_unfocus = "Cancel / close"
 action_save_setup = "Save setup"
 action_system_settings = "Settings"
+# Other words the command palette finds an action by (palette_keywords_<id>).
+palette_keywords_system_settings = "configuration options preferences"
 action_check_for_updates = "Check for updates"
 action_reload_syntax_definitions = "Reload syntax highlighting definitions"
 action_sort_menu = "Sort menu"

@@ -7,6 +7,7 @@
 ### Improved
 
 - Command palette: matching is stricter. Every typed word must be found at the start of a word, inside a word, or letter by letter at word starts (`cpth` finds *Copy path*), and those matches come first in that order; letters picked one by one out of unrelated words no longer match, so "trash" no longer lists *Right / Left folder to command line*.
+- Command palette: an action can also be found by other words of its own, in each language: "configuration" (or "configuración") finds *Settings*.
 - Neovim and yazi presets: the empty command line names, at its right, the keys that open the command line, the command palette and the shortcuts list (Neovim: `! command line · : palette · Space ? keys`), and the Neovim description in the first-run preset chooser mentions `:` and `!`.
 - Clock (Settings › Interface): with the menu bar hidden it is shown over the top-right corner of the panels, as in Far, instead of only while a menu is open. It shows hours and minutes and now moves on by itself; before, the time (with seconds) changed only when something else repainted the screen.
 - File information (`Ctrl+L` in Norton, `K` in Neovim, `i` in yazi): the key that opens the window closes it again, and its last line names that key with `Enter` / `Esc`.

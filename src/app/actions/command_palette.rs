@@ -2,6 +2,7 @@
 
 use crate::app::state::AppState;
 use crate::app::state::popup::CommandPalette;
+use crate::config::localization::t;
 use crate::keybindings::registry::{self, ActionDef, Bindable};
 use crate::keybindings::{Action, plugin_commands};
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
@@ -95,6 +96,15 @@ fn fit(word: &str, hay: &str, hay_words: &[Vec<char>], matcher: &mut Matcher) ->
     (score >= MIN_FUZZY_PER_CHAR * chars.len() as u32).then_some(Fit::Fuzzy)
 }
 
+/// Other words the palette finds `action` by, in the active language
+/// (`palette_keywords_<id>`, such as "configuration" for *Settings*);
+/// empty when it has none.
+fn keywords(action: Action) -> String {
+    let key = format!("palette_keywords_{}", action.id());
+    let words = t(&key);
+    if words == key { String::new() } else { words }
+}
+
 /// Palette entries matching `query`: every word of it must be found in the
 /// label or the keymap id. The exact id comes first, then entries whose
 /// words match at word starts, then in one piece, then letter by letter at
@@ -116,8 +126,9 @@ pub fn filter_items(query: &str) -> Vec<(String, Action)> {
         .collect();
     let mut scored: Vec<(bool, Fit, u32, String, Action)> = Vec::new();
     for (label, action) in items {
-        // The keymap id is searchable too, and typing it exactly wins.
-        let hay = format!("{label} {}", action.id());
+        // The keymap id and the action's keywords are searchable too, and
+        // typing the id exactly wins.
+        let hay = format!("{label} {} {}", action.id(), keywords(action));
         let hay_words = words(&hay);
         let worst = query_words
             .iter()
@@ -240,6 +251,33 @@ mod tests {
             &chars("trash"),
             &words("Right folder to command line")
         ));
+    }
+
+    /// QA: "configuration" found nothing, the entry being *Settings*.
+    #[test]
+    fn keywords_find_an_action_by_other_words() {
+        use crate::config::localization::translator::with_test_language;
+        let finds = |query: &str| {
+            filter_items(query)
+                .iter()
+                .any(|(_, a)| *a == Action::SystemSettings)
+        };
+        with_test_language("en", || {
+            assert!(
+                finds("configuration"),
+                "{:?}",
+                filter_items("configuration")
+            );
+            assert!(finds("settings"));
+        });
+        with_test_language("es", || {
+            assert!(
+                finds("configuración"),
+                "{:?}",
+                filter_items("configuración")
+            );
+            assert!(finds("ajustes"));
+        });
     }
 
     #[test]
