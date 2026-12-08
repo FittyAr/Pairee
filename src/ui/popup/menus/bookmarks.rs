@@ -71,17 +71,30 @@ pub fn render_folder_shortcuts(
             (format!(" {chord:<12} ->  {target} "), style)
         })
         .collect();
+    // Where the preset also reaches a shortcut with a key then the digit
+    // (`Ctrl+Alt+h 1`, for terminals that do not send `Ctrl+Alt+1`), the
+    // help says so.
+    let mut hint = t("folder_shortcuts_hint");
+    if let Some(prefix) = digit_prefix(resolver) {
+        hint.push('\n');
+        hint.push_str(&t("folder_shortcuts_prefix_hint").replacen("{}", &prefix, 1));
+    }
     ListPopup {
         rows,
         cursor: cursor_idx,
-        ..bookmark_popup(
-            theme,
-            size,
-            t("popup_folder_shortcuts"),
-            t("folder_shortcuts_hint"),
-        )
+        ..bookmark_popup(theme, size, t("popup_folder_shortcuts"), hint)
     }
     .render(f, theme);
+}
+
+/// The key that, followed by the digit, also goes to a folder shortcut in
+/// the active keymap (`Ctrl+Alt+h` in the built-in presets), if any.
+fn digit_prefix(resolver: &KeybindingResolver) -> Option<String> {
+    resolver
+        .keys_for_action(Action::GoFolderShortcut(1))
+        .iter()
+        .find_map(|chord| chord.strip_suffix(" 1"))
+        .map(str::to_string)
 }
 
 /// Frame shared by the hotlist and the folder shortcuts (rows set by the caller).
@@ -102,5 +115,20 @@ fn bookmark_popup(
         scroll: Scroll::HalfPage,
         hint: Some(hint),
         scrollbar: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::test_harness::Harness;
+
+    /// QA: the dialog did not say that `Ctrl+Alt+H` then the digit also
+    /// goes to a shortcut (for terminals that do not send `Ctrl+Alt+1`).
+    #[test]
+    fn the_folder_shortcuts_help_names_the_key_then_digit_chord() {
+        let mut h = Harness::new();
+        let prefix = super::digit_prefix(&h.ctx.resolver).expect("bound in the presets");
+        h.keys("@folder_shortcuts_config");
+        h.assert_screen(&prefix);
     }
 }

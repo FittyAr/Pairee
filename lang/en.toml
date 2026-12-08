@@ -435,6 +435,7 @@ feature_ssh_disabled = "Remote connections are disabled in Settings â†’ System â
 folder_open_failed = "Cannot open {}: {}"
 folder_shortcut_unassigned = "(not assigned)"
 folder_shortcuts_hint = " [Enter] Go  [Ins/Space/1-9] Assign current folder  [Del] Clear  [Esc] Close "
+folder_shortcuts_prefix_hint = " Also: {} then the digit (if the keys above do not arrive) "
 git_author_email = "Author email"
 git_author_name = "Author name"
 git_branches_empty = "No branches in repository"

@@ -114,6 +114,12 @@ impl KeybindingResolver {
         self.panels.key_for(action)
     }
 
+    /// Every chord bound to `action`, the one [`Self::key_for_action`]
+    /// shows first.
+    pub fn keys_for_action(&self, action: Action) -> &[String] {
+        self.panels.keys_for(action)
+    }
+
     /// Resolve a config-style key string (e.g. `"F7"`, `"Alt+F5"`) to its action.
     pub fn resolve_for_key_string(&self, key: &str) -> Option<Action> {
         self.panels.resolve_key_string(key)
