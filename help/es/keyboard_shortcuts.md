@@ -1,7 +1,7 @@
 # Atajos de teclado
 
-Pairee no te pide aprender un teclado nuevo. Elige el preset del programa que
-tus dedos ya conocen y cada tecla funciona como funcionaba allí. Esta página
+Pairee no le pide aprender un teclado nuevo. Elija el preset del programa que
+sus dedos ya conocen y cada tecla funciona como funcionaba allí. Esta página
 explica cómo funcionan las teclas; la lista completa de cada preset está en
 las páginas **Teclas:** de esta ayuda y, dentro de Pairee, en la lista de
 atajos.
@@ -12,50 +12,50 @@ atajos.
 
 | Preset | Para quien viene de | En resumen |
 | :--- | :--- | :--- |
-| **Norton Commander / Far** | Norton Commander, Far Manager, Midnight Commander | `F3` ver, `F5` copiar, `F6` mover, `F7` carpeta, `F8` borrar, lo que escribes va a la línea de comandos, `Alt`+letra búsqueda rápida |
+| **Norton Commander / Far** | Norton Commander, Far Manager, Midnight Commander | `F3` ver, `F5` copiar, `F6` mover, `F7` carpeta, `F8` borrar, lo que escribe va a la línea de comandos, `Alt`+letra búsqueda rápida |
 | **Estándar** | Explorador de Windows, VS Code, Total Commander | `Ctrl+C/X/V` con archivos, `Supr` a la papelera, `F2` renombrar, `Ctrl+T` pestañas, escribir salta a un archivo |
 | **Neovim** | Vim, Neovim, vifm, oil.nvim, nvim-tree | `hjkl`, `gg`/`G`, `yy`/`dd`/`p`, `/` `n` `N`, líder `Espacio` |
 | **yazi** | yazi | `hjkl`, `y`/`x`/`p`, `d`/`D`, `a` crear, `.` ocultos, `~` atajos |
 
-Elige uno la primera vez que abres Pairee, o después en **Opciones →
+Elija uno la primera vez que abre Pairee, o después en **Opciones →
 Configuración → Interfaz → Preajuste de atajos de teclado**, o en la lista de atajos (`Ctrl+←`/`Ctrl+→`
 y luego `F5`). Los presets Neovim y yazi conservan todas las teclas F de
 Norton Commander, así que `F5` sigue copiando.
 
-La página **Si vienes de otro programa** cuenta qué es igual y qué cambia en
+La página **Si viene de otro programa** cuenta qué es igual y qué cambia en
 cada caso.
 
 ---
 
 ## 2. La lista de atajos
 
-Ábrela con la tecla de tu preset (`Ctrl+K` en Norton, `Ctrl+K Ctrl+S` en
+Ábrala con la tecla de su preset (`Ctrl+K` en Norton, `Ctrl+K Ctrl+S` en
 Estándar, `g?` en Neovim, `~` en yazi; `Ctrl+Shift+K` en todos si el terminal
 la envía), desde el menú (`F9`) **Opciones → Atajos de teclado...** o desde
 **Opciones → Configuración → Interfaz → Atajos de teclado…**.
 
 Muestra cada comando de los paneles, el editor, el visor y las listas de los
 diálogos (`Tab` cambia entre ellos), agrupados por categoría, incluidos los
-que no tienen tecla y los de tus plugins. Marcas delante de cada fila:
+que no tienen tecla y los de sus plugins. Marcas delante de cada fila:
 
 | Marca | Significado |
 | :--- | :--- |
-| `●` | Cambiaste las teclas de este comando. |
+| `●` | Usted cambió las teclas de este comando. |
 | `⚠` | Un plugin sugirió una tecla que ya estaba en uso, así que no tiene ninguna. |
 | `≈` | Sus teclas necesitan un terminal capaz (ver la sección 5). |
-| `∅` | Sin tecla: usa la paleta de comandos o asígnale una. |
+| `∅` | Sin tecla: use la paleta de comandos o asígnele una. |
 
 | Tecla | En la lista |
 | :--- | :--- |
 | *escribir* | Filtra por nombre, id o tecla. |
-| `F3` | Pulsa cualquier tecla para ver qué hace. |
+| `F3` | Pulse cualquier tecla para ver qué hace. |
 | `Enter` | Ejecuta la acción marcada. |
-| `F2` | Da una tecla nueva a la acción: púlsala (o una secuencia) y `Enter`. Si otra acción la usa, Pairee pregunta antes. |
+| `F2` | Da una tecla nueva a la acción: púlsela (o una secuencia) y `Enter`. Si otra acción la usa, Pairee pregunta antes. |
 | `Ins` | Añade una tecla más a la acción. |
 | `Supr` | Quita las teclas de la acción. |
 | `F8` / `Shift+F8` | Devuelve a la acción (o a todas) las teclas del preset. |
 | `Ctrl+←` / `Ctrl+→` | Muestra otro preset; `F5` lo vuelve el activo. |
-| `F9` | Guarda el preset con tus cambios como un archivo de preset propio. |
+| `F9` | Guarda el preset con sus cambios como un archivo de preset propio. |
 
 Los cambios se guardan al instante y funcionan enseguida. La **paleta de
 comandos** (`Ctrl+Shift+P`, `Ctrl+Alt+P`, `:` en Neovim) lista cada acción con
@@ -77,13 +77,13 @@ cuentan.
   haga falta).
 - **La tecla líder** (Neovim: `Espacio`) inicia casi todas las secuencias de
   Neovim: `Espacio f f` busca archivos.
-- **Las letras** hacen lo que hacían en tu programa: en Norton escriben en la
+- **Las letras** hacen lo que hacían en su programa: en Norton escriben en la
   línea de comandos, en Estándar saltan al archivo cuyo nombre empieza así, y
   en Neovim y yazi son comandos (una letra sin comando no hace nada; `!`, `;`
   o `:` abren la línea de comandos). Ahí la línea de comandos vacía muestra,
   a su derecha, las teclas de la línea de comandos, la paleta de comandos y
   la lista de atajos (Neovim: `!`, `:`, `Espacio ?`).
-- **Búsqueda rápida** (Norton): `Alt` y una letra busca por nombre; sigue
+- **Búsqueda rápida** (Norton): `Alt` y una letra busca por nombre; siga
   escribiendo, `↑`/`↓` pasan de una coincidencia a otra, `Esc` cierra.
 - **Contextos**: los paneles, el editor, el visor y las listas de los diálogos
   tienen sus propias teclas. La ayuda, la lista de pantallas, la paleta de
@@ -94,7 +94,7 @@ cuentan.
 ## 4. Cambiar teclas en archivos
 
 Todo lo que hace la lista de atajos se escribe en `keybindings.toml`, en la
-carpeta de configuración, que también puedes editar:
+carpeta de configuración, que también puede editar:
 
 ```toml
 preset = "norton"
@@ -163,9 +163,9 @@ paleta de comandos.
 
 ## 6. Teclas de los plugins
 
-Los plugins sugieren teclas para sus comandos. Una tecla que tu preset ya usa
+Los plugins sugieren teclas para sus comandos. Una tecla que su preset ya usa
 nunca se les da: el comando queda sin tecla (marcado `⚠` en la lista) y
-puedes asignarle una. Ver **Plugins** para escribir plugins con teclas.
+puede asignarle una. Ver **Plugins** para escribir plugins con teclas.
 
 ---
 
@@ -173,7 +173,7 @@ puedes asignarle una. Ver **Plugins** para escribir plugins con teclas.
 
 Pairee edita los archivos siempre con su editor integrado; nunca lanza un
 editor externo. Sus comandos (guardar, buscar, copiar, deshacer, cerrar...)
-y todas las teclas del visor vienen de tu preset y aparecen en las páginas
+y todas las teclas del visor vienen de su preset y aparecen en las páginas
 **Teclas:** y en la lista de atajos. Moverse y seleccionar texto funciona
 igual en todos los presets:
 
@@ -205,7 +205,7 @@ coincidencias visibles quedan resaltadas hasta pulsar `Esc`.
 
 El editor conserva los finales de línea del archivo (LF o CRLF), el salto de
 línea final y el BOM UTF-8. Los archivos que no son UTF-8 válido o que
-superan 64 MiB no se abren (usa el visor). Copiar y cortar usan el
+superan 64 MiB no se abren (use el visor). Copiar y cortar usan el
 portapapeles del sistema; si no está disponible (por SSH o en una sesión
 Linux sin entorno gráfico) Pairee guarda el texto en su propio portapapeles,
 así que copiar y pegar siguen funcionando entre pantallas de editor.
@@ -257,5 +257,5 @@ quita entero; una flecha, `Inicio` o `Fin` lo conserva y mueve el cursor.
 Las teclas propias de un diálogo van primero: `Ctrl+A` pasa a enmendar en
 el mensaje de commit y `Ctrl+U` incluye los archivos sin seguimiento en el
 nombre del stash. Las terminales sin el protocolo de teclado de kitty envían
-`Ctrl+Retroceso` como `Ctrl+H`; ahí usa `Ctrl+W`. En la línea de comandos
+`Ctrl+Retroceso` como `Ctrl+H`; ahí use `Ctrl+W`. En la línea de comandos
 bajo los paneles, las letras con `Ctrl` siguen siendo atajos de los paneles.

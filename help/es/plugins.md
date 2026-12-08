@@ -10,7 +10,7 @@ Dentro del `main.lua` de un plugin, la tabla `pairee` es el único punto de entr
 
 | Entrada | Propósito | Estado |
 |---|---|---|
-| `pairee.app` | Superficie de aplicación legacy (cwd, cd, focus, set_focus, notify, confirm, input, hovered) | Estable; `confirm`/`input` emiten un aviso de deprecación — usa las formas top-level |
+| `pairee.app` | Superficie de aplicación legacy (cwd, cd, focus, set_focus, notify, confirm, input, hovered) | Estable; `confirm`/`input` emiten un aviso de deprecación — use las formas top-level |
 | `pairee.emit(action, args)` | Despacha cualquier acción registrada por nombre | Nuevo en M0 |
 | `pairee.confirm({pos, title, body})` | Abre un diálogo de confirmación real (Sí/No) | Implementado (TUI) |
 | `pairee.input({pos, title, value, obscure, realtime, debounce})` | Abre un diálogo de entrada real | Implementado (TUI; streaming realtime más adelante) |
@@ -106,7 +106,7 @@ El usuario ve un overlay real. Confirm termina con **S/Enter** (true) o **N/Esc*
 
 ### 3.1 Legacy `pairee.app.confirm(title, msg)` y `pairee.app.input(title, default)`
 
-Siguen funcionando (abren el mismo TUI) pero loguean un aviso de deprecación. Migra a las formas estructuradas anteriores.
+Siguen funcionando (abren el mismo TUI) pero loguean un aviso de deprecación. Migre a las formas estructuradas anteriores.
 
 ---
 
@@ -153,7 +153,7 @@ La forma legacy `pairee.app.notify(title, msg, level)` sigue funcionando y respe
 
 ## 6. `pairee.file_cache({file, skip})` — ruta de caché estable
 
-Devuelve una ruta absoluta bajo `<caché de Pairee>/preview_cache/` que es única al par `(archivo, skip)`. Úsala para cachear salida costosa del previewer (conversiones de imagen, resultados de OCR, etc.) entre invocaciones.
+Devuelve una ruta absoluta bajo `<caché de Pairee>/preview_cache/` que es única al par `(archivo, skip)`. Úsela para cachear salida costosa del previewer (conversiones de imagen, resultados de OCR, etc.) entre invocaciones.
 
 ```lua
 local cache = pairee.file_cache({ file = job.file.url, skip = job.skip })
@@ -176,7 +176,7 @@ local now  = pairee.utils.time()           -- float segundos desde el epoch UNIX
 local hash = pairee.utils.hash("payload")  -- string hex de 16 caracteres
 ```
 
-`hash` no es criptográfico (usa el `DefaultHasher` de la librería estándar, basado en xxhash). Es estable entre ejecuciones del mismo binario de Pairee pero no es portable entre arquitecturas ni versiones de librería — no lo uses para comparaciones sensibles a la seguridad.
+`hash` no es criptográfico (usa el `DefaultHasher` de la librería estándar, basado en xxhash). Es estable entre ejecuciones del mismo binario de Pairee pero no es portable entre arquitecturas ni versiones de librería — no lo use para comparaciones sensibles a la seguridad.
 
 ---
 
@@ -218,15 +218,15 @@ Cuando Secure Mode está activo (`secure_mode = true`, se alterna con `s` en el 
 - Se rechazan los argumentos que hacen que una herramienta declarada ejecute otro programa: `git -c core.sshCommand=…` (y otras claves de configuración que nombran programas, `alias.*`), `--upload-pack`, `--exec`, URLs `ext::`; `tar --to-command` / `--use-compress-program` / `-I`; `fd --exec`; `rg --pre`; `zip -TT`; `fzf --preview` y acciones de `--bind` que ejecutan comandos; `less +…`.
 - Las lecturas de archivos se restringen al workspace activo + los directorios de config y caché del usuario + las carpetas del plugin; las escrituras al workspace, la caché y la carpeta de datos del plugin (la carpeta de configuración de Pairee es de solo lectura).
 
-Consulta la sección `[sandbox]` en `docs/plugin-dev-guide-es.md` para la matriz completa.
+Consulte la sección `[sandbox]` en `docs/plugin-dev-guide-es.md` para la matriz completa.
 
 ---
 
 ## 10. Notas cross-platform
 
-- `pairee.utils.target_os()` devuelve la cadena del SO en tiempo de compilación desde `std::env::consts::OS`. Úsala para gatear paths de código específicos del SO.
-- `pairee.utils.target_family()` devuelve `"unix"`, `"windows"` o `"wasm"`. Prefiér sobre `target_os` para chequeos de portabilidad.
-- Las rutas de archivo en Pairee son siempre `std::path::Path`; nunca hardcodees `/` ni `\`. Los plugins reciben rutas como strings y deberían usar el separador apropiado de la plataforma (`package.config:sub(1,1)` en Lua lo da en la plataforma en ejecución).
+- `pairee.utils.target_os()` devuelve la cadena del SO en tiempo de compilación desde `std::env::consts::OS`. Úsela para gatear paths de código específicos del SO.
+- `pairee.utils.target_family()` devuelve `"unix"`, `"windows"` o `"wasm"`. Prefiérala sobre `target_os` para chequeos de portabilidad.
+- Las rutas de archivo en Pairee son siempre `std::path::Path`; nunca hardcodee `/` ni `\`. Los plugins reciben rutas como strings y deberían usar el separador apropiado de la plataforma (`package.config:sub(1,1)` en Lua lo da en la plataforma en ejecución).
 
 ---
 
@@ -245,4 +245,4 @@ Consulta la sección `[sandbox]` en `docs/plugin-dev-guide-es.md` para la matriz
 | (sin equivalente) | `pairee.file_cache({file=..., skip=...})` | M0 totalmente funcional |
 | (sin equivalente) | `pairee.utils.target_os / target_family / time / hash` | M0 totalmente funcional |
 
-Para el análisis de brechas completo y el roadmap a M1–M5, consulta [`docs/technical/plugin-roadmap-es.md`](../technical/plugin-roadmap-es.md).
+Para el análisis de brechas completo y el roadmap a M1–M5, consulte [`docs/technical/plugin-roadmap-es.md`](../technical/plugin-roadmap-es.md).

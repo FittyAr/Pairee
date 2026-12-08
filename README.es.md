@@ -9,12 +9,12 @@
 
 ## Pairee - ⚡ Gestor de Archivos de Terminal Moderno de Doble Panel
 
-Pairee es un gestor de archivos para terminal moderno, multiplataforma y altamente modular, inspirado en los clásicos **Norton Commander** y **Far Manager**. Desarrollado en Rust utilizando `ratatui` y `crossterm`, su objetivo es proporcionar una experiencia de gestión de archivos eficiente, rápida y extensible directamente en tu consola.
+Pairee es un gestor de archivos para terminal moderno, multiplataforma y altamente modular, inspirado en los clásicos **Norton Commander** y **Far Manager**. Desarrollado en Rust utilizando `ratatui` y `crossterm`, su objetivo es proporcionar una experiencia de gestión de archivos eficiente, rápida y extensible directamente en su consola.
 
 - 🚀 **Soporte Asíncrono Completo**: Todas las operaciones pesadas del sistema de archivos (Copiar, Mover, Borrado Seguro, Eliminar) se procesan en segundo plano (`tokio`), manteniendo la interfaz perfectamente fluida y responsiva.
 - 💪 **Planificación de Tareas Asíncronas**: Seguimiento del progreso en tiempo real con ventanas emergentes de barras de progreso y cancelación de tareas para trabajadores concurrentes.
 - 🎨 **Temas Visuales y Diseños**: Cargador de temas visuales personalizados (como Slate, Blue, entre otros) y distribución adaptable del diseño de pantalla.
-- ⌨️ **Las teclas que ya conoces**: presets que conservan las teclas de Norton Commander / Far, el Explorador de Windows / VS Code / Total Commander, Neovim y yazi, una lista de atajos con búsqueda donde cualquier tecla se puede cambiar, y los comandos de los plugins en el mismo mapa de teclas ([help/es/keyboard_shortcuts.md](help/es/keyboard_shortcuts.md)).
+- ⌨️ **Las teclas que ya conoce**: presets que conservan las teclas de Norton Commander / Far, el Explorador de Windows / VS Code / Total Commander, Neovim y yazi, una lista de atajos con búsqueda donde cualquier tecla se puede cambiar, y los comandos de los plugins en el mismo mapa de teclas ([help/es/keyboard_shortcuts.md](help/es/keyboard_shortcuts.md)).
 - 🔌 **Sistema de Complementos Extensible**: Plugins Lua con sandbox (`mlua`), diálogos reales confirm/input/which, `pairee.cx` + userdata `File`, extras de `pairee.fs` y `pairee.Command` con streaming. API Lua **v1.3.0** ([docs/api/lua](docs/api/lua/README.md)).
 - 🧰 **Herramientas Avanzadas**: Búsqueda integrada por nombre/contenido, comparación de carpetas, menú de comandos personalizados del usuario, gestor de procesos del sistema y visor de atributos.
 - 📦 **Actualizaciones Automáticas Inteligentes**: Comprobaciones seguras de actualización con detección automática entre 13 métodos de instalación, con sumas SHA-256 y verificación obligatoria de la firma minisign.
@@ -66,18 +66,18 @@ Pairee/
 
 ### Instalación (Instaladores Rápidos)
 
-Pairee ofrece binarios precompilados de forma automática mediante GitHub Actions (Windows x64 y arm64, Linux x64 y arm64 con builds MUSL estáticos más un build GNU x64, macOS x64 y arm64). Puedes instalarlos al instante desde tu terminal:
+Pairee ofrece binarios precompilados de forma automática mediante GitHub Actions (Windows x64 y arm64, Linux x64 y arm64 con builds MUSL estáticos más un build GNU x64, macOS x64 y arm64). Puede instalarlos al instante desde su terminal:
 
 * **Linux (enlace estático, ejecutable independiente, x86_64 y aarch64):**
   * **Lanzamiento Estándar:**
     ```bash
     curl -fsSL https://raw.githubusercontent.com/FittyAr/Pairee/master/install.sh | sh
     ```
-    El instalador verifica la firma de la versión con [`minisign`](https://jedisct1.github.io/minisign/): el instalado o, si no está, la compilación oficial, que descarga solo (versión y SHA-256 fijados en el script). Agregá `--insecure-skip-signature` (`... | sh -s -- --insecure-skip-signature`) para aceptar la descarga solo con su checksum SHA-256.
+    El instalador verifica la firma de la versión con [`minisign`](https://jedisct1.github.io/minisign/): el instalado o, si no está, la compilación oficial, que descarga solo (versión y SHA-256 fijados en el script). Agregue `--insecure-skip-signature` (`... | sh -s -- --insecure-skip-signature`) para aceptar la descarga solo con su checksum SHA-256.
 
     El programa va a `~/.local/lib/FittyAr/Pairee` con el comando `pairee` en `~/.local/bin`, que el instalador agrega al `PATH` de bash, zsh, fish, ksh y tcsh (y además en `/usr/local/bin` si se ejecuta como root), así `pairee` arranca desde cualquier terminal nueva sin pasos extra (una instalación de una versión anterior, con el programa en `~/.local/bin`, la mueve allí el instalador o la próxima autoactualización); las traducciones y la ayuda van a la carpeta de configuración.
 
-    `sudo pairee` no encuentra `~/.local/bin` (el `secure_path` de sudo lo deja afuera), así que el instalador ofrece (por defecto, sí) una copia que pertenece a root en `/usr/local/lib/FittyAr/Pairee`, enlazada desde `/usr/local/bin/pairee` (con `--sudo-command` la crea sin preguntar); las instalaciones siguientes la actualizan y `uninstall` la quita. Ejecutado como root, Pairee guarda su configuración en el home de root, nunca en el tuyo.
+    `sudo pairee` no encuentra `~/.local/bin` (el `secure_path` de sudo lo deja afuera), así que el instalador ofrece (por defecto, sí) una copia que pertenece a root en `/usr/local/lib/FittyAr/Pairee`, enlazada desde `/usr/local/bin/pairee` (con `--sudo-command` la crea sin preguntar); las instalaciones siguientes la actualizan y `uninstall` la quita. Ejecutado como root, Pairee guarda su configuración en el home de root, nunca en el de usted.
   * **Compilar desde Código Fuente (Modo Debug):**
     ```bash
     curl -fsSL https://raw.githubusercontent.com/FittyAr/Pairee/master/install.sh | sh -s -- debug
@@ -87,14 +87,14 @@ Pairee ofrece binarios precompilados de forma automática mediante GitHub Action
     curl -fsSL https://raw.githubusercontent.com/FittyAr/Pairee/master/install.sh | sh -s -- uninstall
     ```
 
-* **Windows (Microsoft Store, a modo de donación):** [Pairee en la Microsoft Store](https://apps.microsoft.com/detail/9PBSDNBTP2JZ) es una descarga paga que apoya el proyecto, y la Store lo mantiene actualizado. Pairee sigue siendo gratis: si lo quieres sin costo, usa cualquiera de los otros métodos de esta página.
+* **Windows (Microsoft Store, a modo de donación):** [Pairee en la Microsoft Store](https://apps.microsoft.com/detail/9PBSDNBTP2JZ) es una descarga paga que apoya el proyecto, y la Store lo mantiene actualizado. Pairee sigue siendo gratis: si lo quiere sin costo, use cualquiera de los otros métodos de esta página.
 
 * **Windows (PowerShell):**
   * **Lanzamiento Estándar:**
     ```powershell
     irm https://raw.githubusercontent.com/FittyAr/Pairee/master/install.ps1 | iex
     ```
-    El instalador verifica la firma de la versión con la compilación oficial de [`minisign`](https://jedisct1.github.io/minisign/), que descarga por su cuenta (versión y SHA-256 fijados en el script). Para aceptar la descarga solo con su checksum SHA-256, pasá `-InsecureSkipSignature`:
+    El instalador verifica la firma de la versión con la compilación oficial de [`minisign`](https://jedisct1.github.io/minisign/), que descarga por su cuenta (versión y SHA-256 fijados en el script). Para aceptar la descarga solo con su checksum SHA-256, pase `-InsecureSkipSignature`:
     ```powershell
     & ([scriptblock]::Create((irm https://raw.githubusercontent.com/FittyAr/Pairee/master/install.ps1))) -InsecureSkipSignature
     ```
@@ -112,7 +112,7 @@ Pairee ofrece binarios precompilados de forma automática mediante GitHub Action
 ### Compilar desde el Código Fuente
 
 #### Prerrequisitos
-Asegúrate de tener instalado [Rust](https://www.rust-lang.org/tools/install) **1.99 o superior** (edition 2024 / MSRV en `Cargo.toml`).
+Asegúrese de tener instalado [Rust](https://www.rust-lang.org/tools/install) **1.99 o superior** (edition 2024 / MSRV en `Cargo.toml`).
 
 #### Compilar y Ejecutar
 ```bash
@@ -170,7 +170,7 @@ function p {
 ```
 
 ### Iniciar en Modo Independiente
-Ejecutá `pairee --standalone` (desde el código fuente: `cargo xtask dev standalone`) para arrancar la aplicación en una ventana de consola dedicada. `cargo xtask dev` lista las demás acciones de desarrollo.
+Ejecute `pairee --standalone` (desde el código fuente: `cargo xtask dev standalone`) para arrancar la aplicación en una ventana de consola dedicada. `cargo xtask dev` lista las demás acciones de desarrollo.
 
 ---
 
@@ -184,13 +184,13 @@ Pairee almacena configuraciones, temas y registros de depuración en los directo
 
 Todas las apps de FittyAr comparten la carpeta `FittyAr`. Las carpetas de versiones anteriores (`%APPDATA%/pairee`, `~/.config/pairee`, `~/.cache/pairee`, `~/.local/share/pairee`, `com.pairee.Pairee` en macOS) se mueven a su lugar en el primer inicio; no se borra nada, y una carpeta que no se puede mover se sigue usando.
 
-Los registros se añaden a `app.log` dentro de la carpeta cache, permitiéndote resolver problemas sin ensuciar la interfaz TUI. Al superar 5 MiB el archivo pasa a `app.log.1`. Las versiones release registran a nivel `info`; ejecutá con `RUST_LOG=debug` para más detalle.
+Los registros se añaden a `app.log` dentro de la carpeta cache, permitiéndole resolver problemas sin ensuciar la interfaz TUI. Al superar 5 MiB el archivo pasa a `app.log.1`. Las versiones release registran a nivel `info`; ejecute con `RUST_LOG=debug` para más detalle.
 
 ---
 
 ## 📖 Más Información
 
-Para manuales detallados, principios de diseño y opciones de configuración, consulta los siguientes documentos:
+Para manuales detallados, principios de diseño y opciones de configuración, consulte los siguientes documentos:
 
 | Tema | Inglés | Español |
 | :--- | :--- | :--- |
@@ -205,4 +205,4 @@ Para manuales detallados, principios de diseño y opciones de configuración, co
 
 ## 📄 Licencia
 
-Este proyecto está bajo la Licencia Pública General de GNU v3 (GPL v3). Consulta el archivo [LICENSE](LICENSE) para más detalles.
+Este proyecto está bajo la Licencia Pública General de GNU v3 (GPL v3). Consulte el archivo [LICENSE](LICENSE) para más detalles.

@@ -4,7 +4,7 @@ Este manual proporciona una descripción exhaustiva de todas las opciones de con
 
 Teclas: `Tab` pasa de la lista de pestañas a los ajustes y vuelve, `↑`/`↓` mueven, `Espacio` o `Enter` marcan una casilla o editan un valor, y `←`/`→` recorren un selector `< valor >` hacia atrás y hacia adelante. `F9` guarda, `Esc` cancela.
 
-> **Nota:** solo se ofrecen las opciones que tienen efecto. Las opciones de versiones anteriores que nunca hicieron nada (por ejemplo descripciones de archivos, formatos de nombre del panel de información, indicadores de compatibilidad del gestor de plugins, páginas de códigos del editor o el comando de editor externo) se eliminaron; si tu `config.toml` todavía las contiene, se ignoran.
+> **Nota:** solo se ofrecen las opciones que tienen efecto. Las opciones de versiones anteriores que nunca hicieron nada (por ejemplo descripciones de archivos, formatos de nombre del panel de información, indicadores de compatibilidad del gestor de plugins, páginas de códigos del editor o el comando de editor externo) se eliminaron; si su `config.toml` todavía las contiene, se ignoran.
 
 ---
 
@@ -41,7 +41,7 @@ Esta pestaña controla el procesamiento de archivos, el registro del historial, 
 * **Request admin modification (Solicitar admin para modificaciones):**
   - *Descripción:* Una operación que el sistema rechaza por falta de permisos (crear carpeta, renombrar, borrado permanente, copia, movimiento) se reintenta enseguida con privilegios de administrador (sudo/UAC). Si está desactivado, Pairee pregunta primero.
 * **Request admin reading (Solicitar admin para lectura):**
-  - *Descripción:* Una carpeta o un archivo que no puedes leer se puede leer (y ver con `F3`) como administrador: Pairee pregunta primero y luego `sudo` pide tu contraseña (Linux y macOS; sólo hace falta `sudo`). Ver *Leer carpetas como administrador* en la guía de funciones.
+  - *Descripción:* Una carpeta o un archivo que no puede leer se puede leer (y ver con `F3`) como administrador: Pairee pregunta primero y luego `sudo` pide su contraseña (Linux y macOS; sólo hace falta `sudo`). Ver *Leer carpetas como administrador* en la guía de funciones.
 
 ### Criterio de Ordenamiento
 * **Sorting collation (Colación de orden):**
@@ -77,7 +77,7 @@ Controla las columnas del listado, filtros y actualizaciones.
 
 ### Actualizaciones e Información
 * **Actualizar paneles automáticamente al cambiar las carpetas** (`auto_refresh`, activado por defecto):
-  - *Descripción:* Se observa la carpeta de la pestaña activa de cada lado; los archivos que otros programas crean, borran, renombran o modifican aparecen solos en una fracción de segundo, manteniendo cursor y selección, junto con las marcas de Git y los tamaños de carpetas actualizados. Una ráfaga de cambios (una copia grande) refresca el panel cada dos segundos aproximadamente en lugar de con cada archivo. Los paneles de archivos comprimidos no se observan (usa `Ctrl+R`); los SFTP solo con la opción de abajo.
+  - *Descripción:* Se observa la carpeta de la pestaña activa de cada lado; los archivos que otros programas crean, borran, renombran o modifican aparecen solos en una fracción de segundo, manteniendo cursor y selección, junto con las marcas de Git y los tamaños de carpetas actualizados. Una ráfaga de cambios (una copia grande) refresca el panel cada dos segundos aproximadamente en lugar de con cada archivo. Los paneles de archivos comprimidos no se observan (use `Ctrl+R`); los SFTP solo con la opción de abajo.
 * **Intervalo de sondeo en carpetas de red (segundos)** (`auto_refresh_poll_secs`, 3 por defecto):
   - *Descripción:* Las unidades de red (SMB/NFS mapeadas, rutas UNC y WSL) y otros sistemas de archivos sin notificaciones fiables se comprueban con este intervalo (fecha de modificación y número de entradas). El sondeo también es la alternativa cuando una carpeta no se puede observar.
 * **Sondear también las carpetas de paneles SFTP** (`auto_refresh_ssh`, desactivado por defecto):
@@ -117,7 +117,7 @@ Configura aspectos visuales, redibujado de terminal y flujos de trabajo rápidos
 * **Restore last session (Restaurar la última sesión):** Guarda al salir las pestañas, carpetas, el lado activo, la visibilidad de los paneles y la Vista rápida en `session.toml` y los reabre al iniciar (las carpetas indicadas en la línea de comandos tienen prioridad). Las pestañas SFTP se reconectan desde su perfil al mostrarse. Activado por defecto.
 
 ### Atajos de teclado
-* **Preajuste de atajos:** Alterna los presets Norton / Standard / Neovim / yazi (y tus propios archivos de preset). Una línea de estado indica si el preset (más `custom_bindings`) cargó bien.
+* **Preajuste de atajos:** Alterna los presets Norton / Standard / Neovim / yazi (y sus propios archivos de preset). Una línea de estado indica si el preset (más `custom_bindings`) cargó bien.
 * **Ver problemas del mapa de teclas:** Lista acordes rechazados, duplicados y avisos. Los alias Far `Gray+` / `Gray-` / `Gray*` se traducen a `Plus` / `-` / `*`.
 
 ### Flujo de Trabajo
@@ -169,7 +169,7 @@ Pairee edita los archivos solo con su editor integrado (`F4`); no existe la opci
 * **Auto-sangrado:** `Enter` comienza la nueva línea con la sangría de la actual.
 * **Mostrar números de línea:** Muestra la columna de números de línea.
 * **Cursor al final:** Abre los archivos con el cursor en la última línea.
-* **Bloquear edición de archivos de solo lectura:** Los archivos de solo lectura se abren bloqueados; usa `Shift+F2` para guardar una copia.
+* **Bloquear edición de archivos de solo lectura:** Los archivos de solo lectura se abren bloqueados; use `Shift+F2` para guardar una copia.
 * **Avisar al abrir archivos de solo lectura:** Muestra un aviso al abrir un archivo de solo lectura.
 * **Resaltado de sintaxis (editor y visor):** Colorea los archivos de código según el lenguaje (`syntax_highlighting`). Los colores son el grupo `[syntax]` del tema (ver *Color groups*).
 * **Resaltar archivos de hasta:** Los archivos más grandes se abren sin resaltado (`syntax_highlighting_max_kb`; Enter recorre 512 KiB, 1, 2, 8 y 32 MiB).
@@ -265,11 +265,11 @@ Las definiciones incorporadas están en la carpeta [`syntax`](https://github.com
 
 ## 🔗 Editor de Asociaciones de Archivo
 
-Las asociaciones de archivos te permiten mapear patrones de nombres de archivos (máscaras glob) a comandos de ejecución personalizados. Este editor está disponible en **Barra de menú superior (F9) → Comandos → Asociación arch.**
+Las asociaciones de archivos le permiten mapear patrones de nombres de archivos (máscaras glob) a comandos de ejecución personalizados. Este editor está disponible en **Barra de menú superior (F9) → Comandos → Asociación arch.**
 
 ### Atajos de Teclado en el Editor
 * `↑` / `↓`: Navegar a través de la lista de reglas.
-* `A` / `a` / `Insert`: Añadir una nueva regla de asociación. Se te solicitarán secuencialmente los siguientes datos:
+* `A` / `a` / `Insert`: Añadir una nueva regla de asociación. Se le solicitarán secuencialmente los siguientes datos:
   1. **Máscara (Mask):** Patrón glob (ej: `*.rs` o `*.{jpg,png}`).
   2. **Comando Abrir (Open Command):** El comando de terminal que se ejecutará al abrir el archivo (ej: `explorer %f` en Windows o `xdg-open %f` en Linux). El marcador `%f` se sustituye con la ruta del archivo.
   3. **Comando Ver (opcional - View Command):** Comando para el visor de `F3`. Si se deja en blanco, usará el comando de abrir.
@@ -280,16 +280,16 @@ Las asociaciones de archivos te permiten mapear patrones de nombres de archivos 
 
 Los comandos se ejecutan sin shell: `%f` se pasa como un único argumento (un nombre con espacios llega entero) y `|`, `>` o `&&` no se interpretan. Enter ejecuta el comando de apertura sólo con *Usar comando externo al abrir archivos con Enter* activado (Configuración › Editor/Visor); F3 ejecuta el comando de visualización, siempre en la terminal, con *Usar visor externo para F3* activado.
 
-Todos los cambios se guardan automáticamente en tu archivo de configuración `associations.toml` (una regla marcada como programa de terminal tiene `terminal = true`).
+Todos los cambios se guardan automáticamente en su archivo de configuración `associations.toml` (una regla marcada como programa de terminal tiene `terminal = true`).
 
 ---
 
 ## 📋 Menú de usuario (usermenu.toml)
 
-El menú de usuario (`F2` en Norton) muestra tus propios comandos, después las entradas incorporadas (refrescar, mostrar archivos ocultos, intercambiar paneles, lista de tareas, Git, nueva carpeta, pestañas, filtro rápido, ayuda) y *Editar menú de usuario*, que abre `usermenu.toml` en la carpeta de configuración (creado desde una plantilla comentada la primera vez). Cada comando tiene una tecla que lo ejecuta desde el menú; `{f}` es el archivo bajo el cursor y `{p}` su ruta completa, ambos entrecomillados para el shell:
+El menú de usuario (`F2` en Norton) muestra sus propios comandos, después las entradas incorporadas (refrescar, mostrar archivos ocultos, intercambiar paneles, lista de tareas, Git, nueva carpeta, pestañas, filtro rápido, ayuda) y *Editar menú de usuario*, que abre `usermenu.toml` en la carpeta de configuración (creado desde una plantilla comentada la primera vez). Cada comando tiene una tecla que lo ejecuta desde el menú; `{f}` es el archivo bajo el cursor y `{p}` su ruta completa, ambos entrecomillados para el shell:
 
 ```toml
-# show_defaults = false   # sólo tus comandos (debe ir primero)
+# show_defaults = false   # sólo sus comandos (debe ir primero)
 [commands]
 "1" = "cargo build"
 "G" = "git log --oneline {f}"
@@ -301,13 +301,13 @@ Un comando con la tecla de una entrada incorporada la reemplaza. Agregar comando
 
 ## ⚙️ Archivo de Configuración (settings.toml)
 
-Algunos parámetros avanzados se pueden configurar directamente dentro del archivo `settings.toml` (ubicado en tu directorio de configuración):
+Algunos parámetros avanzados se pueden configurar directamente dentro del archivo `settings.toml` (ubicado en su directorio de configuración):
 
 ### Ajustes de Actualización Automática
 * **`auto_update_check`** (`bool`, por defecto: `true`):
   - *Descripción:* Cuando está activo, Pairee consulta GitHub Releases en segundo plano al arrancar para buscar nuevas versiones.
 * **`dismissed_update_version`** (`string`, por defecto: `null` o vacío):
-  - *Descripción:* Almacena la etiqueta de versión (ej. `v1.2.3`) de una actualización que el usuario ha descartado o ignorado de forma explícita, evitando futuras ventanas emergentes sobre esa versión específica. Puedes limpiar este valor si deseas volver a recibir avisos sobre esa versión.
+  - *Descripción:* Almacena la etiqueta de versión (ej. `v1.2.3`) de una actualización que el usuario ha descartado o ignorado de forma explícita, evitando futuras ventanas emergentes sobre esa versión específica. Puede limpiar este valor si desea volver a recibir avisos sobre esa versión.
 
 ### Diagnóstico (opcional)
 * **`telemetry_crash_reports`** (`bool`, por defecto: `false`):

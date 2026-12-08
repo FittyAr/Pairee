@@ -7,7 +7,7 @@ Esta guía cubre la compilación, instalación, personalizaciones y formatos de 
 ## 🛠️ 1. Compilación e Instalación
 
 ### Compilación
-Compila el ejecutable desde el directorio raíz usando Cargo:
+Compile el ejecutable desde el directorio raíz usando Cargo:
 ```bash
 # Compilación en modo Debug (incluye símbolos)
 cargo build
@@ -20,8 +20,8 @@ El archivo ejecutable compilado estará ubicado en:
 * **Linux/macOS:** `target/release/pairee`
 
 ### Instalación
-Puedes copiar el ejecutable a una ruta del sistema (ej. `/usr/local/bin/` o `C:\Windows\System32\`) o ejecutarlo directamente desde la carpeta compilada.
-Asegúrate de colocar los directorios `lang/` y `help/` junto al ejecutable o en el directorio de recursos compartidos del sistema (`/usr/share/pairee/` en Linux) para que las traducciones y los manuales se carguen correctamente.
+Puede copiar el ejecutable a una ruta del sistema (ej. `/usr/local/bin/` o `C:\Windows\System32\`) o ejecutarlo directamente desde la carpeta compilada.
+Asegúrese de colocar los directorios `lang/` y `help/` junto al ejecutable o en el directorio de recursos compartidos del sistema (`/usr/share/pairee/` en Linux) para que las traducciones y los manuales se carguen correctamente.
 
 En el **primer arranque** (config nueva) Pairee pregunta el preset de teclado: **Norton Commander**, **Standard** (teclas del Explorador de Windows / VS Code / Total Commander), **Neovim** o **yazi**. Enter elige; Esc deja Norton. Luego se cambia en Ajustes → Interfaz → preset de teclas.
 
@@ -80,12 +80,12 @@ Colores soportados: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`
 
 ## 🌐 3. Uso de Pairee sobre SSH y Teclas Modificadoras (Ctrl / Alt)
 
-Al usar **Pairee** de forma remota a través de conexiones SSH, notarás que mantener presionados los botones físicos `Ctrl` o `Alt` no actualiza de forma automática la barra inferior de teclas F. Esta es una limitación inherente al protocolo SSH y a los terminales estándar, que solo envían secuencias de bytes cuando se realiza una combinación completa (no envían eventos cuando los modificadores se presionan o liberan por separado).
+Al usar **Pairee** de forma remota a través de conexiones SSH, notará que mantener presionados los botones físicos `Ctrl` o `Alt` no actualiza de forma automática la barra inferior de teclas F. Esta es una limitación inherente al protocolo SSH y a los terminales estándar, que solo envían secuencias de bytes cuando se realiza una combinación completa (no envían eventos cuando los modificadores se presionan o liberan por separado).
 
 Para solventar esta limitación, se han implementado diferentes alternativas:
 
 ### 3.1 Rotación Manual de Modificadores (Sin Software de Terceros)
-Puedes presionar **`Ctrl+Alt+k`** (acción "Ciclar modificadores de la barra de teclas", `cycle_fkeys_modifiers`; asignada en el preset Norton y en los presets Neovim y yazi, que heredan sus teclas, y sin tecla en Standard, donde puedes asignarla en la lista de atajos) para rotar visualmente los estados de la barra de teclas F inferior (`Ctrl+p` no hace esto: en Norton cambia al panel inactivo, y `Ctrl+P` abre la paleta de comandos):
+Puede presionar **`Ctrl+Alt+k`** (acción "Ciclar modificadores de la barra de teclas", `cycle_fkeys_modifiers`; asignada en el preset Norton y en los presets Neovim y yazi, que heredan sus teclas, y sin tecla en Standard, donde puede asignarla en la lista de atajos) para rotar visualmente los estados de la barra de teclas F inferior (`Ctrl+p` no hace esto: en Norton cambia al panel inactivo, y `Ctrl+P` abre la paleta de comandos):
 * **Primera pulsación**: Bloquea la barra en la vista de **CONTROL** (ej. F3: Nombre, F4: Extensión).
 * **Segunda pulsación**: Bloquea la barra en la vista de **ALT** (ej. F3: Ver, F4: Editar).
 * **Tercera pulsación**: Bloquea la barra en la vista de **SHIFT** (ej. F1: Comprimir, F6: renombrado múltiple).
@@ -96,40 +96,40 @@ Las filas del panel muestran siempre lo que el mapa de teclas activo asigna a `F
 *Nota: Todas las combinaciones siguen funcionando perfectamente aunque la barra no las muestre. Por ejemplo, al presionar `Ctrl+F3` se ordenará la lista por nombre y al presionar `Alt+F1` se abrirá el selector de discos izquierdo al instante.*
 
 ### 3.2 Detección Física (Mediante Reenvío X11)
-Si deseas que la barra cambie automáticamente al mantener presionados físicamente los botones `Ctrl` o `Alt`, puedes activar el **Reenvío X11** (X11 Forwarding) en tu conexión SSH. Al hacer esto, **Pairee** consultará al servidor gráfico X11 local el estado físico de tu teclado.
+Si desea que la barra cambie automáticamente al mantener presionados físicamente los botones `Ctrl` o `Alt`, puede activar el **Reenvío X11** (X11 Forwarding) en su conexión SSH. Al hacer esto, **Pairee** consultará al servidor gráfico X11 local el estado físico de su teclado.
 
-A continuación, se detalla cómo configurarlo según tu software de conexión:
+A continuación, se detalla cómo configurarlo según su software de conexión:
 
 #### 💻 Host en Windows
 * **MobaXterm (Recomendado y más sencillo)**:
-  Incluye un servidor X11 integrado de fábrica. Solo debes crear una nueva sesión SSH y MobaXterm habilitará el reenvío gráfico automáticamente.
+  Incluye un servidor X11 integrado de fábrica. Solo debe crear una nueva sesión SSH y MobaXterm habilitará el reenvío gráfico automáticamente.
 * **Windows Terminal / PowerShell / CMD (con VcXsrv)**:
-  1. Instala **VcXsrv** (o **Xming**).
-  2. Ejecuta **XLaunch** (VcXsrv) con la siguiente configuración:
+  1. Instale **VcXsrv** (o **Xming**).
+  2. Ejecute **XLaunch** (VcXsrv) con la siguiente configuración:
      - *Multiple windows*
      - Display number: `0`
-     - **Crucial**: Marca la opción **"Disable access control"** (para dar permisos de conexión al contenedor o servidor remoto).
-  3. Conéctate desde tu consola ejecutando:
+     - **Crucial**: Marque la opción **"Disable access control"** (para dar permisos de conexión al contenedor o servidor remoto).
+  3. Conéctese desde su consola ejecutando:
      ```cmd
      ssh -Y usuario@servidor -p puerto
      ```
 * **PuTTY**:
-  1. Despliega **Connection** -> **SSH** -> **X11** en el panel de configuración.
-  2. Marca la casilla **"Enable X11 forwarding"**.
-  3. Escribe `localhost:0` en **X display location**.
-  4. Asegúrate de tener VcXsrv ejecutándose de fondo antes de abrir la conexión.
+  1. Despliegue **Connection** -> **SSH** -> **X11** en el panel de configuración.
+  2. Marque la casilla **"Enable X11 forwarding"**.
+  3. Escriba `localhost:0` en **X display location**.
+  4. Asegúrese de tener VcXsrv ejecutándose de fondo antes de abrir la conexión.
 
 #### 🍎 Host en macOS
 * **XQuartz**:
-  1. Instala **XQuartz**.
-  2. Ejecuta XQuartz, abre *Preferencias* -> *Seguridad* y marca la casilla **"Allow connections from clients"**.
-  3. Conéctate desde la terminal usando:
+  1. Instale **XQuartz**.
+  2. Ejecute XQuartz, abra *Preferencias* -> *Seguridad* y marque la casilla **"Allow connections from clients"**.
+  3. Conéctese desde la terminal usando:
      ```bash
      ssh -Y usuario@servidor -p puerto
      ```
 
 #### 🐧 Host en Linux
-* Los sistemas Linux tienen soporte X11 nativo de fábrica. Solo debes conectarse con:
+* Los sistemas Linux tienen soporte X11 nativo de fábrica. Solo debe conectarse con:
   ```bash
   ssh -Y usuario@servidor -p puerto
   ```
@@ -138,12 +138,12 @@ A continuación, se detalla cómo configurarlo según tu software de conexión:
 
 ## 🔌 4. Gestor de Plugins (Manual de Usuario)
 
-Pairee cuenta con un potente motor de plugins integrado basado en el lenguaje de scripting Lua. Los plugins se ejecutan dentro de un entorno seguro y aislado (sandbox) para proteger la integridad de tu sistema de archivos.
+Pairee cuenta con un potente motor de plugins integrado basado en el lenguaje de scripting Lua. Los plugins se ejecutan dentro de un entorno seguro y aislado (sandbox) para proteger la integridad de su sistema de archivos.
 
 ### 4.1 Abrir el Gestor de Plugins
-Puedes acceder al gestor de plugins seleccionando **Barra de menú → Archivos → Comandos plugin**. La tecla `F11` ya no está enlazada a esta acción en el mapa de teclas por defecto.
+Puede acceder al gestor de plugins seleccionando **Barra de menú → Archivos → Comandos plugin**. La tecla `F11` ya no está enlazada a esta acción en el mapa de teclas por defecto.
 
-La ventana emergente presenta dos pestañas principales entre las que puedes cambiar presionando la tecla **`Tab`**:
+La ventana emergente presenta dos pestañas principales entre las que puede cambiar presionando la tecla **`Tab`**:
 
 ---
 
@@ -151,7 +151,7 @@ La ventana emergente presenta dos pestañas principales entre las que puedes cam
 Muestra una lista con todos los plugins que se han cargado y están instalados localmente.
 
 ##### Indicadores de Estado (Badges):
-* **`[M]` (Copiado a mano):** La carpeta del plugin se copió a mano en la carpeta de plugins (como indica la sección "Probar tu complemento localmente" de la guía de plugins), así que no está en `plugins.lock`. Se carga como cualquier otro plugin, empieza como no confiable (aislado) hasta que le dé confianza con `t`, y se puede activar, desactivar y desinstalar; no tiene origen en el registro, así que no se puede anclar y nunca se actualiza (`p` y `u` lo explican). Pairee no lo agrega a `plugins.lock`: ese archivo sólo lista lo que Pairee instaló y verificó con hashes, y `pairee plugin verify` sigue informando esas carpetas como nunca verificadas.
+* **`[M]` (Copiado a mano):** La carpeta del plugin se copió a mano en la carpeta de plugins (como indica la sección "Probar su complemento localmente" de la guía de plugins), así que no está en `plugins.lock`. Se carga como cualquier otro plugin, empieza como no confiable (aislado) hasta que le dé confianza con `t`, y se puede activar, desactivar y desinstalar; no tiene origen en el registro, así que no se puede anclar y nunca se actualiza (`p` y `u` lo explican). Pairee no lo agrega a `plugins.lock`: ese archivo sólo lista lo que Pairee instaló y verificó con hashes, y `pairee plugin verify` sigue informando esas carpetas como nunca verificadas.
 * **`[P]` (Pinned):** El plugin está anclado a su versión actual. No se actualizará de manera automática al ejecutar actualizaciones globales.
 * **`[T]` (Trusted):** El plugin tiene permisos de ejecución extendidos ("Modo de Confianza"). Los plugins que no muestran esta etiqueta se ejecutan en modo estrictamente restringido (sandbox), sin acceso a la red ni a comandos arbitrarios del sistema operativo.
 * **`[-]` (Desactivado):** El plugin está instalado pero no se carga; no se ejecuta nada de su código ni de sus hooks.
@@ -168,9 +168,9 @@ La confianza corresponde al código en el que confió. Cuando el código de un p
 
 Los cambios de confianza, activación y Modo Seguro se guardan y se aplican al instante: Pairee recarga sus plugins con la nueva configuración. Si `config.toml` no se puede leer, los plugins se ejecutan en Modo Seguro hasta que se corrija. Las descargas del registro se comprueban con las firmas minisign del registro: un archivo sin una firma válida, o un índice de más de 30 días, se rechaza (`[security] registry_require_signature` y `registry_max_age_days` en `config.toml`).
 * **`p` / `P`:** Ancla (Pin) o desancla la versión actual del plugin en `plugins.lock`.
-* **`u`:** Actualiza el plugin seleccionado a la versión más reciente en segundo plano. Recibirás una notificación en la parte superior cuando finalice.
+* **`u`:** Actualiza el plugin seleccionado a la versión más reciente en segundo plano. Recibirá una notificación en la parte superior cuando finalice.
 * **`U`:** Actualiza todos los plugins instalados (que no estén anclados) de forma masiva en segundo plano.
-* **`Del` / `d` / `D`:** Desinstala por completo el plugin seleccionado y lo elimina de tu disco. Si la carpeta del plugin es un enlace (una copia en desarrollo enlazada en la carpeta de plugins), sólo se borra el enlace.
+* **`Del` / `d` / `D`:** Desinstala por completo el plugin seleccionado y lo elimina de su disco. Si la carpeta del plugin es un enlace (una copia en desarrollo enlazada en la carpeta de plugins), sólo se borra el enlace.
 
 ---
 
@@ -180,25 +180,25 @@ Permite buscar e instalar nuevos complementos desde el repositorio central ofici
 ##### Controles de Teclado:
 * **`Ctrl+R`:** Vuelve a descargar el índice del registro (también tras un error).
 * **`/`:** Activa la edición del cuadro de búsqueda en la parte superior (el borde se iluminará en amarillo indicando que está listo para escribir).
-* **`Escribir caracteres` / `Backspace`:** Modifica el texto de tu consulta de búsqueda.
-* **`Enter`:** Envía la consulta al repositorio remoto para actualizar la lista de resultados coincidentes. Al finalizar, la edición se cierra y vuelves a la navegación del listado.
-* **`i` / `I`:** Instala el plugin seleccionado del listado de resultados de búsqueda. El proceso se ejecuta en segundo plano y te mostrará un aviso tipo toast cuando se complete correctamente.
+* **`Escribir caracteres` / `Backspace`:** Modifica el texto de su consulta de búsqueda.
+* **`Enter`:** Envía la consulta al repositorio remoto para actualizar la lista de resultados coincidentes. Al finalizar, la edición se cierra y vuelve a la navegación del listado.
+* **`i` / `I`:** Instala el plugin seleccionado del listado de resultados de búsqueda. El proceso se ejecuta en segundo plano y le mostrará un aviso tipo toast cuando se complete correctamente.
 
 ---
 
 ### 4.2 Desarrolladores de Plugins
-Si deseas escribir tus propios complementos, auditar la arquitectura de seguridad o colaborar con el registro oficial, te invitamos a habilitar el **Modo Desarrollador** en el panel de Configuración (F9 -> Pestaña 4: Idioma y Plugins). Esto activará la tercera pestaña (**Herramientas de Desarrollo / Developer Tools**) en el Gestor de Plugins y te permitirá configurar tu propio directorio de desarrollo personalizado (`plugins_dev_dir`; por defecto la carpeta `plugins-dev` junto a la carpeta de plugins, nunca la carpeta de plugins misma, para que *Instalar local* pueda copiar un plugin desde ella).
+Si desea escribir sus propios complementos, auditar la arquitectura de seguridad o colaborar con el registro oficial, le invitamos a habilitar el **Modo Desarrollador** en el panel de Configuración (F9 -> Pestaña 4: Idioma y Plugins). Esto activará la tercera pestaña (**Herramientas de Desarrollo / Developer Tools**) en el Gestor de Plugins y le permitirá configurar su propio directorio de desarrollo personalizado (`plugins_dev_dir`; por defecto la carpeta `plugins-dev` junto a la carpeta de plugins, nunca la carpeta de plugins misma, para que *Instalar local* pueda copiar un plugin desde ella).
 
 #### Herramientas de Desarrollo Disponibles:
-* **Seleccionar Plugin Activo (Opción 0):** Abre un modal interactivo con la lista de plugins detectados en el sistema. Escanea tanto la carpeta de desarrollo (`plugins_dev_dir`) como las rutas actuales de los paneles activos (Panel 1 y Panel 2) en busca de un archivo `manifest.toml`, permitiéndote elegir con facilidad el plugin sobre el que deseas trabajar.
-* **Inicializar plantilla (Opción 1):** Crea un esqueleto de plugin en tu directorio de desarrollo con los archivos mínimos necesarios (`manifest.toml`, `main.lua` y traducciones en `lang/en.toml`). Al crearlo con éxito, se selecciona automáticamente en la Opción 0 y esta opción se deshabilita.
+* **Seleccionar Plugin Activo (Opción 0):** Abre un modal interactivo con la lista de plugins detectados en el sistema. Escanea tanto la carpeta de desarrollo (`plugins_dev_dir`) como las rutas actuales de los paneles activos (Panel 1 y Panel 2) en busca de un archivo `manifest.toml`, permitiéndole elegir con facilidad el plugin sobre el que desea trabajar.
+* **Inicializar plantilla (Opción 1):** Crea un esqueleto de plugin en su directorio de desarrollo con los archivos mínimos necesarios (`manifest.toml`, `main.lua` y traducciones en `lang/en.toml`). Al crearlo con éxito, se selecciona automáticamente en la Opción 0 y esta opción se deshabilita.
 * **Verificar (Lint) (Opción 2):** Escanea la carpeta del plugin seleccionado y realiza auditorías de seguridad e integridad sobre los archivos Lua y de manifiesto. Detecta llamadas a funciones potencialmente peligrosas (como ejecución de subprocesos externos u operaciones de red no declaradas).
 * **Empaquetar (Opción 3):** Prepara un clon local temporal de la rama oficial `plugin-registry`, valida los archivos de metadatos, copia todos los componentes del plugin a la rama, añade/actualiza su entrada de catálogo en el archivo maestro `registry/index.toml` (solo metadata) e incrusta la lista de archivos con sus hashes SHA-256 en la copia de su manifiesto. Si no incluye un archivo de licencia, genera un archivo `LICENSE` MIT estándar y lo asocia automáticamente. Además, muestra claramente en pantalla la ruta del directorio de la caché local donde se empaquetó.
-* **Instalar plugin local en desarrollo (Opción 4):** Copia de inmediato tu plugin en desarrollo a la carpeta de ejecución local de Pairee y lo registra en el archivo `plugins.lock`. Esto hace que aparezca al instante en tu lista de "Plugins Instalados" (Pestaña 1) para que puedas probar sus funciones directamente en la interfaz.
+* **Instalar plugin local en desarrollo (Opción 4):** Copia de inmediato su plugin en desarrollo a la carpeta de ejecución local de Pairee y lo registra en el archivo `plugins.lock`. Esto hace que aparezca al instante en su lista de "Plugins Instalados" (Pestaña 1) para que pueda probar sus funciones directamente en la interfaz.
 * **Enviar plugin (GitHub PR) (Opción 5):** Solicita una descripción del commit e inicia el proceso de envío.
-   - **Con Token de GitHub:** Sube una rama nueva `plugin/<nombre>-<versión>` y abre una Pull Request contra `plugin-registry`: desde tu fork de `FittyAr/Pairee` (creado automáticamente) o, si eres dueño de ese repositorio o puedes subir cambios a él, desde una rama nueva y sin usar del propio repositorio. Nunca sube a `plugin-registry`, `master` ni `main`, así que todo envío pasa por revisión.
-   - **Sin Token de GitHub (Manual):** Realiza un commit git local en la carpeta temporal e indica exactamente qué comandos ejecutar en tu terminal para realizar el push y abrir la Pull Request manualmente.
-   - **Nota sobre Seguridad:** El token se muestra como `*` mientras lo escribes. Nunca se almacena en el disco ni en variables de entorno persistentes; solo se utiliza de forma transitoria en memoria durante la transacción de red.
+   - **Con Token de GitHub:** Sube una rama nueva `plugin/<nombre>-<versión>` y abre una Pull Request contra `plugin-registry`: desde su fork de `FittyAr/Pairee` (creado automáticamente) o, si es dueño de ese repositorio o puede subir cambios a él, desde una rama nueva y sin usar del propio repositorio. Nunca sube a `plugin-registry`, `master` ni `main`, así que todo envío pasa por revisión.
+   - **Sin Token de GitHub (Manual):** Realiza un commit git local en la carpeta temporal e indica exactamente qué comandos ejecutar en su terminal para realizar el push y abrir la Pull Request manualmente.
+   - **Nota sobre Seguridad:** El token se muestra como `*` mientras lo escribe. Nunca se almacena en el disco ni en variables de entorno persistentes; solo se utiliza de forma transitoria en memoria durante la transacción de red.
 
 Para obtener guías técnicas en profundidad:
 * 📚 [**Guía de Desarrollo de Plugins en GitHub**](https://github.com/FittyAr/Pairee/blob/master/docs/plugin-dev-guide.md)
@@ -213,7 +213,7 @@ Para obtener guías técnicas en profundidad:
 Con **Restaurar la última sesión** (`restore_session`, **Opciones → Configuración → Interfaz**, activado por defecto) Pairee guarda la sesión en `session.toml` dentro de la carpeta de configuración al salir y la reabre en el siguiente inicio: todas las pestañas de ambos paneles (carpeta, archivo comprimido, vista, orden, filtro, nombre, bloqueo y el elemento bajo el cursor), la pestaña visible de cada lado, el lado activo, la visibilidad de los paneles y la Vista rápida.
 
 * Una carpeta que ya no existe abre su carpeta padre existente más cercana.
-* Las pestañas SFTP se guardan con el nombre de su perfil SSH (nunca la contraseña) y solo se reconectan cuando la pestaña se muestra. Si el perfil ya no existe o la conexión falla, la pestaña queda en tu carpeta personal y un aviso explica el motivo. Las conexiones que no se abrieron desde un perfil se restauran como tu carpeta personal.
+* Las pestañas SFTP se guardan con el nombre de su perfil SSH (nunca la contraseña) y solo se reconectan cuando la pestaña se muestra. Si el perfil ya no existe o la conexión falla, la pestaña queda en su carpeta personal y un aviso explica el motivo. Las conexiones que no se abrieron desde un perfil se restauran como su carpeta personal.
 * Un `session.toml` dañado se ignora (se guarda una copia como `session.toml.bak` y se registra un aviso).
 * **Guardar configuración** solo guarda los valores por defecto (vista, orden, visibilidad de paneles) que se usan cuando no hay sesión que restaurar.
 
@@ -230,7 +230,7 @@ pairee [--cwd-file <archivo>] [--print-cwd] [--no-mouse] [--standalone] [<carpet
 * `--help` (`-h`) muestra las opciones y los subcomandos (`plugin`, `developer`, `keymap`); `pairee <subcomando> --help` muestra los comandos de cada uno.
 
 ### Cambiar la carpeta de la shell al salir
-Añade una de estas funciones al perfil de tu shell e inicia Pairee con `p`:
+Añada una de estas funciones al perfil de su shell e inicie Pairee con `p`:
 
 ```sh
 # bash / zsh (~/.bashrc, ~/.zshrc)
@@ -272,10 +272,10 @@ function p {
 
 ## 📖 5. Manuales de Integración Avanzada
 
-Para módulos más complejos y detallados, por favor consulta sus manuales específicos:
-* **Conexiones remotas (SFTP, FTP, FTPS, WebDAV, S3):** Consulta el [Manual de Conexiones Remotas](ssh_sftp.md).
-* **Integración con Git:** Consulta el [Manual de Integración con Git](git_integration.md).
-* **Detalle de Ajustes de Configuración:** Consulta el [Manual de Ajustes de Configuración](configuration_details.md).
-* **Atajos de Teclado del Sistema:** Consulta la [Guía de Atajos de Teclado](keyboard_shortcuts.md).
-* **API Lua de Plugins:** Consulta la [Referencia de la API Lua de Plugins](plugins_es.md) para conocer el namespace `pairee.*` completo (incluyendo los nuevos `pairee.emit`, `pairee.confirm`, `pairee.input`, `pairee.which`, `pairee.notify`, `pairee.file_cache` y `pairee.utils.*` de la evolución M0 del sistema de plugins).
+Para módulos más complejos y detallados, por favor consulte sus manuales específicos:
+* **Conexiones remotas (SFTP, FTP, FTPS, WebDAV, S3):** Consulte el [Manual de Conexiones Remotas](ssh_sftp.md).
+* **Integración con Git:** Consulte el [Manual de Integración con Git](git_integration.md).
+* **Detalle de Ajustes de Configuración:** Consulte el [Manual de Ajustes de Configuración](configuration_details.md).
+* **Atajos de Teclado del Sistema:** Consulte la [Guía de Atajos de Teclado](keyboard_shortcuts.md).
+* **API Lua de Plugins:** Consulte la [Referencia de la API Lua de Plugins](plugins_es.md) para conocer el namespace `pairee.*` completo (incluyendo los nuevos `pairee.emit`, `pairee.confirm`, `pairee.input`, `pairee.which`, `pairee.notify`, `pairee.file_cache` y `pairee.utils.*` de la evolución M0 del sistema de plugins).
 

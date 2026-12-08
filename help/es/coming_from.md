@@ -1,14 +1,14 @@
-# Si vienes de otro programa
+# Si viene de otro programa
 
 Cada preset conserva las teclas de una familia de programas. Esta página dice
-qué encontrarás como lo dejaste, qué agrega Pairee y qué cambia. Las listas
+qué encontrará como lo dejó, qué agrega Pairee y qué cambia. Las listas
 completas están en las páginas **Teclas:**.
 
 ---
 
 ## Norton Commander, Far Manager, Midnight Commander → preset *Norton Commander / Far*
 
-**Como lo conoces.** La fila de teclas F (`F1` ayuda, `F2` menú de usuario,
+**Como lo conoce.** La fila de teclas F (`F1` ayuda, `F2` menú de usuario,
 `F3` ver, `F4` editar, `F5` copiar, `F6` mover, `F7` crear carpeta, `F8`
 borrar, `F9` menú, `F10` salir, `F11` plugins, `F12` pantallas), `Shift+F4`
 archivo nuevo, `Shift+F6` renombrar, `Alt+F1`/`Alt+F2` unidades, `Alt+F7`
@@ -42,7 +42,7 @@ menú (`F9`).
 
 ## Explorador de Windows, VS Code, Total Commander → preset *Estándar*
 
-**Como lo conoces.** `Ctrl+C` / `Ctrl+X` / `Ctrl+V` copian, cortan y pegan
+**Como lo conoce.** `Ctrl+C` / `Ctrl+X` / `Ctrl+V` copian, cortan y pegan
 archivos, `Supr` manda a la papelera y `Shift+Supr` borra, `F2` renombra,
 `Ctrl+Z` / `Ctrl+Y` deshacen y rehacen, `Ctrl+A` marca todo, `Ctrl+F` busca en
 la carpeta, `Alt+←` / `Alt+→` atrás y adelante, `Alt+↑` y `Retroceso` suben,
@@ -67,7 +67,7 @@ busca archivos, `F7` crea una carpeta, `Alt+C` copia la ruta).
 
 ## Vim, Neovim, vifm, oil.nvim, nvim-tree → preset *Neovim*
 
-**Como lo conoces.** `h` `j` `k` `l`, `gg` / `G`, `Ctrl+U` / `Ctrl+D`,
+**Como lo conoce.** `h` `j` `k` `l`, `gg` / `G`, `Ctrl+U` / `Ctrl+D`,
 `Ctrl+B` / `Ctrl+F`, `/` `n` `N`, `v` / `V` selección visual, `u` / `Ctrl+R`
 deshacer y rehacer, `gt` / `gT` pestañas, `Ctrl+W` `w`/`h`/`l`/`x`/`o` se
 mueve entre los paneles, los intercambia y los oculta como ventanas,
@@ -93,7 +93,7 @@ siguen funcionando (`F5` copiar, `F7` carpeta...).
 
 ## yazi → preset *yazi*
 
-**Como lo conoces.** `h` `j` `k` `l`, `H` / `L` atrás y adelante, `gg` / `G`,
+**Como lo conoce.** `h` `j` `k` `l`, `H` / `L` atrás y adelante, `gg` / `G`,
 `Ctrl+U` / `Ctrl+D` / `Ctrl+B` / `Ctrl+F`, `Espacio` marca y baja, `v` / `V`
 visual, `Ctrl+A` todo, `Ctrl+R` invierte, `y` / `x` / `p` / `P` copian, cortan,
 pegan y pegan sobrescribiendo, `Y` / `X` vacían el portapapeles, `-` enlaza,
