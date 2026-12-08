@@ -123,6 +123,9 @@ fn panel_filter_keeps_folders_and_shows_in_the_title() {
     h.focus("inner").keys("Enter");
     assert_eq!(listed(&h), ["deep.txt"]);
     h.assert_screen(&badge);
+    // Reopened, the mask is proposed selected: typing replaces it.
+    h.keys("@file_panel_filter").text("*.log").keys("Enter");
+    assert_eq!(listed(&h), ["notes.log"]);
     // An empty mask clears it.
     h.keys("@file_panel_filter");
     for _ in 0.."*.txt".len() {

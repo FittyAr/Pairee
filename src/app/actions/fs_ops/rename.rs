@@ -22,12 +22,17 @@ pub fn handle(state: &mut AppState, _context: &mut AppContext, basename: bool) -
             ),
             _ => (entry.name.clone(), active.current_path.clone()),
         };
-        let mut input = TextField::new(original.as_str());
-        if basename {
+        // The current name is proposed selected, so typing replaces it (an
+        // arrow keeps it); the basename variant edits it in place instead.
+        let input = if basename {
+            let mut input = TextField::new(original.as_str());
             for _ in 0..extension_len(&original) {
                 input.move_left();
             }
-        }
+            input
+        } else {
+            TextField::prefilled(original.as_str())
+        };
         state.dialogs.replace(RenamePrompt {
             input,
             original,

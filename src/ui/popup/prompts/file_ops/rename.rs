@@ -122,4 +122,14 @@ mod tests {
         h.keys("Backspace").text("x");
         h.assert_no_screen(&t("prompt_rename_collision"));
     }
+
+    #[test]
+    fn the_current_name_is_proposed_selected() {
+        let mut h = Harness::new();
+        h.write("work/left/a.txt", "x");
+        h.reread().focus("a.txt").keys("@rename");
+        h.text("c.txt").keys("Enter");
+        assert!(h.exists("work/left/c.txt"), "typing replaced the name");
+        assert!(!h.exists("work/left/a.txt"));
+    }
 }

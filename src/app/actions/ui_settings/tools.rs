@@ -14,6 +14,7 @@ use crate::app::state::popup::TransferPanel;
 use crate::app::state::popup::UpdateAvailable;
 use crate::app::state::{AppState, PopupType};
 use crate::app::sys_helpers::get_process_list;
+use crate::app::text_input::TextField;
 use crate::config::StateFile;
 use crate::config::localization::t;
 use crate::keybindings::Action;
@@ -70,8 +71,9 @@ fn config_action(state: &mut AppState, action: &Action, context: &AppContext) ->
 fn panel_prompt_action(state: &mut AppState, action: &Action) -> bool {
     let active = state.get_active_panel();
     let popup = match action {
+        // The current mask is proposed selected: typing replaces it.
         Action::FilePanelFilter => PopupType::FilePanelFilterPrompt(FilePanelFilterPrompt {
-            input: active.filter_mask.clone().unwrap_or_default().into(),
+            input: TextField::prefilled(active.filter_mask.clone().unwrap_or_default()),
         }),
         Action::QuickFilter => PopupType::QuickFilterPrompt(QuickFilterPrompt {
             input: active.quick_filter_mask.clone().unwrap_or_default().into(),
