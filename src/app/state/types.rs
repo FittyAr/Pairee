@@ -289,6 +289,12 @@ pub enum AdminOpKind {
     /// Show the file (the only path) in its viewer, read as administrator
     /// once sudo has the password.
     View,
+    /// Set the permission bits `mode` on the entry (the only path), what
+    /// the Attributes dialog (Ctrl+A) could not. Unix only.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    Attributes {
+        mode: u32,
+    },
 }
 
 pub use super::popup::{PopupType, Renderable};

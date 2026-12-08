@@ -312,7 +312,7 @@ fn sudo_password(state: &mut AppState, path: &std::path::Path, error_key: &str) 
     true
 }
 
-/// Repeats the failed mkdir / rename / delete / copy / move in the elevated helper (sudo
+/// Repeats the failed mkdir / rename / delete / copy / move / mode change in the elevated helper (sudo
 /// on Linux and macOS, UAC on Windows). Returns the error message.
 fn retry_as_admin(
     state: &mut AppState,
@@ -353,6 +353,13 @@ fn retry_as_admin(
                 })
                 .collect(),
             "error_transfer_as_admin_failed",
+        ),
+        AdminOpKind::Attributes { mode } => (
+            paths
+                .into_iter()
+                .map(|path| FsOperation::Chmod { path, mode })
+                .collect(),
+            "error_set_attrs_as_admin_failed",
         ),
         // Reading is not repeated: the panel or the viewer reads again.
         AdminOpKind::List { .. } | AdminOpKind::View => return Ok(()),

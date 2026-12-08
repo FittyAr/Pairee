@@ -115,8 +115,48 @@ fn apply(
     }
     match vfs.set_attributes(&path, change) {
         Ok(()) => state.refresh_both_panels(context.config.settings.show_hidden),
-        Err(e) => state.dialogs.replace(PopupType::error(e.to_string())),
+        Err(e) => match admin_retry(&path, change, &e) {
+            // Refused for lack of permission: repeated as administrator
+            // (at once with "admin for modification" on, else if wanted),
+            // like a rename or a delete.
+            Some(retry) => {
+                crate::app::input_popup::confirm_dialogs::offer_elevation(state, context, retry)
+            }
+            None => state.dialogs.replace(PopupType::error(e.to_string())),
+        },
     }
+}
+
+/// The elevated retry of a local mode change the system refused for lack
+/// of permission (`chmod` of a file of another user): the mode the dialog
+/// would have set. Unix only: elsewhere the read-only flag is the one
+/// attribute, and the helper has no way to set it.
+#[cfg(unix)]
+fn admin_retry(
+    path: &std::path::Path,
+    change: AttrChange,
+    error: &std::io::Error,
+) -> Option<crate::app::state::popup::ConfirmRetryAsAdmin> {
+    use std::os::unix::fs::PermissionsExt;
+    if error.kind() != std::io::ErrorKind::PermissionDenied {
+        return None;
+    }
+    let current = std::fs::metadata(path).ok()?.permissions().mode();
+    Some(crate::app::state::popup::ConfirmRetryAsAdmin {
+        paths: vec![path.to_path_buf()],
+        op_kind: crate::app::state::AdminOpKind::Attributes {
+            mode: change.resulting_mode(current),
+        },
+    })
+}
+
+#[cfg(not(unix))]
+fn admin_retry(
+    _path: &std::path::Path,
+    _change: AttrChange,
+    _error: &std::io::Error,
+) -> Option<crate::app::state::popup::ConfirmRetryAsAdmin> {
+    None
 }
 
 impl Dialog for FileAttributesDialog {
@@ -165,7 +205,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         use std::path::Path;
 
-        fn open(state: &mut AppState, path: &Path) {
+        fn open(state: &mut AppState, path: &Path, mode: &str) {
             state
                 .dialogs
                 .replace(PopupType::FileAttributesDialog(FileAttributesDialog {
@@ -179,8 +219,8 @@ mod tests {
                         owner: String::new(),
                         nlinks: 1,
                     },
-                    mode_input: "644".into(),
-                    mode_was: "644".into(),
+                    mode_input: mode.into(),
+                    mode_was: mode.into(),
                     readonly_was: false,
                     notice: None,
                 }));
@@ -211,7 +251,7 @@ mod tests {
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
             let mut context = AppContext::new(AppConfig::default());
             let mut state = AppState::new(dir.path().into(), dir.path().into());
-            open(&mut state, &path);
+            open(&mut state, &path, "644");
 
             for _ in 0..3 {
                 press(&mut state, &mut context, KeyCode::Backspace);
@@ -235,6 +275,55 @@ mod tests {
             press(&mut state, &mut context, KeyCode::Enter);
             assert!(dialog(&mut state).is_none());
             assert_eq!(mode_of(&path), 0o600);
+        }
+        /// QA-25: a mode change the system refuses (`chmod` of a folder of
+        /// another user, here `/`) is repeated as administrator, like a
+        /// rename: at once with "Request administrator rights: For
+        /// modification" on, offered first with it off.
+        #[test]
+        fn a_refused_mode_change_is_elevated_as_the_setting_says() {
+            use crate::app::state::AdminOpKind;
+            use std::os::unix::fs::MetadataExt;
+            let root = Path::new("/");
+            // Only where `/` belongs to someone else (never as root, nor
+            // in a sandbox that maps the user to the owner of `/`).
+            let owner = std::fs::metadata(root).unwrap().uid();
+            if crate::fs::is_elevated() || owner == unsafe { libc::geteuid() } {
+                return;
+            }
+            let current = mode_of(root);
+            let wanted = if current == 0o700 { 0o750 } else { 0o700 };
+            for auto in [true, false] {
+                let mut config = AppConfig::default();
+                config.settings.req_admin_modification = auto;
+                let mut context = AppContext::new(config);
+                let dir = tempfile::tempdir().unwrap();
+                let mut state = AppState::new(dir.path().into(), dir.path().into());
+                open(&mut state, root, &format!("{current:03o}"));
+                for _ in 0..4 {
+                    press(&mut state, &mut context, KeyCode::Backspace);
+                }
+                for digit in format!("{wanted:03o}").chars() {
+                    press(&mut state, &mut context, KeyCode::Char(digit));
+                }
+                press(&mut state, &mut context, KeyCode::Enter);
+                let elevated = crate::app::input_popup::confirm_dialogs::ELEVATED.take();
+                let offered = match state.dialogs.top() {
+                    Some(PopupType::ConfirmRetryAsAdmin(retry)) => Some(retry.op_kind.clone()),
+                    _ => None,
+                };
+                let asked = if auto {
+                    &elevated[..]
+                } else {
+                    offered.as_slice()
+                };
+                match asked {
+                    [AdminOpKind::Attributes { mode }] => assert_eq!(*mode, wanted),
+                    other => panic!("auto={auto}: expected the mode change, got {other:?}"),
+                }
+                assert_eq!(elevated.is_empty(), !auto, "auto={auto}");
+                assert_eq!(mode_of(root), current);
+            }
         }
     }
 }

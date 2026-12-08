@@ -139,6 +139,17 @@ impl DialogView for ConfirmRetryAsAdmin {
         let (size, body) = match &self.op_kind {
             AdminOpKind::MkDir => ((65, 8), t("prompt_sudo_mkdir_text")),
             AdminOpKind::Rename { .. } => ((65, 8), t("prompt_sudo_rename_text")),
+            AdminOpKind::Attributes { .. } => {
+                let file = self.paths.first().map(|p| p.to_string_lossy());
+                (
+                    (70, 11),
+                    t("prompt_sudo_attributes_text").replacen(
+                        "{}",
+                        file.as_deref().unwrap_or(""),
+                        1,
+                    ),
+                )
+            }
             // Taller: the reason names the path that was refused.
             AdminOpKind::Delete { reason } => (
                 (70, 13),

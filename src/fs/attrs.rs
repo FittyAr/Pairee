@@ -103,8 +103,15 @@ impl AttrChange {
     /// [`Self::resulting_mode`] (`Permissions::set_readonly(false)` would
     /// make the entry writable by everyone), elsewhere the read-only flag.
     pub fn apply_local(self, path: &Path) -> std::io::Result<()> {
+        // The kind of the system's error is kept: a refusal for lack of
+        // permission is offered as administrator.
         let failed = |key: &str, e: anyhow::Error| {
-            std::io::Error::other(crate::config::localization::t(key).replace("{}", &e.to_string()))
+            let kind = e
+                .chain()
+                .find_map(|cause| cause.downcast_ref::<std::io::Error>())
+                .map_or(std::io::ErrorKind::Other, std::io::Error::kind);
+            let text = crate::config::localization::t(key).replace("{}", &e.to_string());
+            std::io::Error::new(kind, text)
         };
         #[cfg(unix)]
         {
