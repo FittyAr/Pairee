@@ -321,11 +321,13 @@ git push origin plugin-registry
 ```
 
 It needs the repository secrets `MINISIGN_SECRET_KEY` and, if the key has
-one, `MINISIGN_PASSWORD` (the ones `release.yml` uses). On every push that
+one, `MINISIGN_PASSWORD` (the ones `release.yml` uses), plus
+`REGISTRY_DEPLOY_KEY` (see *Branch protection* below). On every push that
 changes a `.toml` under `registry/`, and when started by hand, it checks out
-the branch tip and master, runs `cargo xtask sign-registry`, and commits the
-`.minisig` files with `GITHUB_TOKEN` (`[skip ci]`; pushes made with
-`GITHUB_TOKEN` never start workflows, so it does not loop). Runs are
+the branch tip and master, runs `cargo xtask sign-registry`, and pushes the
+`.minisig` files with the deploy key (`[skip ci]`; the commit only changes
+`.minisig` files, which do not match the `registry/**/*.toml` trigger, so it
+does not loop even though deploy-key pushes start workflows). Runs are
 serialized, so serials never collide. Because every push gets signed, the
 branch must only take reviewed pull requests; required reviewers on a
 `registry-signing` environment (commented out in the template) can also gate
@@ -346,6 +348,28 @@ workflows:
 Both share the `sign-registry` concurrency group, so serials never collide.
 The secret key reaches only the environment of the signing step (never a
 command line or a log); `cargo xtask` writes it to a private temporary file.
+
+**Branch protection.** The `plugin-registry` ruleset has the rules
+`deletion`, `non_fast_forward` and `pull_request` (no approvals required,
+so the owner can merge their own pull requests), and a single bypass actor:
+the repository's deploy keys (`actor_type: DeployKey`). A personal
+repository cannot list the GitHub Actions app as a bypass actor, so the
+signing action does not push with `GITHUB_TOKEN`: both workflows pass the
+secret `REGISTRY_DEPLOY_KEY` to its `deploy-key` input, `actions/checkout`
+loads it as `ssh-key`, and the push goes through it. To set it up:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C registry-signing -f registry-deploy-key
+gh api repos/FittyAr/Pairee/keys -f title='plugin-registry signing' \
+  -f key="$(cat registry-deploy-key.pub)" -F read_only=false
+gh secret set REGISTRY_DEPLOY_KEY --repo FittyAr/Pairee < registry-deploy-key
+rm registry-deploy-key registry-deploy-key.pub
+```
+
+The deploy key can push to every branch of the repository, but only the
+signing action ever receives it, and master's own protections are separate.
+To rotate it, delete the deploy key, create a new one and replace the
+secret.
 
 By hand, with the offline release secret key:
 
@@ -400,7 +424,7 @@ With `pairee developer` (CLI) or the Developer Tools tab, shown when `plugins_de
 
    Without a token the wizard prints the manual commands: push the clone's `plugin-registry` to `refs/heads/plugin/<name>-<version>` of the fork (or of `FittyAr/Pairee` for its owner), then open the pull request.
 
-   The branch's ruleset should also require a pull request (rule `pull_request`), so that no push, from Pairee or anyone else, can reach `plugin-registry` without review.
+   The branch's ruleset requires a pull request (rule `pull_request`), so no push, from Pairee or anyone else, reaches `plugin-registry` without review (see 6.1, *Branch protection*).
 
 ---
 
@@ -422,11 +446,11 @@ Lua syntax, translation coverage, key alignment and encoding are **not** checked
 
 ## 10. CI on the `plugin-registry` Branch
 
-**Target.** The branch signs through one workflow, `sign-index.yml`, whose template lives on master at `.github/registry/sign-index.yml` (installation steps in 6.1). On every push that changes a `.toml` under `registry/`, and when started by hand or by the weekly refresh workflow on master, it runs `cargo xtask sign-registry`: `index.toml` and `blocklist.toml` are signed with `file:<name> serial:<N> timestamp:<now>` (the serial is one more than the published one, runs are serialized), every plugin `manifest.toml` with `file:<path>`, each signature is verified against the key embedded in Pairee, and the `.minisig` files are committed with `GITHUB_TOKEN` (`[skip ci]`). Signing can run in the `registry-signing` environment, so required reviewers can approve each run.
+**Target.** The branch signs through one workflow, `sign-index.yml`, whose template lives on master at `.github/registry/sign-index.yml` (installation steps in 6.1). On every push that changes a `.toml` under `registry/`, and when started by hand or by the weekly refresh workflow on master, it runs `cargo xtask sign-registry`: `index.toml` and `blocklist.toml` are signed with `file:<name> serial:<N> timestamp:<now>` (the serial is one more than the published one, runs are serialized), every plugin `manifest.toml` with `file:<path>`, each signature is verified against the key embedded in Pairee, and the `.minisig` files are pushed with the `REGISTRY_DEPLOY_KEY` deploy key (`[skip ci]`). Signing can run in the `registry-signing` environment, so required reviewers can approve each run.
 
 **Current state of the branch.** `sign-index.yml` is installed on `plugin-registry` (it replaced the older `sign-registry.yml`, which signed without `serial:` and `timestamp:`) and calls the shared action on master; `refresh-registry.yml` re-signs weekly. The first serial-signed index was published on 2026-10-15.
 
-No workflow validates pull requests or regenerates `index.toml`: the index is written by the packager (section 9) and reviewed in the pull request. Because anything merged is signed with the release key, keep the branch protected (pull requests with review).
+No workflow validates pull requests or regenerates `index.toml`: the index is written by the packager (section 9) and reviewed in the pull request. Because anything merged is signed with the release key, the branch only takes pull requests (ruleset in 6.1, *Branch protection*); the deploy key of the signing workflow is the only actor that may push to it directly.
 
 ---
 

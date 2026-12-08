@@ -14,6 +14,14 @@ inputs:
     description: Password of the key, if it has one.
     required: false
     default: ''
+  deploy-key:
+    description: >
+      Private SSH deploy key with write access (REGISTRY_DEPLOY_KEY). The
+      plugin-registry ruleset requires a pull request for every change and
+      lets only this key push; without it the push uses GITHUB_TOKEN, which
+      that ruleset refuses.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -25,6 +33,8 @@ runs:
       with:
         ref: plugin-registry
         path: registry-branch
+        # Pushes go through the deploy key, the ruleset's only bypass.
+        ssh-key: ${{ inputs.deploy-key }}
 
     - name: Checkout Pairee (signing tool and pinned key)
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,7 +70,9 @@ runs:
         fi
         cargo xtask sign-registry "$GITHUB_WORKSPACE/registry-branch/registry"
 
-    # GITHUB_TOKEN pushes never start workflows, so this does not loop.
+    # No loop: the commit only changes .minisig files (sign-index.yml runs on
+    # `registry/**/*.toml`) and carries [skip ci]. Pushes with the deploy key
+    # would otherwise start workflows, unlike GITHUB_TOKEN ones.
     - name: Commit signatures
       shell: bash
       working-directory: registry-branch

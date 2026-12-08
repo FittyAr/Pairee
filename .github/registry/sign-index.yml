@@ -54,3 +54,4 @@ jobs:
         with:
           minisign-secret-key: ${{ secrets.MINISIGN_SECRET_KEY }}
           minisign-password: ${{ secrets.MINISIGN_PASSWORD }}
+          deploy-key: ${{ secrets.REGISTRY_DEPLOY_KEY }}
