@@ -106,6 +106,9 @@ fn register_tabs(line: &Line, area: Rect, active: usize, count: usize) {
     mouse::span_buttons(row, &labels, (0, false), keys);
 }
 
+/// The submit wizard's step that asks for the GitHub token.
+const TOKEN_STEP: usize = 6;
+
 /// Text and title of the input row: the registry query on the Search tab,
 /// or the current developer-wizard prompt.
 fn input_row(menu: &crate::app::state::PluginMenuState) -> (String, String) {
@@ -128,7 +131,14 @@ fn input_row(menu: &crate::app::state::PluginMenuState) -> (String, String) {
         10 => t("plugin_dev_opt_active").replace("{}", ""),
         _ => t("plugin_init_title"),
     };
-    (format!("{}{}|", t(label), menu.search_query), title)
+    // The GitHub token is a password: one `*` per character, like the
+    // other password fields.
+    let typed = if menu.dev_wizard_step == TOKEN_STEP {
+        "*".repeat(menu.search_query.chars().count())
+    } else {
+        menu.search_query.clone()
+    };
+    (format!("{}{}|", t(label), typed), title)
 }
 
 impl DialogView for PluginMenuState {

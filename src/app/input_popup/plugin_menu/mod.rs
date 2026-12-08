@@ -37,8 +37,10 @@ pub fn handle(
         if menu.editing_query && (menu.active_tab == 1 || menu.active_tab == 2) {
             // Esc from search mode: clear query and restore full list
             menu.editing_query = false;
+            // A cancelled wizard answer (the GitHub token among them) is
+            // not kept.
+            menu.search_query.clear();
             if menu.active_tab == 1 {
-                menu.search_query.clear();
                 menu.registry = menu.all_registry.clone();
                 menu.cursor_idx = 0;
             }

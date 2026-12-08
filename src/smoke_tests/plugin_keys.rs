@@ -371,3 +371,32 @@ fn updating_a_pinned_plugin_points_to_the_pin_key() {
         .expect("manager");
     assert!(!menu.installed[0].pinned);
 }
+
+/// The GitHub token of the submit wizard is shown as `*`, like a password,
+/// and Esc does not keep it.
+#[test]
+fn the_submit_token_is_masked_and_not_kept() {
+    use crate::app::state::popup::PluginMenuState;
+    let mut h = Harness::builder().size(150, 40).build();
+    h.ctx.config.settings.plugins_developer_mode = true;
+    h.state.dialogs.replace(PluginMenuState {
+        active_tab: 2,
+        editing_query: true,
+        dev_wizard_step: 6,
+        dev_wizard_data: vec!["/tmp/demo".into(), "Add demo".into()],
+        ..Default::default()
+    });
+    h.text("ghp_secret42");
+    h.render();
+    h.assert_no_screen("ghp_secret42");
+    h.assert_screen("************|");
+
+    h.keys("Esc");
+    let menu = h
+        .state
+        .dialogs
+        .top_as::<PluginMenuState>()
+        .expect("manager");
+    assert!(menu.search_query.is_empty(), "the token is dropped");
+    assert!(menu.dev_wizard_data.is_empty());
+}
