@@ -18,12 +18,15 @@
 10. [State Synchronization with `pairee.sync`](#10-state-synchronization-with-paireesync)
 11. [Pub/Sub Events with `pairee.ps`](#11-pubsub-events-with-paireeps)
 12. [Debugging and Error Handling](#12-debugging-and-error-handling)
-13. [Trusted Mode and Secure Mode Protection](#13-trusted-mode-and-secure-mode-protection)
+13. [Sandboxing, Trusted Mode, and Secure Mode Protection](#13-sandboxing-trusted-mode-and-secure-mode-protection)
 14. [Testing Your Plugin Locally](#14-testing-your-plugin-locally)
 15. [Developer Mode Tools & PR Submission TUI](#15-developer-mode-tools--pr-submission-tui)
 16. [Registry Submission Flow](#16-registry-submission-flow)
-17. [Manifest Reference](#17-manifest-reference)
-18. [Best Practices & Conventions](#18-best-practices--conventions)
+17. [Translating Your Plugin (Localization)](#17-translating-your-plugin-localization)
+18. [Custom Settings Configuration](#18-custom-settings-configuration)
+19. [Plugin Help Documentation (F1 Help)](#19-plugin-help-documentation-f1-help)
+20. [Manifest Reference](#20-manifest-reference)
+21. [Best Practices & Conventions](#21-best-practices--conventions)
 
 ---
 

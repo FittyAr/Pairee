@@ -15,15 +15,18 @@
 7. [Escribir un Complemento Previewer](#7-escribir-un-complemento-previewer)
 8. [Escribir un Complemento Hook](#8-escribir-un-complemento-hook)
 9. [Escribir un Complemento Comando](#9-escribir-un-complemento-comando)
-10. [Sincronización de Estado con `pairee.sync`](#10-sincronización-de-estado-con-pairesync)
-11. [Eventos Pub/Sub con `pairee.ps`](#11-eventos-pubsub-con-pairees)
+10. [Sincronización de Estado con `pairee.sync`](#10-sincronización-de-estado-con-paireesync)
+11. [Eventos Pub/Sub con `pairee.ps`](#11-eventos-pubsub-con-paireeps)
 12. [Depuración y Control de Errores](#12-depuración-y-control-de-errores)
-13. [Modo Confiable y Protección del Modo Seguro](#13-modo-confiable-y-protección-del-modo-seguro)
+13. [Aislamiento (Sandboxing), Modo Confiable y Protección del Modo Seguro](#13-aislamiento-sandboxing-modo-confiable-y-protección-del-modo-seguro)
 14. [Probar su Complemento Localmente](#14-probar-su-complemento-localmente)
 15. [Herramientas del Modo Desarrollador y TUI de Envío de PR](#15-herramientas-del-modo-desarrollador-y-tui-de-envío-de-pr)
 16. [Flujo de Envío al Registro](#16-flujo-de-envío-al-registro)
-17. [Referencia del Manifiesto](#17-referencia-del-manifiesto)
-18. [Mejores Prácticas y Convenciones](#18-mejores-prácticas-y-convenciones)
+17. [Localización de su Complemento (Traducción)](#17-localización-de-su-complemento-traducción)
+18. [Configuración Personalizada de Complementos](#18-configuración-personalizada-de-complementos)
+19. [Documentación de Ayuda del Complemento (Ayuda F1)](#19-documentación-de-ayuda-del-complemento-ayuda-f1)
+20. [Referencia del Manifiesto](#20-referencia-del-manifiesto)
+21. [Mejores Prácticas y Convenciones](#21-mejores-prácticas-y-convenciones)
 
 ---
 
@@ -864,7 +867,8 @@ local saludo = pairee.t("messages.hello", { name = "Iván" }) -- "¡Hola Iván!"
 Cuando `pairee.t()` resuelve una clave:
 1. Comprueba el idioma de interfaz activo del usuario en la aplicación Pairee (p. ej., español `es`).
 2. Si `lang/es.toml` tiene la clave, la utiliza.
-3. Si no la encuentra o si `lang/es.toml` no está disponible, recurre al idioma 
+3. Si no la encuentra o si `lang/es.toml` no está disponible, recurre al `default_language` del complemento (p. ej., `lang/en.toml`).
+4. Si tampoco está ahí, devuelve el identificador de la clave entre corchetes: `"[messages.hello]"` (así es fácil detectar traducciones que faltan).
 ---
 
 ## 18. Configuración Personalizada de Complementos
