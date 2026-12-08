@@ -2,7 +2,7 @@ use super::detail::{field_line, pane_block, render_details, row_style, text_styl
 use super::{Pane, spinner_frame, wrap_text};
 use crate::app::state::popup::IndexLoad;
 use crate::config::localization::t;
-use crate::ui::text_width::fit_to_width;
+use crate::ui::text_width::{display_width, fit_to_width};
 use ratatui::{
     Frame,
     style::{Modifier as StyleModifier, Style},
@@ -26,11 +26,15 @@ struct Columns {
 }
 
 impl Columns {
-    /// Name takes the bulk of `inner_w`; author ~18 and version ~8 are fixed.
-    fn for_width(inner_w: usize) -> Self {
-        let (version, author) = (8, 18);
+    /// Name takes the bulk of `inner_w` (the width after the leading
+    /// space); author 18 and version 8 are fixed, the version column
+    /// wider when its `version_title` needs it.
+    fn for_width(inner_w: usize, version_title: &str) -> Self {
+        let author = 18;
+        let version = display_width(version_title).max(8);
         Self {
-            name: inner_w.saturating_sub(version + author + 2), // 2 separators
+            // Two separators of two spaces each.
+            name: inner_w.saturating_sub(version + author + 4),
             author,
             version,
         }
@@ -185,7 +189,8 @@ fn registry_page(
     let dim_style = Style::default().fg(pane.theme.ui.muted);
     // Usable inner width (subtract 2 for borders, 1 leading space)
     let inner_w = (pane.list_area.width as usize).saturating_sub(3);
-    let columns = Columns::for_width(inner_w);
+    let version_title = t("about_version");
+    let columns = Columns::for_width(inner_w, &version_title);
 
     let Page {
         page,
@@ -196,7 +201,7 @@ fn registry_page(
     } = Page::of(pane, registry.len(), cursor_idx);
 
     let mut list_items = vec![ListItem::new(Line::from(vec![Span::styled(
-        columns.row(&t("col_plugin"), &t("col_author"), &t("about_version")),
+        columns.row(&t("col_plugin"), &t("col_author"), &version_title),
         dim_style.add_modifier(StyleModifier::UNDERLINED),
     )]))];
     for (i, (name, version, _, author)) in registry[slice_start..slice_end].iter().enumerate() {
@@ -272,10 +277,27 @@ mod tests {
 
     #[test]
     fn wide_registry_fields_keep_columns_aligned() {
-        use crate::ui::text_width::display_width;
-        let columns = Columns::for_width(60);
+        let columns = Columns::for_width(60, "Version");
         let wide = columns.row("日本語のプラグイン名前がとても長い", "日本語の作者", "1.0");
         let narrow = columns.row("a", "b", "c");
         assert_eq!(display_width(&wide), display_width(&narrow));
+    }
+
+    /// QD-04: the rows were 2 columns wider than the list (the separators
+    /// were counted as 1 column each), which cut "Versión" to "Versió".
+    #[test]
+    fn rows_fit_the_list_and_show_the_version_title_whole() {
+        for list_w in [40usize, 50, 80] {
+            let inner_w = list_w - 3;
+            for title in ["Version", "Versión", "Versionsnummer"] {
+                let columns = Columns::for_width(inner_w, title);
+                let header = columns.row("Plugin", "Author", title);
+                // The list has `list_w - 2` columns inside its borders.
+                assert!(display_width(&header) <= list_w - 2, "{header:?}");
+                assert!(header.trim_end().ends_with(title), "{header:?}");
+                let row = columns.row("plugin", "author", "1.10.12");
+                assert_eq!(display_width(&row), display_width(&header));
+            }
+        }
     }
 }
