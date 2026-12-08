@@ -5,7 +5,9 @@
 //! closes any underneath); `push` / `pop` nest a dialog over another one
 //! that stays visible and gets the keys back (the Copy / Move file mask and
 //! folder tree, the Git prompts over the Git panel, the screens list, the
-//! development plugin picker, messages over a dialog).
+//! development plugin picker, messages over a dialog). `notify` shows a
+//! message that arrives on its own (a plugin's notification, the end of a
+//! background job) over whatever is open, never closing it.
 
 use super::popup::{DialogKind, PopupType};
 
@@ -92,9 +94,29 @@ impl DialogStack {
         self.frames.push(popup.into());
     }
 
+    /// Shows a message that arrived on its own (a plugin notification, the
+    /// end of a background job) over whatever is open. The dialogs under it
+    /// stay as they are, with what was typed in them, and get the keys back
+    /// when it is closed. A message already on top gives way to the newer
+    /// one, so a stream of notifications never piles up.
+    pub fn notify(&mut self, message: impl Into<PopupType>) {
+        if self.top().is_some_and(is_message) {
+            self.frames.pop();
+        }
+        self.frames.push(message.into());
+    }
+
     pub fn depth(&self) -> usize {
         self.frames.len()
     }
+}
+
+/// An error, warning or information box (closed with Esc / Enter).
+fn is_message(popup: &PopupType) -> bool {
+    matches!(
+        popup,
+        PopupType::Error(_) | PopupType::Warning(_) | PopupType::Info(_)
+    )
 }
 
 #[cfg(test)]
@@ -156,5 +178,26 @@ mod tests {
             stack.top_as::<InfoMessage>().map(|m| m.0.as_str()),
             Some("under again")
         );
+    }
+
+    #[test]
+    fn a_notification_goes_over_the_open_dialogs_and_replaces_only_a_message() {
+        let mut stack = DialogStack::new();
+        stack.replace(ConfirmQuit);
+        stack.notify(PopupType::info("first"));
+        assert_eq!(stack.depth(), 2, "the dialog stays under the message");
+        stack.notify(PopupType::error("second"));
+        assert_eq!(
+            stack.depth(),
+            2,
+            "the newer message takes the old one's place"
+        );
+        assert!(matches!(stack.top(), Some(PopupType::Error(_))));
+        stack.pop();
+        assert!(stack.top_as::<ConfirmQuit>().is_some());
+
+        let mut empty = DialogStack::new();
+        empty.notify(PopupType::warning("alone"));
+        assert_eq!(empty.depth(), 1);
     }
 }

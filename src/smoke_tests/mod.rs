@@ -20,6 +20,7 @@ mod panel_render;
 mod panel_scroll;
 mod panel_search;
 mod plugin_keys;
+mod plugin_notify;
 mod polish;
 mod quick_view;
 mod refresh_resize;

@@ -64,7 +64,7 @@ fn dispatch_request(state: &mut AppState, context: &AppContext, req: PluginReque
             let _ = reply_tx.send(build_snapshot(state));
         }
         PluginRequest::ClipboardWritten { plugin, lines } => {
-            state.dialogs.push(PopupType::info(
+            state.dialogs.notify(PopupType::info(
                 crate::config::localization::t("plugin_clipboard_multiline")
                     .replacen("{}", &plugin, 1)
                     .replacen("{}", &lines.to_string(), 1),
@@ -200,9 +200,13 @@ fn dispatch_dialog_request(state: &mut AppState, req: PluginRequest) {
 fn dispatch_popup_update(state: &mut AppState, req: PluginRequest) {
     match req {
         PluginRequest::UpdatePluginWidget { path, preview } => {
-            if let Some(PopupType::QuickViewPanel(qv)) = state.dialogs.top_mut()
-                && qv.path == path
-            {
+            // The Quick View may be under a notification: it still gets
+            // the widget, and shows it when the notification is closed.
+            let quick_view = state.dialogs.iter_mut().find_map(|popup| match popup {
+                PopupType::QuickViewPanel(qv) if qv.path == path => Some(qv),
+                _ => None,
+            });
+            if let Some(qv) = quick_view {
                 qv.plugin = Some(*preview);
             }
         }

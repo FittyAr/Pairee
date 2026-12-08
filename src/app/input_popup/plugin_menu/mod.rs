@@ -1,5 +1,5 @@
 use crate::app::context::AppContext;
-use crate::app::state::popup::{Dialog, KeyHandler, PluginMenuState};
+use crate::app::state::popup::{Dialog, DialogKind, KeyHandler, PluginMenuState};
 use crate::app::state::{ActivePanel, AppState, PopupType};
 use crate::keybindings::Action;
 use crossterm::event::{KeyCode, KeyEvent};
@@ -129,12 +129,20 @@ fn handle_dev_tab(state: &mut AppState, key: KeyEvent, context: &mut AppContext)
     // Pull back the live loading fields from the popup state because
     // `handle_dev` may have flipped them (e.g. when starting a new op
     // or when a background update landed).
-    if let Some(PopupType::PluginMenu(live)) = state.dialogs.top() {
+    // The copy goes back where the manager is, under any dialog the tool
+    // opened (it is reopened if the tool closed it).
+    let live = state
+        .dialogs
+        .iter_mut()
+        .find_map(<PluginMenuState as DialogKind>::peek_mut);
+    if let Some(live) = live {
         menu.dev_loading = live.dev_loading;
-        menu.dev_loading_status = live.dev_loading_status.clone();
+        menu.dev_loading_status = std::mem::take(&mut live.dev_loading_status);
         menu.dev_loading_progress = live.dev_loading_progress;
+        *live = menu;
+    } else {
+        state.dialogs.push(PopupType::PluginMenu(menu));
     }
-    state.dialogs.replace(PopupType::PluginMenu(menu));
 }
 
 impl Dialog for PluginMenuState {

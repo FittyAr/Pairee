@@ -1,7 +1,7 @@
 //! Background channel event processors for terminal, remote connections, search, and plugin dev tools.
 
 use crate::app::context::AppContext;
-use crate::app::state::popup::SearchResults;
+use crate::app::state::popup::{DialogKind, PluginMenuState, SearchResults};
 use crate::app::state::{AppState, DevProgress, PopupType, Screen};
 
 /// New output and exits of the terminal screens' processes. A command
@@ -126,7 +126,7 @@ pub fn process_dev_progress_updates(state: &mut AppState) {
             }
         }
         if let Some(update) = finished {
-            if let Some(PopupType::PluginMenu(menu)) = state.dialogs.top_mut() {
+            if let Some(menu) = plugin_menu_mut(state) {
                 if let Some(err) = update.error {
                     menu.dev_results = err;
                 } else if let Some(res) = update.result {
@@ -137,7 +137,7 @@ pub fn process_dev_progress_updates(state: &mut AppState) {
                 menu.dev_loading_progress = None;
             }
         } else if let Some(update) = latest
-            && let Some(PopupType::PluginMenu(menu)) = state.dialogs.top_mut()
+            && let Some(menu) = plugin_menu_mut(state)
         {
             menu.dev_loading = true;
             menu.dev_loading_status = update.status;
@@ -157,14 +157,25 @@ pub fn process_dev_progress_updates(state: &mut AppState) {
     }
 }
 
-/// `true` while the Plugin Manager on top shows a spinner (the registry
+/// The open Plugin Manager, also under a notification or a dialog it opened.
+fn plugin_menu_mut(state: &mut AppState) -> Option<&mut PluginMenuState> {
+    state
+        .dialogs
+        .iter_mut()
+        .find_map(<PluginMenuState as DialogKind>::peek_mut)
+}
+
+/// `true` while the open Plugin Manager shows a spinner (the registry
 /// index is loading or a Developer Tools operation runs).
 fn plugin_menu_loading(state: &AppState) -> bool {
-    matches!(
-        state.dialogs.top(),
-        Some(PopupType::PluginMenu(menu))
-            if menu.index_load == crate::app::state::popup::IndexLoad::Loading || menu.dev_loading
-    )
+    state.dialogs.iter().any(|popup| {
+        matches!(
+            popup,
+            PopupType::PluginMenu(menu)
+                if menu.index_load == crate::app::state::popup::IndexLoad::Loading
+                    || menu.dev_loading
+        )
+    })
 }
 
 /// A user menu command waiting to run (it opens a terminal screen; the

@@ -68,8 +68,7 @@ fn finish_confirm(state: &mut AppState, accepted: bool) {
     } else {
         state.plugins.cancel_pending();
     }
-    state.dialogs.clear();
-    state.mark_ui_dirty();
+    close_answered(state);
 }
 
 fn handle_input(state: &mut AppState, key: KeyEvent) -> Result<Option<Action>, ()> {
@@ -101,8 +100,7 @@ fn finish_input(state: &mut AppState, value: String, event: i32) {
             state.plugins.cancel_pending();
         }
     }
-    state.dialogs.clear();
-    state.mark_ui_dirty();
+    close_answered(state);
 }
 
 fn handle_which(state: &mut AppState, key: KeyEvent) -> Result<Option<Action>, ()> {
@@ -138,7 +136,13 @@ fn finish_which(state: &mut AppState, index: Option<usize>) {
     } else {
         state.plugins.cancel_pending();
     }
-    state.dialogs.clear();
+    close_answered(state);
+}
+
+/// Closes the answered plugin dialog (on top: it had the keys), giving
+/// back the dialog it was opened over.
+fn close_answered(state: &mut AppState) {
+    state.dialogs.pop_as::<PluginDialog>();
     state.mark_ui_dirty();
 }
 

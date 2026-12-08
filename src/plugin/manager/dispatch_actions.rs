@@ -45,7 +45,9 @@ impl NotifyLevel {
 
 /// Shows a plugin notification (`pairee.notify` and the legacy
 /// `pairee.app.notify`) as `<title>: <content>` in the message box of its
-/// level, the same error, warning and information dialogs Pairee uses.
+/// level, the same error, warning and information dialogs Pairee uses. It
+/// goes over the open dialogs without closing them (a half-typed F7, the
+/// Plugin Manager, a plugin's Quick View).
 pub fn render_notify(state: &mut AppState, payload: &NotifyPayload) {
     let level = payload.level.as_deref().unwrap_or("info");
     let body = if payload.content.is_empty() {
@@ -55,7 +57,7 @@ pub fn render_notify(state: &mut AppState, payload: &NotifyPayload) {
     };
     state
         .dialogs
-        .replace(NotifyLevel::parse(Some(level)).popup(body));
+        .notify(NotifyLevel::parse(Some(level)).popup(body));
     log::info!(
         "Plugin notify [{}]: {} - {} (timeout={:?}s)",
         level,
@@ -96,7 +98,7 @@ pub fn dispatch_emit_action(
                     "pairee.emit('{name}') refused: untrusted plugin '{}' may not fire it",
                     origin.name
                 );
-                state.dialogs.replace(PopupType::error(
+                state.dialogs.notify(PopupType::error(
                     t("plugin_emit_refused")
                         .replacen("{}", &origin.name, 1)
                         .replacen("{}", name, 1),
@@ -141,7 +143,7 @@ pub fn plugin_cd(state: &mut AppState, context: &AppContext, raw: &str) {
             log::warn!("plugin cd to {raw:?} refused ({key})");
             state
                 .dialogs
-                .replace(PopupType::error(t(key).replacen("{}", raw, 1)));
+                .notify(PopupType::error(t(key).replacen("{}", raw, 1)));
         }
     }
 }
