@@ -113,7 +113,7 @@ Configures UI general appearance, terminal rendering, and modal workflow.
 ### General
 * **Clock:** Shows the time (hours and minutes) in the top right: at the end of the menu bar when it is always shown, otherwise over the top-right corner of the panels (the title of the right panel makes room for it).
 * **Mouse:** `Auto` (default) captures the mouse when the terminal reports it (not on the Linux VT console or `TERM=dumb`), `On` always captures, `Off` never does and leaves the terminal its own text selection. The `PAIREE_MOUSE=0|1` environment variable overrides detection and `--no-mouse` turns capture off for one run. The **Release mouse** action (`toggle_mouse_capture`, unbound by default) hands the mouse back to the terminal until it is used again; most terminals also select text with `Shift` + drag while Pairee captures. Configs from older releases with `mouse_support = true/false` keep working.
-  * **Right click on a file:** tag it (and drag to tag a range, as in Norton and Far) or open the context menu.
+  * **Right click on a file:** tag it (and drag to tag a range) or open the context menu.
   * **Double-click interval (ms):** longest pause between the two clicks of a double click (250 to 900).
 * **Show bottom F-keys bar:** Toggles the F1-F10 shortcuts line at the bottom.
 * **Always show the menu bar:** Toggles persistent visibility of the top menu bar.

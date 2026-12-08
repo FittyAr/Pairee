@@ -110,7 +110,7 @@ Configura aspectos visuales, redibujado de terminal y flujos de trabajo rápidos
 ### General
 * **Clock (Reloj):** Muestra la hora (horas y minutos) arriba a la derecha: al final de la barra de menú cuando se muestra siempre y, si no, sobre la esquina superior derecha de los paneles (el título del panel derecho le deja lugar).
 * **Soporte de ratón:** `Automático` (por defecto) captura el ratón cuando el terminal lo reporta (no en la consola VT de Linux ni con `TERM=dumb`), `Activado` captura siempre y `Desactivado` nunca, dejándole al terminal su selección de texto. La variable de entorno `PAIREE_MOUSE=0|1` fuerza la detección y `--no-mouse` desactiva la captura en esa ejecución. La acción **Soltar ratón** (`toggle_mouse_capture`, sin atajo por defecto) le devuelve el ratón al terminal hasta volver a usarla; además, la mayoría de terminales seleccionan texto con `Shift` + arrastre aunque Pairee capture. Las configuraciones viejas con `mouse_support = true/false` siguen funcionando.
-  * **Clic derecho en un archivo:** lo marca (y arrastrar marca un rango, como en Norton y Far) o abre el menú contextual.
+  * **Clic derecho en un archivo:** lo marca (y arrastrar marca un rango) o abre el menú contextual.
   * **Intervalo de doble clic (ms):** pausa máxima entre los dos clics de un doble clic (de 250 a 900).
 * **Show bottom F-keys bar (Mostrar barra de teclas F):** Toggles la barra inferior de accesos F1-F10.
 * **Always show the menu bar (Mostrar barra de menú siempre):** Mantiene visible el menú superior.

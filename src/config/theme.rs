@@ -167,7 +167,7 @@ impl Default for Theme {
 }
 
 impl Theme {
-    /// Generates the classic Norton Commander blue/cyan interface colors.
+    /// Generates the classic blue/cyan interface colors.
     /// Dialogs are dark navy: the semantic `[ui]` colors (cyan titles,
     /// yellow hotkeys, green / red states) are bright, so a light gray
     /// dialog background left them almost unreadable.
