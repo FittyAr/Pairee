@@ -181,29 +181,56 @@ fn published_manifest(
         _ => set_license(root, license),
     }
 
-    // The checksums, in path order, where the old `[files]` table was.
+    // The checksums, in path order. An existing `[files]` table is edited in
+    // place: a file that is still there keeps its line (only the hash
+    // changes), a file that is gone loses it and a new one is added at the
+    // end, so the diff shows just the files that changed.
     let sorted: std::collections::BTreeMap<_, _> = files_hash.iter().collect();
-    let mut files = Table::new();
-    for (path, hash) in sorted {
-        files.insert(path, toml_edit::value(hash.as_str()));
-    }
-    match root.get("files").and_then(Item::as_table) {
+    // Paths are written quoted (`"LICENSE" = ...`), like every registry
+    // manifest, whether or not TOML would need the quotes.
+    let quoted_key = |path: &str| -> anyhow::Result<toml_edit::Key> {
+        Ok(Value::from(path).to_string().trim().parse()?)
+    };
+    match root.get_mut("files").and_then(Item::as_table_mut) {
         Some(old) => {
-            files.set_position(old.position());
-            *files.decor_mut() = old.decor().clone();
+            let gone: Vec<String> = old
+                .iter()
+                .map(|(key, _)| key.to_string())
+                .filter(|key| !files_hash.contains_key(key))
+                .collect();
+            for key in gone {
+                old.remove(&key);
+            }
+            for (path, hash) in sorted {
+                match old.get_mut(path).and_then(Item::as_value_mut) {
+                    Some(value) if value.as_str() == Some(hash.as_str()) => {}
+                    Some(value) => {
+                        let decor = value.decor().clone();
+                        *value = Value::from(hash.as_str());
+                        *value.decor_mut() = decor;
+                    }
+                    None => {
+                        old.insert_formatted(&quoted_key(path)?, toml_edit::value(hash.as_str()));
+                    }
+                }
+            }
         }
         None => {
+            let mut files = Table::new();
+            for (path, hash) in sorted {
+                files.insert_formatted(&quoted_key(path)?, toml_edit::value(hash.as_str()));
+            }
             files.set_position(Some(isize::MAX));
             if !source.trim().is_empty() {
                 files.decor_mut().set_prefix("\n");
             }
+            root.insert("files", Item::Table(files));
         }
     }
-    root.insert("files", Item::Table(files));
-    let mut text = doc.to_string();
-    if !text.ends_with('\n') {
-        text.push('\n');
-    }
+    // One final newline: blank lines that ended the author's file would
+    // otherwise end up after the `[files]` table appended to it.
+    let mut text = doc.to_string().trim_end_matches(['\n', '\r']).to_string();
+    text.push('\n');
     Ok(text)
 }
 
@@ -374,6 +401,33 @@ version = \"1.0.0\"
         assert_eq!(
             PluginManifest::parse(&text).unwrap().license.as_deref(),
             Some("Apache-2.0")
+        );
+    }
+
+    #[test]
+    fn a_published_files_table_changes_only_the_files_that_changed() {
+        let source = "name = \"demo\"\n\n[files]\n\"LICENSE\" = \"11\"\n\"gone.lua\" = \"22\"\n\"main.lua\" = \"33\"\n";
+        let hashes: HashMap<String, String> = [
+            ("LICENSE".to_string(), "11".to_string()),
+            ("main.lua".to_string(), "44".to_string()),
+            ("new.lua".to_string(), "55".to_string()),
+        ]
+        .into();
+        let text = published_manifest(source, "MIT", &hashes).unwrap();
+        assert_eq!(
+            text,
+            "name = \"demo\"\nlicense = \"MIT\"\n\n[files]\n\"LICENSE\" = \"11\"\n\"main.lua\" = \"44\"\n\"new.lua\" = \"55\"\n"
+        );
+        assert_eq!(published_manifest(&text, "MIT", &hashes).unwrap(), text);
+    }
+
+    #[test]
+    fn a_files_table_added_to_a_manifest_ending_in_a_blank_line_ends_the_file() {
+        let source = "name = \"demo\"\nlicense = \"MIT\"\n\n";
+        let hashes: HashMap<String, String> = [("main.lua".to_string(), "ab".to_string())].into();
+        assert_eq!(
+            published_manifest(source, "MIT", &hashes).unwrap(),
+            "name = \"demo\"\nlicense = \"MIT\"\n\n[files]\n\"main.lua\" = \"ab\"\n"
         );
     }
 
