@@ -142,29 +142,69 @@ fn write_checksums(
     Ok(())
 }
 
-/// `source` with `license` set (inside `[plugin]` when it has one) and
-/// `[files]` replaced by `files_hash`.
+/// `source` with `license` set and `[files]` replaced by `files_hash`.
+/// Everything else (comments, key order, inline arrays and tables) stays
+/// byte for byte, so the registry diff of a new version shows only what
+/// the author changed.
+///
+/// `license` is changed where the manifest reads it (`[plugin]` wins over
+/// the top level), and only when it differs; a missing one is added inside
+/// `[plugin]` when there is one, else at the top level.
 fn published_manifest(
     source: &str,
     license: &str,
     files_hash: &HashMap<String, String>,
 ) -> anyhow::Result<String> {
-    let mut table: toml::Table = toml::from_str(source)?;
-    let license = toml::Value::String(license.to_string());
-    match table.get_mut("plugin") {
-        Some(toml::Value::Table(plugin)) => {
-            plugin.insert("license".to_string(), license);
-        }
-        _ => {
-            table.insert("license".to_string(), license);
+    use toml_edit::{DocumentMut, Item, Table, TableLike, Value};
+    let mut doc: DocumentMut = source.parse()?;
+
+    /// Sets `license` in `table`, keeping the comments around an old value.
+    fn set_license(table: &mut dyn TableLike, license: &str) {
+        match table.get_mut("license").and_then(Item::as_value_mut) {
+            Some(old) if old.as_str() == Some(license) => {}
+            Some(old) => {
+                let decor = old.decor().clone();
+                *old = Value::from(license);
+                *old.decor_mut() = decor;
+            }
+            None => {
+                table.insert("license", toml_edit::value(license));
+            }
         }
     }
-    let files: toml::Table = files_hash
-        .iter()
-        .map(|(path, hash)| (path.clone(), toml::Value::String(hash.clone())))
-        .collect();
-    table.insert("files".to_string(), toml::Value::Table(files));
-    Ok(toml::to_string_pretty(&table)?)
+    let root = doc.as_table_mut();
+    let has = |table: Option<&dyn TableLike>| table.is_some_and(|t| t.contains_key("license"));
+    let plugin_has = has(root.get("plugin").and_then(Item::as_table_like));
+    let root_has = root.contains_key("license");
+    match root.get_mut("plugin").and_then(Item::as_table_like_mut) {
+        Some(plugin) if plugin_has || !root_has => set_license(plugin, license),
+        _ => set_license(root, license),
+    }
+
+    // The checksums, in path order, where the old `[files]` table was.
+    let sorted: std::collections::BTreeMap<_, _> = files_hash.iter().collect();
+    let mut files = Table::new();
+    for (path, hash) in sorted {
+        files.insert(path, toml_edit::value(hash.as_str()));
+    }
+    match root.get("files").and_then(Item::as_table) {
+        Some(old) => {
+            files.set_position(old.position());
+            *files.decor_mut() = old.decor().clone();
+        }
+        None => {
+            files.set_position(Some(isize::MAX));
+            if !source.trim().is_empty() {
+                files.decor_mut().set_prefix("\n");
+            }
+        }
+    }
+    root.insert("files", Item::Table(files));
+    let mut text = doc.to_string();
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    Ok(text)
 }
 
 /// Adds or replaces the plugin entry of `registry/index.toml`. Only that
@@ -334,6 +374,76 @@ version = \"1.0.0\"
         assert_eq!(
             PluginManifest::parse(&text).unwrap().license.as_deref(),
             Some("Apache-2.0")
+        );
+    }
+
+    /// An author's manifest as written: comments, its own key order,
+    /// inline arrays and a `settings_schema` of inline tables.
+    const AUTHOR_MANIFEST: &str = r#"# disk-usage: what fills a folder.
+name = "disk-usage"
+version = "1.2.1"   # bumped for the Quick View fix
+description = "Disk usage."
+author = "FittyAr"
+license = "MIT"
+languages = ["en", "es"]
+min_pairee = "0.11.0"
+
+# The plugin spawns the `du` binary.
+[permissions]
+# Programs this plugin may spawn when Secure Mode is on.
+commands = ["du"]
+
+[settings_schema]
+depth = { type = "integer", default = 1, description = "How deep to go" }
+sort = { type = "string", default = "size" }
+
+[files]
+"old.lua" = "00"
+
+[keybindings]
+"ctrl+alt+u" = "show"
+"#;
+
+    /// Packaging publishes the author's manifest text: only `license`
+    /// (when it changes) and the `[files]` table differ, and the result
+    /// is still a manifest the installer reads.
+    #[test]
+    fn the_published_manifest_keeps_the_authors_text() {
+        let hashes: HashMap<String, String> = [
+            ("main.lua".to_string(), "ab".to_string()),
+            ("lang/en.toml".to_string(), "cd".to_string()),
+        ]
+        .into();
+        let files = "[files]\n\"lang/en.toml\" = \"cd\"\n\"main.lua\" = \"ab\"\n";
+        let expected = AUTHOR_MANIFEST.replace("[files]\n\"old.lua\" = \"00\"\n", files);
+
+        let same = published_manifest(AUTHOR_MANIFEST, "MIT", &hashes).unwrap();
+        assert_eq!(same, expected);
+        let again = published_manifest(&same, "MIT", &hashes).unwrap();
+        assert_eq!(again, same, "stable from one run to the next");
+
+        let other = published_manifest(AUTHOR_MANIFEST, "Apache-2.0", &hashes).unwrap();
+        assert_eq!(
+            other,
+            expected.replace("license = \"MIT\"", "license = \"Apache-2.0\"")
+        );
+        let parsed = PluginManifest::parse(&other).unwrap();
+        assert_eq!(parsed.license.as_deref(), Some("Apache-2.0"));
+        assert_eq!(parsed.permissions.commands, ["du"]);
+        let wrapper: crate::plugin::updater::types::RegistryPluginManifestWrapper =
+            toml::from_str(&other).unwrap();
+        assert_eq!(wrapper.files.unwrap(), hashes);
+
+        // No license and no `[files]` yet: both are added, nothing else moves.
+        let bare =
+            "# demo\nname = \"demo\" # the name\nversion = \"1\"\n\n[permissions]\ncommands = []\n";
+        let text = published_manifest(bare, "MIT", &hashes).unwrap();
+        assert_eq!(
+            text,
+            "# demo\nname = \"demo\" # the name\nversion = \"1\"\nlicense = \"MIT\"\n\n\
+             [permissions]\ncommands = []\n\n"
+                .to_string()
+                + files
         );
     }
 
