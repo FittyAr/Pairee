@@ -1,10 +1,7 @@
 use anyhow::Result;
 use crossterm::{
     cursor::{Hide, Show},
-    event::{
-        DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
-        PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
-    },
+    event::{DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange},
     execute,
     terminal::{
         EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
@@ -19,7 +16,6 @@ use std::io::{self, Stdout};
 /// even if the application panics or crashes.
 pub struct TerminalBackend {
     pub terminal: Terminal<CrosstermBackend<Stdout>>,
-    keyboard_enhancement: bool,
     focus_change: bool,
     bracketed_paste: bool,
 }
@@ -30,26 +26,19 @@ pub(crate) fn keyboard_enhancement_from_query(supports: io::Result<bool>) -> boo
     matches!(supports, Ok(true))
 }
 
-fn push_keyboard_enhancement(stdout: &mut Stdout) -> bool {
-    execute!(
-        stdout,
-        PushKeyboardEnhancementFlags(super::key_input::KEYBOARD_FLAGS),
-    )
-    .is_ok()
-}
-
 /// Enable kitty-protocol flags only when the terminal actually supports them.
 ///
 /// crossterm's [`supports_keyboard_enhancement`] is a real (blocking) query on
 /// Unix. On Windows it is a stub that always returns `false`, including Windows
 /// Terminal which does speak the protocol — so we try the CSI push there.
-fn enable_keyboard_enhancement(stdout: &mut Stdout) -> bool {
+/// The flags go on the alternate screen's stack: call it after entering it.
+fn enable_keyboard_enhancement() -> bool {
     let probe_ok = if cfg!(windows) {
         true
     } else {
         keyboard_enhancement_from_query(supports_keyboard_enhancement())
     };
-    probe_ok && push_keyboard_enhancement(stdout)
+    probe_ok && super::keyboard::push()
 }
 
 impl TerminalBackend {
@@ -68,7 +57,7 @@ impl TerminalBackend {
             log::debug!("Mouse capture not enabled: {err}");
         }
 
-        let keyboard_enhancement = enable_keyboard_enhancement(&mut stdout);
+        let keyboard_enhancement = enable_keyboard_enhancement();
         if !keyboard_enhancement {
             log::debug!("Keyboard enhancement not enabled; using legacy key events");
         }
@@ -87,7 +76,6 @@ impl TerminalBackend {
         let terminal = Terminal::new(backend)?;
         Ok(Self {
             terminal,
-            keyboard_enhancement,
             focus_change,
             bracketed_paste,
         })
@@ -105,7 +93,6 @@ impl TerminalBackend {
         )?;
         Ok(Self {
             terminal,
-            keyboard_enhancement: false,
             focus_change: false,
             bracketed_paste: false,
         })
@@ -114,7 +101,7 @@ impl TerminalBackend {
     /// The terminal speaks the legacy keyboard protocol (no kitty
     /// enhancement): keys such as `Shift+F3` need [`super::legacy_f3`].
     pub fn legacy_keys(&self) -> bool {
-        !self.keyboard_enhancement
+        !super::keyboard::is_enabled()
     }
 
     /// Restores the original terminal state by disabling raw mode and leaving alternate screen.
@@ -122,10 +109,8 @@ impl TerminalBackend {
     /// returned.
     pub fn restore(&mut self) -> Result<()> {
         let raw_mode = disable_raw_mode();
-        if self.keyboard_enhancement {
-            let _ = execute!(io::stdout(), PopKeyboardEnhancementFlags);
-            self.keyboard_enhancement = false;
-        }
+        // Before leaving the alternate screen, whose stack holds the flags.
+        super::keyboard::release();
         if self.focus_change {
             let _ = execute!(io::stdout(), DisableFocusChange);
             self.focus_change = false;

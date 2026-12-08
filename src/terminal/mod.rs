@@ -1,6 +1,7 @@
 pub mod backend;
 pub mod events;
 pub mod key_input;
+pub mod keyboard;
 pub mod keys;
 // Only Unix terminals need it (Windows gets key events from the console).
 #[cfg(unix)]

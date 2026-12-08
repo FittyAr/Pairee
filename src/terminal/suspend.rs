@@ -2,7 +2,8 @@
 //! program, `sudo`) and takes it back afterwards.
 //!
 //! A handover is counted: the first [`suspend`] leaves raw mode and the
-//! alternate screen, the last [`Suspended`] to go away (resumed or dropped,
+//! alternate screen (popping the kitty keyboard flags first, see
+//! [`super::keyboard`]), the last [`Suspended`] to go away (resumed or dropped,
 //! on an error path too) enters them again. Handovers that overlap — two
 //! at once, or one inside another — therefore leave the terminal exactly
 //! as the TUI had it, never with one side undone (crossterm keeps its own
@@ -11,7 +12,7 @@
 //! whole screen must be painted again: the alternate screen comes back
 //! empty, whatever ratatui remembers.
 
-use super::mouse;
+use super::{keyboard, mouse};
 use crossterm::cursor::Show;
 use crossterm::event::{
     DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
@@ -69,22 +70,28 @@ impl Modes for Crossterm {
         // and `ESC[I` / `ESC[O` on focus changes (best effort: some consoles
         // do not support them).
         let _ = execute!(io::stdout(), DisableBracketedPaste, DisableFocusChange);
+        // The kitty keyboard flags live on the alternate screen's stack: a
+        // child entering it (`less`, `vim`) would find them and get every
+        // key as an escape code. Popped before the screen is left.
+        let keys = keyboard::suspend();
         let raw = disable_raw_mode();
         let screen = execute!(io::stdout(), LeaveAlternateScreen, Show);
-        released.and(raw).and(screen)?;
+        released.and(keys).and(raw).and(screen)?;
         Ok(mouse)
     }
 
-    /// Re-enters raw mode and the alternate screen, and captures the mouse
-    /// again if it was captured before.
+    /// Re-enters raw mode and the alternate screen, pushes the keyboard
+    /// flags again, and captures the mouse again if it was captured before.
     fn restore(&mut self, mouse: bool) -> io::Result<()> {
         SUSPENDED.store(false, Ordering::SeqCst);
         let raw = enable_raw_mode();
         let screen = execute!(io::stdout(), EnterAlternateScreen);
+        // After entering the alternate screen, as at start-up.
+        let keys = keyboard::resume();
         let _ = execute!(io::stdout(), EnableBracketedPaste, EnableFocusChange);
         let captured = mouse::set_capture(mouse);
         REPAINT.store(true, Ordering::SeqCst);
-        raw.and(screen).and(captured)
+        raw.and(screen).and(keys).and(captured)
     }
 }
 

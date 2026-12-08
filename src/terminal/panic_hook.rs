@@ -19,6 +19,8 @@ use std::io;
 pub fn restore_terminal() {
     let _ = disable_raw_mode();
     super::mouse::release();
+    // Before leaving the alternate screen, whose stack holds the flags.
+    super::keyboard::release();
     let _ = execute!(
         io::stdout(),
         DisableBracketedPaste,
