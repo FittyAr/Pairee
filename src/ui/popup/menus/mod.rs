@@ -58,7 +58,14 @@ impl DialogView for Menu {
 impl DialogView for DriveSelect {
     fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
         let (panel, drives) = (&self.panel, &self.drives);
-        render_drive_select(f, cx.theme, cx.panels, panel, drives, self.cursor_idx);
+        render_drive_select(
+            f,
+            cx.theme,
+            (cx.area, cx.panels),
+            panel,
+            drives,
+            self.cursor_idx,
+        );
     }
 }
 

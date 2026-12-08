@@ -54,7 +54,7 @@ fn menu_popup(
 pub fn render_drive_select(
     f: &mut Frame,
     theme: &ResolvedTheme,
-    (left_rect, right_rect): (Rect, Rect),
+    (screen, (left_rect, right_rect)): (Rect, (Rect, Rect)),
     panel: &ActivePanel,
     drives: &[String],
     cursor_idx: usize,
@@ -64,14 +64,59 @@ pub fn render_drive_select(
         ActivePanel::Right => t("menu_right"),
     };
     let panel_label = crate::ui::hotkey::strip_hotkey(&panel_label);
+    let title = t("popup_select_drive").replacen("{}", &panel_label, 1);
+    let area = drive_list_area(
+        &title,
+        drives,
+        panel_rect(*panel, left_rect, right_rect),
+        screen,
+    );
+    // What still does not fit is cut at the start, with `…`: the end of a
+    // mount path is what tells it apart.
+    let room = usize::from(area.width.saturating_sub(2)).saturating_sub(MARK_WIDTH);
+    let drives: Vec<String> = drives
+        .iter()
+        .map(|d| crate::ui::text_width::shorten_left(d, room))
+        .collect();
     menu_popup(
-        centered_rect_in(35, 60, panel_rect(*panel, left_rect, right_rect)),
-        t("popup_select_drive").replacen("{}", &panel_label, 1),
+        area,
+        title,
         theme.popup_border,
-        marked_rows(drives, cursor_idx, theme.popup_fg()),
+        marked_rows(&drives, cursor_idx, theme.popup_fg()),
         cursor_idx,
     )
     .render(f, theme);
+}
+
+/// Columns [`marked`] adds around an entry.
+const MARK_WIDTH: usize = 5;
+
+/// The drive list's box: centered on `panel`, 60 % of its height and at
+/// least 35 % of its width, wider when an entry or the title needs it, up
+/// to the whole `screen` width.
+fn drive_list_area(title: &str, drives: &[String], panel: Rect, screen: Rect) -> Rect {
+    crate::ui::popup::place_popup(drive_list_rect(title, drives, panel, screen), screen)
+}
+
+/// [`drive_list_area`] before the user moves it.
+fn drive_list_rect(title: &str, drives: &[String], panel: Rect, screen: Rect) -> Rect {
+    use crate::ui::text_width::display_width;
+    let widest = drives
+        .iter()
+        .map(|d| display_width(d) + MARK_WIDTH)
+        .chain(std::iter::once(display_width(title)))
+        .max()
+        .unwrap_or(0);
+    let width = u16::try_from(widest + 2)
+        .unwrap_or(u16::MAX)
+        .max(panel.width * 35 / 100)
+        .min(screen.width);
+    let area = super::super::centered_area(width, panel.height * 60 / 100, panel);
+    // Centered on the panel, then moved left or right to stay on screen.
+    let centered = i32::from(panel.x) + (i32::from(panel.width) - i32::from(width)) / 2;
+    let last = i32::from(screen.right().saturating_sub(width));
+    let x = u16::try_from(centered.min(last).max(i32::from(screen.x))).unwrap_or(screen.x);
+    Rect { x, width, ..area }
 }
 
 pub fn render_context_menu(
@@ -164,5 +209,33 @@ mod tests {
         // A list longer than the panel is capped by it (and scrolls).
         let many: Vec<String> = (0..80).map(|i| i.to_string()).collect();
         assert_eq!(fitted_menu_area("t", &many, panel).height, 40);
+    }
+
+    /// A long mount path widens the drive list past its panel, up to the
+    /// screen, instead of being cut at the box's edge.
+    #[test]
+    fn the_drive_list_widens_for_a_long_mount_path() {
+        let screen = Rect::new(0, 0, 120, 40);
+        let left = Rect::new(0, 1, 60, 36);
+        let short = vec!["/".to_string(), "/home".to_string()];
+        let base = drive_list_rect(" T ", &short, left, screen);
+        assert_eq!(
+            (base.width, base.height),
+            (21, 21),
+            "35 % × 60 % of the panel"
+        );
+        assert_eq!(base.x, (60 - 21) / 2, "centered on the panel");
+        let title = " Select Drive (Left) ";
+        let titled = drive_list_rect(title, &short, left, screen);
+        assert_eq!(usize::from(titled.width), title.len() + 2, "the title fits");
+        let long_path = format!("/run/media/user/{}", "x".repeat(60));
+        let drives = vec!["/".to_string(), long_path.clone()];
+        let area = drive_list_rect(" Select Drive (Left) ", &drives, left, screen);
+        assert_eq!(usize::from(area.width), long_path.len() + MARK_WIDTH + 2);
+        assert!(area.right() <= screen.right(), "{area:?}");
+        // Wider than the screen: the box takes the screen.
+        let huge = vec!["/".repeat(300)];
+        let area = drive_list_rect(" Select Drive (Left) ", &huge, left, screen);
+        assert_eq!((area.x, area.width), (0, 120));
     }
 }
