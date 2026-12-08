@@ -6,6 +6,9 @@ use anyhow::{Context, Result};
 use std::path::Path;
 
 pub fn run_elevated_helper_loop(temp_file_path: &Path) -> Result<()> {
+    // Says that sudo (or UAC) ran the helper: without it and without a
+    // result, the caller knows nothing was done (see `HelperOutcome`).
+    let _ = std::fs::write(temp_file_path.with_extension("started"), "");
     let res_file = temp_file_path.with_extension("res");
 
     let run = || -> Result<()> {

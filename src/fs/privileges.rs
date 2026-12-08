@@ -175,33 +175,43 @@ impl Sudo<'_> {
     /// Runs `args` as root: quietly when sudo has cached credentials,
     /// otherwise on the terminal so sudo can ask for the password (only
     /// with `prompt`; without it the error is [`NeedsAdminPassword`]).
-    fn run(&self, message: &str, args: &[&std::ffi::OsStr], prompt: bool) -> Result<()> {
+    /// sudo exits with 1 both when it refused and when the command failed:
+    /// what the command left behind tells them apart (see
+    /// [`HelperOutcome`]).
+    fn run(&self, message: &str, args: &[&std::ffi::OsStr], prompt: bool) -> Result<SudoExit> {
         if self.has_credentials()? {
             let output = self.run_quietly(args)?;
-            if output.status.success() {
-                return Ok(());
-            }
-            return Err(sudo_failed(&output.stderr));
+            return Ok(SudoExit {
+                success: output.status.success(),
+                said: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+            });
         }
         if !prompt {
             return Err(NeedsAdminPassword.into());
         }
         let status = self.run_on_terminal(message, args)?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(sudo_failed(b""))
-        }
+        // What sudo said is already on the terminal.
+        Ok(SudoExit {
+            success: status.success(),
+            said: String::new(),
+        })
     }
 }
 
-/// sudo did not run the command (password refused, the user may not use
-/// sudo) or the command failed; `stderr` is what they said.
+/// How a `sudo` run ended.
 #[cfg(not(target_os = "windows"))]
-fn sudo_failed(stderr: &[u8]) -> anyhow::Error {
-    let said = String::from_utf8_lossy(stderr);
-    let said = said.trim();
-    let message = crate::config::localization::t("admin_sudo_failed");
+struct SudoExit {
+    success: bool,
+    /// Its standard error, when it ran quietly.
+    said: String,
+}
+
+/// sudo did not run the helper (no password typed, the prompt timed out
+/// or was cancelled, a wrong password, a user who may not use sudo):
+/// nothing was done. `said` is what sudo said, if anything.
+#[cfg(not(target_os = "windows"))]
+fn sudo_denied(said: &str) -> anyhow::Error {
+    let message = crate::config::localization::t("admin_sudo_denied");
     if said.is_empty() {
         anyhow::anyhow!(message)
     } else {
@@ -284,15 +294,8 @@ pub(crate) fn run_helper_with_sudo(
         temp_file.as_os_str(),
     ];
     let message = crate::config::localization::t("admin_sudo_requesting");
-    let ran = sudo.run(&message, &args, prompt);
-    // The helper's own message says best what went wrong; without one,
-    // sudo's does (it did not run the helper).
-    if let Err(e) = &ran
-        && (needs_admin_password(e) || !temp_file.with_extension("res").exists())
-    {
-        return ran;
-    }
-    read_helper_result(temp_file)
+    let exit = sudo.run(&message, &args, prompt)?;
+    HelperOutcome::read(temp_file, exit.success)?.into_result(|| sudo_denied(&exit.said))
 }
 
 /// At most `limit` bytes of the file `path`, read as root by the elevated
@@ -378,10 +381,11 @@ fn run_helper_process(exe: &Path, temp_file: &Path) -> Result<()> {
     .status()
     .context("Failed to run elevated helper via PowerShell")?;
 
-    if !status.success() {
-        anyhow::bail!("Failed to acquire Administrator privileges (UAC prompt declined or failed)")
-    }
-    read_helper_result(temp_file)
+    HelperOutcome::read(temp_file, status.success())?.into_result(|| {
+        anyhow::anyhow!(
+            "Failed to acquire Administrator privileges (UAC prompt declined or failed)"
+        )
+    })
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -389,19 +393,65 @@ fn run_helper_process(exe: &Path, temp_file: &Path) -> Result<()> {
     run_helper_with_sudo(&Sudo::system(), exe, temp_file, true)
 }
 
-/// Reads (and removes) the `.res` file the elevated helper writes next to
-/// its operations file: `OK` on success, otherwise the error message.
-fn read_helper_result(temp_file: &Path) -> Result<()> {
-    let res_file = temp_file.with_extension("res");
-    if !res_file.exists() {
-        anyhow::bail!("Elevated helper terminated without writing result status")
+/// How the elevated helper's run ended, from the files it writes next to
+/// its operations file: `.started` as soon as it runs, `.res` at the end
+/// (`OK`, or the error). sudo (and UAC) report a refusal and a failed
+/// operation alike, so these files are what tells them apart.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum HelperOutcome {
+    /// Every operation was done.
+    Done,
+    /// The helper ran and an operation failed: its message.
+    Failed(String),
+    /// The helper started but left no result (killed, crashed): the
+    /// operations may be partly done.
+    NoResult,
+    /// The helper never ran: administrator rights were not granted (no
+    /// password typed, the prompt timed out or was cancelled, a wrong
+    /// password), so nothing was done.
+    NotAuthorized,
+}
+
+impl HelperOutcome {
+    /// The outcome from the helper's `result` (the `.res` file, if any),
+    /// whether it `started`, and whether sudo (or UAC) reported success.
+    pub(crate) fn classify(result: Option<String>, started: bool, ran_ok: bool) -> Self {
+        match result {
+            Some(result) if result == "OK" => Self::Done,
+            Some(error) => Self::Failed(error),
+            None if started || ran_ok => Self::NoResult,
+            None => Self::NotAuthorized,
+        }
     }
-    let res_content = std::fs::read_to_string(&res_file)?;
-    let _ = std::fs::remove_file(&res_file);
-    if res_content == "OK" {
-        Ok(())
-    } else {
-        anyhow::bail!("Elevated helper error: {}", res_content)
+
+    /// Reads (and removes) the helper's files next to `temp_file`;
+    /// `ran_ok` is whether sudo (or UAC) reported success.
+    fn read(temp_file: &Path, ran_ok: bool) -> std::io::Result<Self> {
+        let started_file = temp_file.with_extension("started");
+        let started = started_file.exists();
+        let _ = std::fs::remove_file(&started_file);
+        let res_file = temp_file.with_extension("res");
+        let result = match std::fs::read_to_string(&res_file) {
+            Ok(result) => {
+                let _ = std::fs::remove_file(&res_file);
+                Some(result)
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
+        Ok(Self::classify(result, started, ran_ok))
+    }
+
+    /// `Ok` when done; otherwise the error to show, `denied` when the
+    /// rights were not granted.
+    fn into_result(self, denied: impl FnOnce() -> anyhow::Error) -> Result<()> {
+        use crate::config::localization::t;
+        match self {
+            Self::Done => Ok(()),
+            Self::Failed(error) => Err(anyhow::anyhow!("{} {error}", t("admin_op_failed"))),
+            Self::NoResult => Err(anyhow::anyhow!(t("admin_helper_no_result"))),
+            Self::NotAuthorized => Err(denied()),
+        }
     }
 }
 
@@ -504,6 +554,45 @@ mod tests {
         assert_eq!(status.code(), Some(0));
     }
 
+    /// QD-06: what the helper left behind tells a refusal (nothing done)
+    /// from a failed operation, though sudo exits with 1 for both.
+    #[test]
+    fn the_helpers_files_tell_a_refusal_from_a_failure() {
+        use HelperOutcome::*;
+        let ok = || Some("OK".to_string());
+        assert_eq!(HelperOutcome::classify(ok(), true, true), Done);
+        // A helper that reported OK, whatever sudo's exit status.
+        assert_eq!(HelperOutcome::classify(ok(), true, false), Done);
+        let failed = HelperOutcome::classify(Some("disk on fire".into()), true, false);
+        assert_eq!(failed, Failed("disk on fire".into()));
+        // The prompt timed out, was cancelled or the password was wrong:
+        // sudo failed and the helper never started.
+        assert_eq!(HelperOutcome::classify(None, false, false), NotAuthorized);
+        // Started but killed before reporting: maybe partly done.
+        assert_eq!(HelperOutcome::classify(None, true, false), NoResult);
+        assert_eq!(HelperOutcome::classify(None, false, true), NoResult);
+    }
+
+    /// Each outcome has its own message: a refusal says nothing was done,
+    /// a failure says it ran as administrator and gives the reason.
+    #[test]
+    fn each_outcome_says_what_happened() {
+        use crate::config::localization::t;
+        let denied = || anyhow::anyhow!("denied");
+        assert!(HelperOutcome::Done.into_result(denied).is_ok());
+        let err = HelperOutcome::NotAuthorized
+            .into_result(denied)
+            .unwrap_err();
+        assert_eq!(err.to_string(), "denied");
+        let err = HelperOutcome::Failed("disk on fire".into())
+            .into_result(denied)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(err, format!("{} disk on fire", t("admin_op_failed")));
+        let err = HelperOutcome::NoResult.into_result(denied).unwrap_err();
+        assert_eq!(err.to_string(), t("admin_helper_no_result"));
+    }
+
     #[test]
     fn test_operation_serialization() {
         let ops = vec![
@@ -593,6 +682,48 @@ mod tests {
             let err =
                 run_helper_with_sudo(&sudo, &helper, &ops_file(dir.path()), true).unwrap_err();
             assert!(format!("{err:#}").contains("disk on fire"), "{err:#}");
+        }
+
+        /// QD-06: sudo that does not run the helper (here the cached
+        /// credentials expired before it ran) says nothing was done, with
+        /// what sudo said; not that the operation failed.
+        #[test]
+        fn a_refused_sudo_says_nothing_was_done() {
+            let dir = tempfile::tempdir().unwrap();
+            let sudo = fake::script(
+                dir.path(),
+                "sudo",
+                "[ \"$2\" = true ] && exit 0\n\
+                 echo 'sudo: a password is required' >&2; exit 1",
+            );
+            let helper = fake::helper(dir.path(), "touch \"$DIR/ran\"");
+            let sudo = Sudo {
+                program: sudo.as_os_str(),
+            };
+            let err = run_helper_with_sudo(&sudo, &helper, &ops_file(dir.path()), true)
+                .unwrap_err()
+                .to_string();
+            assert!(!dir.path().join("ran").exists());
+            assert_eq!(
+                err,
+                format!("{} sudo: a password is required", t("admin_sudo_denied"))
+            );
+        }
+
+        /// A helper that ran and failed is reported as such, even when it
+        /// left only its start mark.
+        #[test]
+        fn a_helper_that_ran_is_not_a_refusal() {
+            let dir = tempfile::tempdir().unwrap();
+            let sudo = fake::sudo(dir.path(), true);
+            let helper = fake::script(dir.path(), "pairee", ": > \"${2%.json}.started\"; exit 1");
+            let sudo = Sudo {
+                program: sudo.as_os_str(),
+            };
+            let ops = ops_file(dir.path());
+            let err = run_helper_with_sudo(&sudo, &helper, &ops, true).unwrap_err();
+            assert_eq!(err.to_string(), t("admin_helper_no_result"));
+            assert!(!ops.with_extension("started").exists(), "cleaned up");
         }
 
         /// The viewer's read goes through `sudo -n` and returns what the
