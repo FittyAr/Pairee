@@ -94,3 +94,31 @@ fn test_embedded_translations() {
     load_language("English");
     assert_eq!(t("unknown_missing_key_xyz"), "unknown_missing_key_xyz");
 }
+
+#[test]
+fn list_and_menu_box_titles_are_padded_like_other_dialog_titles() {
+    // A box title is drawn right after the corner: without the spaces it
+    // sticks to it ("┌Actions") instead of reading "┌ Actions ─".
+    let keys = [
+        "popup_actions",
+        "popup_archive_commands",
+        "popup_folder_shortcuts",
+        "popup_hotlist",
+        "popup_select_drive",
+        "popup_sort_modes",
+        "popup_user_menu",
+    ];
+    for (name, text) in [
+        ("en.toml", include_str!("../../../lang/en.toml")),
+        ("es.toml", include_str!("../../../lang/es.toml")),
+    ] {
+        let file: LanguageFile = toml::from_str(text).unwrap();
+        for key in keys {
+            let title = &file.translations[key];
+            assert!(
+                title.starts_with(' ') && title.ends_with(' '),
+                "{name}: {key} = {title:?}"
+            );
+        }
+    }
+}
