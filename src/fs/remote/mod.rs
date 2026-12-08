@@ -123,12 +123,13 @@ fn without_password(url: &str) -> String {
     }
 }
 
-/// What the remote backends support: everything but local tools and the
-/// Attributes dialog.
+/// What the remote backends support: everything but local tools, the
+/// Attributes dialog and symbolic links.
 const REMOTE: Capabilities = Capabilities {
     attributes: false,
     local_tools: false,
     run_commands: false,
+    links: false,
     ..Capabilities::FULL
 };
 

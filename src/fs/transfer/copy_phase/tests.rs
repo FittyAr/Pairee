@@ -57,7 +57,8 @@ async fn run_with(
         src_fs: endpoints.src.as_ref(),
         dst_fs: endpoints.dst.as_ref(),
         same_fs: true,
-        dst_links: false,
+        // As a remote job decides it.
+        dst_links: endpoints.src.capabilities().links && endpoints.dst.capabilities().links,
     };
     let scan = scan(&request, &ctl).unwrap();
     let request = CopyRequest {
@@ -138,6 +139,57 @@ async fn stream_moves_remove_sources_after_copying() {
         std::fs::read(dst.join("tree").join("sub").join("f.txt")).unwrap(),
         b"f"
     );
+}
+
+/// A source tree with a link to a folder, one to a file and a broken one
+/// (relative targets), and a plain file.
+#[cfg(unix)]
+fn linked_tree(root: &Path) {
+    use std::os::unix::fs::symlink;
+    std::fs::create_dir_all(root.join("folder")).unwrap();
+    std::fs::write(root.join("folder").join("in.txt"), b"in").unwrap();
+    std::fs::write(root.join("file.txt"), b"file").unwrap();
+    symlink("folder", root.join("to_folder")).unwrap();
+    symlink("file.txt", root.join("to_file")).unwrap();
+    symlink("missing", root.join("broken")).unwrap();
+}
+
+/// QB-01: copies through the adapters (as between the local disk and
+/// SFTP) recreate links as links with the same target text, broken ones
+/// too, and a move removes the source links; nothing is skipped.
+#[cfg(unix)]
+#[tokio::test]
+async fn stream_copies_and_moves_recreate_links() {
+    for operation in [TransferOperation::Copy, TransferOperation::Move] {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("tree");
+        linked_tree(&src);
+        let dst = dir.path().join("out");
+        std::fs::create_dir(&dst).unwrap();
+        let results = run_stream(
+            operation,
+            std::slice::from_ref(&src),
+            &dst,
+            TransferOptions::default(),
+        )
+        .await;
+        assert!(results.skipped_files.is_empty(), "{results:?}");
+        assert!(results.failed_files.is_empty(), "{results:?}");
+        assert_eq!(results.completed_files.len(), 5, "{operation:?}");
+        let out = dst.join("tree");
+        for (name, target) in [
+            ("to_folder", "folder"),
+            ("to_file", "file.txt"),
+            ("broken", "missing"),
+        ] {
+            let link = out.join(name);
+            assert!(link.is_symlink(), "{name} {operation:?}");
+            assert_eq!(std::fs::read_link(&link).unwrap(), Path::new(target));
+            assert!(!part_path(&link).exists());
+        }
+        assert_eq!(std::fs::read(out.join("to_file")).unwrap(), b"file");
+        assert_eq!(src.exists(), operation == TransferOperation::Copy);
+    }
 }
 
 /// A local folder seen through an adapter that records how the part file
@@ -297,6 +349,74 @@ async fn sftp_server_copies_resume_part_files_both_ways() {
         results.failed_files
     );
     assert_eq!(std::fs::read(back.join("big.bin")).unwrap(), data);
+}
+
+/// QB-01: links go both ways between the local disk and a real SSH
+/// server as links, with the same target text (opt-in, see
+/// `fs::ssh::server_tests`); a move from the server removes its links.
+#[cfg(all(unix, pairee_sftp_test))]
+#[tokio::test(flavor = "multi_thread")]
+async fn sftp_server_copies_and_moves_links_both_ways() {
+    use crate::fs::ssh::server_tests::ServerFolder;
+    let folder = ServerFolder::new();
+    assert!(folder.vfs.capabilities().links, "an OpenSSH test server");
+    let local = tempfile::tempdir().unwrap();
+    let src = local.path().join("tree");
+    linked_tree(&src);
+    let links = [
+        ("to_folder", "folder"),
+        ("to_file", "file.txt"),
+        ("broken", "missing"),
+    ];
+
+    let up = Endpoints {
+        dst: Arc::clone(&folder.vfs),
+        same_fs: false,
+        ..stream_endpoints()
+    };
+    let results = run_with(
+        up,
+        TransferOperation::Copy,
+        std::slice::from_ref(&src),
+        &folder.path,
+        TransferOptions::default(),
+    )
+    .await;
+    assert!(results.skipped_files.is_empty(), "{results:?}");
+    assert!(results.failed_files.is_empty(), "{results:?}");
+    let remote = folder.path.join("tree");
+    for (name, target) in links {
+        let link = remote.join(name);
+        assert!(folder.vfs.stat(&link).unwrap().is_symlink, "{name}");
+        assert_eq!(folder.vfs.read_link(&link).unwrap(), Path::new(target));
+    }
+    let listed = folder.vfs.list(&remote).unwrap();
+    let broken = listed.iter().find(|e| e.name == "broken").unwrap();
+    assert!(broken.broken_link);
+    assert!(listed.iter().any(|e| e.name == "to_folder" && e.is_dir));
+
+    let back = local.path().join("back");
+    std::fs::create_dir(&back).unwrap();
+    let down = Endpoints {
+        src: Arc::clone(&folder.vfs),
+        same_fs: false,
+        ..stream_endpoints()
+    };
+    let results = run_with(
+        down,
+        TransferOperation::Move,
+        std::slice::from_ref(&remote),
+        &back,
+        TransferOptions::default(),
+    )
+    .await;
+    assert!(results.skipped_files.is_empty(), "{results:?}");
+    assert!(results.failed_files.is_empty(), "{results:?}");
+    for (name, target) in links {
+        let link = back.join("tree").join(name);
+        assert_eq!(std::fs::read_link(&link).unwrap(), Path::new(target));
+    }
+    assert!(!folder.vfs.exists(&remote), "moved away");
 }
 
 /// A destination whose lookup fails for another reason than "not found"

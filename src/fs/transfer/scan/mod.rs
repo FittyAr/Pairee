@@ -29,6 +29,7 @@ use super::worker::is_destination_parent_dir;
 use crate::config::localization::t;
 use crate::fs::vfs::{Vfs, VfsEntry};
 use crate::fs::walk::{LinkPolicy, WalkEntry, WalkError, WalkOptions, Walker};
+use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
@@ -67,6 +68,10 @@ pub struct ScanOutcome {
     /// Entries left out on purpose, with the reason.
     pub skipped: Vec<SkippedFile>,
     pub total_bytes: u64,
+    /// Sources of `mappings` that are links to recreate as links at the
+    /// destination ([`ScanRequest::dst_links`]; local copies tell them
+    /// apart on disk, copies through the adapters by this list).
+    pub links: HashSet<PathBuf>,
 }
 
 /// Each of `sources` with the path it goes to: inside `destination` when
@@ -190,6 +195,7 @@ impl Scanner<'_> {
         self.out.skipped.push(SkippedFile {
             src: src.to_path_buf(),
             reason,
+            unasked: true,
         });
     }
 
@@ -255,7 +261,11 @@ impl Scanner<'_> {
 
     /// A link transferred without following it.
     fn kept_link(&mut self, link: VfsEntry, dst: PathBuf) {
-        if self.is_delete() || self.req.dst_links {
+        if self.is_delete() {
+            return self.push(link.path, dst, 0);
+        }
+        if self.req.dst_links {
+            self.out.links.insert(link.path.clone());
             return self.push(link.path, dst, 0);
         }
         // Links cannot be made there: copy what a file link points to.

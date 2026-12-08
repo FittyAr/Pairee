@@ -10,7 +10,9 @@
 //!
 //! Retries, progress, bandwidth limit, pause and cancel are the same for
 //! every endpoint. What stays local-only is what only a local disk has:
-//! recreating links, Direct I/O, sparse output, reflinks and the trash.
+//! Direct I/O, sparse output, reflinks and the trash. Links are recreated
+//! as links locally and, through the adapters that make them, between the
+//! local disk and SFTP ([`transfer_link`]).
 
 use super::super::control::JobControl;
 use super::super::hash::hash_reader;
@@ -74,13 +76,62 @@ fn copy_link(src: &Path, dst: &Path, options: &TransferOptions) -> TransferOutco
             outcome.success = true;
             outcome.replaced = replaced;
         }
-        Err(e) => {
-            outcome.denied = e.kind() == io::ErrorKind::PermissionDenied;
-            outcome.kind = Some(e.kind());
-            outcome.last_error = t("transfer_link_failed").replacen("{}", &e.to_string(), 1);
-        }
+        Err(e) => link_failed(&mut outcome, &e),
     }
     outcome
+}
+
+/// A link recreated as a link through the adapters (between the local disk
+/// and SFTP, or two SFTP servers): `Err` only when the job is cancelled.
+pub async fn transfer_link(
+    fs: &Endpoints,
+    src: &Path,
+    dst: &Path,
+) -> anyhow::Result<TransferOutcome> {
+    let (fs, src, dst) = (fs.clone(), src.to_path_buf(), dst.to_path_buf());
+    let made = tokio::task::spawn_blocking(move || recreate_vfs_link(&fs, &src, &dst))
+        .await
+        .map_err(|e| anyhow!("copy task join error: {e}"))?;
+    let mut outcome = TransferOutcome::default();
+    match made {
+        Ok(replaced) => {
+            outcome.success = true;
+            outcome.replaced = replaced;
+        }
+        Err(e) => link_failed(&mut outcome, &e),
+    }
+    Ok(outcome)
+}
+
+/// Makes the link `dst` with the target text of the link `src`, under the
+/// temporary name first and then moved over `dst`, as a local link copy
+/// ([`recreate_link`]): a failure leaves the destination as it was, and a
+/// folder there is never replaced.
+fn recreate_vfs_link(fs: &Endpoints, src: &Path, dst: &Path) -> io::Result<Replaced> {
+    let target = fs.src.read_link(src)?;
+    let part = part_path(dst);
+    let _ = fs.dst.remove_file(&part);
+    fs.dst.symlink(&target, &part)?;
+    // `stat` does not follow a link: a link to a folder is replaced.
+    let replaced = match fs.dst.stat(dst) {
+        Ok(entry) if entry.is_dir => {
+            let _ = fs.dst.remove_file(&part);
+            return Err(folder_in_the_way(dst));
+        }
+        Ok(_) => Replaced::Overwritten,
+        Err(_) => Replaced::Nothing,
+    };
+    fs.dst.replace(&part, dst).inspect_err(|_| {
+        let _ = fs.dst.remove_file(&part);
+    })?;
+    Ok(replaced)
+}
+
+/// Records the error of a link that could not be made.
+fn link_failed(outcome: &mut TransferOutcome, e: &io::Error) {
+    outcome.denied = e.kind() == io::ErrorKind::PermissionDenied;
+    outcome.kind = Some(e.kind());
+    outcome.last_error = t("transfer_link_failed").replacen("{}", &e.to_string(), 1);
 }
 
 /// Runs blocking filesystem work off the async threads.

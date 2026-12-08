@@ -115,8 +115,7 @@ fn apply_job_event(job: &mut TransferJob, log: &OperationLog, event: &TransferEv
         }),
         TransferEvent::JobCompleted { job_id, results } => {
             job.results = results.clone();
-            job.log_lines
-                .push(format!("[{}] Job completed successfully", job_id));
+            job.log_lines.push(completion_line(job_id, results));
         }
         TransferEvent::Warning { message, .. } => {
             job.log_lines.push(format!("⚠ {message}"));
@@ -129,6 +128,19 @@ fn apply_job_event(job: &mut TransferJob, log: &OperationLog, event: &TransferEv
         // streamed to the terminal screen, not the job log.
         _ => {}
     }
+}
+
+/// The last log line of a completed job: a success only when nothing was
+/// skipped or failed.
+fn completion_line(job_id: &uuid::Uuid, results: &TransferResults) -> String {
+    let (skipped, failed) = (results.skipped_files.len(), results.failed_files.len());
+    if skipped == 0 && failed == 0 {
+        return format!("[{job_id}] Job completed successfully");
+    }
+    format!(
+        "[{job_id}] Job completed: {} done, {skipped} skipped, {failed} failed",
+        results.completed_files.len()
+    )
 }
 
 /// Per-file events. Returns `false` for events that are not about one file.
@@ -177,12 +189,18 @@ fn apply_file_event(job: &mut TransferJob, log: &OperationLog, event: &TransferE
                 error.error
             ));
         }
-        TransferEvent::FileSkipped { file, reason, .. } => {
+        TransferEvent::FileSkipped {
+            file,
+            reason,
+            unasked,
+            ..
+        } => {
             progress(job, |p| p.files_skipped += 1);
             if let Some(results) = live_results(job) {
                 results.skipped_files.push(SkippedFile {
                     src: file.clone(),
                     reason: reason.clone(),
+                    unasked: *unasked,
                 });
             }
             job.log_lines
@@ -249,6 +267,7 @@ mod tests {
                 job_id,
                 file: PathBuf::from("b"),
                 reason: "r".into(),
+                unasked: false,
             },
         );
         assert_eq!(job.log_lines[1], "[1] Deleting: a");
@@ -302,5 +321,38 @@ mod tests {
         );
         let listed: Vec<_> = job.results.completed_files.iter().map(|f| &f.src).collect();
         assert_eq!(listed, [&PathBuf::from("a"), &PathBuf::from("b")]);
+        assert!(
+            job.log_lines
+                .last()
+                .unwrap()
+                .ends_with("Job completed successfully")
+        );
+    }
+
+    /// QB-01: a job that skipped or failed entries is not logged as a
+    /// success.
+    #[test]
+    fn a_job_with_skips_is_not_logged_as_a_success() {
+        let mut job = TransferJob::new(
+            TransferOperation::Copy,
+            vec![],
+            PathBuf::new(),
+            Default::default(),
+        );
+        let job_id = job.id;
+        let results = TransferResults {
+            completed_files: vec![done("a")],
+            skipped_files: vec![SkippedFile {
+                src: PathBuf::from("link"),
+                reason: "r".into(),
+                unasked: true,
+            }],
+            ..Default::default()
+        };
+        apply_event(&mut job, &TransferEvent::JobCompleted { job_id, results });
+        assert_eq!(
+            job.log_lines.last().unwrap(),
+            &format!("[{job_id}] Job completed: 1 done, 1 skipped, 0 failed")
+        );
     }
 }

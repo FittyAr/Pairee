@@ -1304,6 +1304,7 @@ transfer_already_in_place = "{} is already there (moved onto itself): nothing to
 transfer_halted = "Stopped on error: {}"
 transfer_files_failed = "{} files could not be transferred. First: {}: {}"
 transfer_job_cancelled = "Job cancelled by user"
+transfer_items_left_out = "{} items were left out. First: {}: {}"
 transfer_link_broken_skipped = "Broken link skipped: {}"
 transfer_link_dir_skipped = "Link to a folder skipped (links cannot be created there): {}"
 transfer_link_failed = "Error creating link: {}"

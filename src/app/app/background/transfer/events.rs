@@ -70,7 +70,13 @@ pub fn handle_transfer_event(
                     );
                 }
                 Some(popup) => show_failure(state, popup),
-                None => {}
+                // Nothing failed, but the job left out what the user did
+                // not ask to skip: it is not a plain success.
+                None => {
+                    if let Some(notice) = left_out_notice(&results) {
+                        state.dialogs.replace(PopupType::warning(notice));
+                    }
+                }
             }
             let Some(transfer) = state.transfer.as_mut() else {
                 return;
@@ -115,6 +121,20 @@ pub fn handle_transfer_event(
     }
 }
 
+/// The warning shown when a job ends having left out entries the user did
+/// not ask to skip (links that cannot be made at the destination...): how
+/// many, the first one and why. `None` when there are none.
+fn left_out_notice(results: &TransferResults) -> Option<String> {
+    let mut unasked = results.skipped_files.iter().filter(|s| s.unasked);
+    let first = unasked.next()?;
+    Some(
+        t("transfer_items_left_out")
+            .replacen("{}", &(unasked.count() + 1).to_string(), 1)
+            .replacen("{}", &first.src.to_string_lossy(), 1)
+            .replacen("{}", &first.reason, 1),
+    )
+}
+
 /// Shows why a job failed, once (a failure can be reported twice).
 fn show_failure(state: &mut AppState, popup: PopupType) {
     let shown = match &popup {
@@ -156,5 +176,68 @@ fn save_report(
                 report_path.to_string_lossy()
             ));
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::state::popup::WarningMessage;
+    use crate::config::AppConfig;
+    use crate::fs::transfer::job::{SkippedFile, TransferJob, TransferOperation};
+    use std::path::PathBuf;
+
+    fn skipped(name: &str, unasked: bool) -> SkippedFile {
+        SkippedFile {
+            src: PathBuf::from(name),
+            reason: format!("why {name}"),
+            unasked,
+        }
+    }
+
+    /// QB-01: a job that left out what the user did not ask to skip ends
+    /// with a warning naming how many and the first; skips the user chose
+    /// (a conflict answer) end without one.
+    #[tokio::test]
+    async fn a_job_that_left_entries_out_says_so() {
+        let mut state = AppState::new(".".into(), ".".into());
+        let context = AppContext::new(AppConfig::default());
+        crate::app::transfer_submit::ensure_transfer_ui(&mut state);
+        let job = TransferJob::new(
+            TransferOperation::Copy,
+            Vec::new(),
+            Default::default(),
+            Default::default(),
+        );
+        let job_id = job.id;
+        state.transfer.as_mut().unwrap().engine.queue.enqueue(job);
+        let complete = |state: &mut AppState, skipped_files| {
+            let results = TransferResults {
+                skipped_files,
+                ..Default::default()
+            };
+            let event = TransferEvent::JobCompleted { job_id, results };
+            handle_transfer_event(event, state, &context, &mut EventEffects::default());
+        };
+
+        complete(&mut state, vec![skipped("asked", false)]);
+        assert!(state.dialogs.top().is_none());
+
+        complete(
+            &mut state,
+            vec![
+                skipped("asked", false),
+                skipped("link", true),
+                skipped("other", true),
+            ],
+        );
+        let want = t("transfer_items_left_out")
+            .replacen("{}", "2", 1)
+            .replacen("{}", "link", 1)
+            .replacen("{}", "why link", 1);
+        match state.dialogs.top() {
+            Some(PopupType::Warning(WarningMessage(text))) => assert_eq!(text, &want),
+            other => panic!("warning expected, got {other:?}"),
+        }
     }
 }

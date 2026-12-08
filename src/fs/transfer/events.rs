@@ -50,6 +50,8 @@ pub enum TransferEvent {
         job_id: Uuid,
         file: PathBuf,
         reason: String,
+        /// See [`SkippedFile::unasked`](super::job::SkippedFile::unasked).
+        unasked: bool,
     },
     /// Something the user should know about the job that is not about one
     /// file (low disk space): logged, never counted.

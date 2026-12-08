@@ -78,6 +78,7 @@ pub async fn run_copy_phase(
         refused,
         skipped,
         total_bytes,
+        links,
     } = request.scan;
     let endpoints = request.endpoints;
     let mut job = CopyJob::new(
@@ -88,6 +89,7 @@ pub async fn run_copy_phase(
         results,
         total_bytes,
     );
+    job.links = links;
     job.prepare(&dst_dirs, refused, skipped)?;
     for (index, mapping) in mappings.into_iter().enumerate() {
         job.file(index, mapping).await?;

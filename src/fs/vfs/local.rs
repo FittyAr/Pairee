@@ -9,7 +9,7 @@ use crate::fs::remove::remove_entry;
 use crate::fs::text::{ByteStore, FileStore};
 use std::fs;
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -74,6 +74,30 @@ fn hard_link_id(meta: &fs::Metadata) -> Option<(u64, u64)> {
 #[cfg(not(unix))]
 fn hard_link_id(_meta: &fs::Metadata) -> Option<(u64, u64)> {
     None
+}
+
+#[cfg(unix)]
+fn make_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+/// A folder link when the target (relative to the link's folder) is a
+/// folder now, a file link otherwise (a broken link included).
+#[cfg(windows)]
+fn make_symlink(target: &Path, link: &Path) -> io::Result<()> {
+    let resolved = link
+        .parent()
+        .map_or_else(|| target.to_path_buf(), |dir| dir.join(target));
+    if resolved.is_dir() {
+        std::os::windows::fs::symlink_dir(target, link)
+    } else {
+        std::os::windows::fs::symlink_file(target, link)
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn make_symlink(_target: &Path, _link: &Path) -> io::Result<()> {
+    Err(super::unsupported())
 }
 
 impl Vfs for LocalVfs {
@@ -194,6 +218,14 @@ impl Vfs for LocalVfs {
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         fs::rename(from, to)
+    }
+
+    fn read_link(&self, path: &Path) -> io::Result<PathBuf> {
+        fs::read_link(path)
+    }
+
+    fn symlink(&self, target: &Path, link: &Path) -> io::Result<()> {
+        make_symlink(target, link)
     }
 
     fn attributes(&self, path: &Path) -> io::Result<FileAttrs> {

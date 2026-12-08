@@ -94,6 +94,7 @@ impl JobControl {
             SkippedFile {
                 src: src.to_path_buf(),
                 reason: crate::config::localization::t("transfer_skipped_by_user"),
+                unasked: false,
             },
         );
         true
@@ -105,6 +106,7 @@ impl JobControl {
             job_id: self.job_id,
             file: skipped.src.clone(),
             reason: skipped.reason.clone(),
+            unasked: skipped.unasked,
         });
         results.skipped_files.push(skipped);
     }

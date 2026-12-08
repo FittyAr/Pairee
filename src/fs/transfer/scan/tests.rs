@@ -113,8 +113,9 @@ fn a_delete_never_follows_links() {
     );
 }
 
-/// Where links cannot be recreated (SFTP), a link to a folder is skipped
-/// with a warning instead of failing the whole job.
+/// Where links cannot be recreated (FTP, WebDAV, S3), a link to a folder
+/// is skipped with a warning, reported as not asked for, instead of
+/// failing the whole job.
 #[test]
 fn folder_links_are_skipped_where_links_cannot_be_made() {
     let dir = tempfile::tempdir().unwrap();
@@ -133,6 +134,31 @@ fn folder_links_are_skipped_where_links_cannot_be_made() {
     assert_eq!(out.mappings.len(), 2);
     assert_eq!(out.skipped.len(), 1);
     assert!(out.skipped[0].src.ends_with("link"));
+    assert!(out.skipped[0].unasked);
+    assert!(out.links.is_empty());
+}
+
+/// QB-01: where links can be recreated, a link to a folder is listed as a
+/// link to recreate (not skipped, not walked).
+#[test]
+fn folder_links_are_kept_where_links_can_be_made() {
+    let dir = tempfile::tempdir().unwrap();
+    tree(dir.path());
+    let outside = dir.path().join("outside");
+    std::fs::create_dir(&outside).unwrap();
+    let link = dir.path().join("a").join("link");
+    if !symlink_dir(&outside, &link) {
+        return;
+    }
+    let out = run(
+        &[(dir.path().join("a"), dir.path().join("b"))],
+        TransferOperation::Copy,
+        &TransferOptions::default(),
+        true,
+    );
+    assert_eq!(out.mappings.len(), 3);
+    assert!(out.skipped.is_empty());
+    assert_eq!(out.links, HashSet::from([link]));
 }
 
 #[test]

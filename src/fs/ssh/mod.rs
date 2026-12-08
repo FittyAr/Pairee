@@ -74,6 +74,18 @@ pub struct SharedSshClient {
     /// What it takes to open the session again after the server dropped it.
     login: Arc<SavedLogin>,
     use_state: Arc<UseState>,
+    /// The server takes SFTP `symlink` in the argument order libssh2 sends
+    /// ([`takes_libssh2_symlink_order`]): links can be created on it.
+    makes_links: bool,
+}
+
+/// Whether the server that sent `banner` reads SFTP `symlink` requests
+/// as libssh2 writes them (target, then link). OpenSSH's `sftp-server`
+/// does (it swapped the two fields of the draft, and libssh2 follows it);
+/// other servers may follow the draft and would create the link at the
+/// target's path, so links are only created on OpenSSH.
+fn takes_libssh2_symlink_order(banner: &str) -> bool {
+    banner.contains("OpenSSH")
 }
 
 /// How a client is being used, readable without its lock.
@@ -297,6 +309,7 @@ impl SharedSshClient {
         let sftp = session
             .sftp()
             .map_err(|e| anyhow::anyhow!("{}: {}", t("error_ssh_init_sftp"), e.message()))?;
+        let makes_links = session.banner().is_some_and(takes_libssh2_symlink_order);
         let mut saved = SavedLogin {
             password: login
                 .password
@@ -318,6 +331,7 @@ impl SharedSshClient {
             }),
             login: Arc::new(saved),
             use_state: Arc::default(),
+            makes_links,
         };
         client.use_state.open.store(true, Ordering::Relaxed);
         client.touch();

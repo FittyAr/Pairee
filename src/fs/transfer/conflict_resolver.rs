@@ -147,6 +147,7 @@ impl ConflictResolver<'_> {
         let skipped = SkippedFile {
             src: src.to_path_buf(),
             reason: crate::config::localization::t(key),
+            unasked: false,
         };
         self.ctl.file_skipped(results, skipped);
         ConflictAction::Skip

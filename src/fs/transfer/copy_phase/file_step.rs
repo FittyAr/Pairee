@@ -33,6 +33,9 @@ pub(super) struct CopyJob<'a> {
     /// Destination folders this job created (dated by
     /// [`Self::date_folders`]; folders that were there keep their times).
     new_dirs: HashSet<PathBuf>,
+    /// Sources recreated as links through the adapters
+    /// ([`super::super::scan::ScanOutcome::links`]).
+    pub links: HashSet<PathBuf>,
     copied: Arc<AtomicU64>,
     _speed: SpeedReporter,
 }
@@ -62,6 +65,7 @@ impl<'a> CopyJob<'a> {
             },
             results,
             new_dirs: HashSet::new(),
+            links: HashSet::new(),
             _speed: SpeedReporter::spawn(ctl, Arc::clone(&copied), total_bytes),
             copied,
         }
@@ -129,7 +133,13 @@ impl<'a> CopyJob<'a> {
         };
         self.ctl.file_started(&src, index);
         let start = Instant::now();
-        let transfer = self.transfer(&src, &dst).await?;
+        // Local copies recreate links themselves (`transfer_file`).
+        let link = !self.fs.local && self.links.contains(&src);
+        let transfer = if link {
+            file_copy::transfer_link(self.fs, &src, &dst).await?
+        } else {
+            self.transfer(&src, &dst).await?
+        };
         if !transfer.success {
             let at_destination = self.destination_failed(&src, &transfer);
             return self.fail(FailedFile {
@@ -138,7 +148,11 @@ impl<'a> CopyJob<'a> {
                 ..failure(&src, &dst, transfer.last_error, transfer.retries)
             });
         }
-        self.copy_metadata(&src, &dst);
+        // An adapter's times and permissions would land on the link's
+        // target, not on the link.
+        if !link {
+            self.copy_metadata(&src, &dst);
+        }
         if self.operation == TransferOperation::Move
             && let Err(e) = self.fs.src.remove_file(&src)
         {
@@ -212,6 +226,7 @@ impl<'a> CopyJob<'a> {
             let skipped = SkippedFile {
                 src: src.to_path_buf(),
                 reason,
+                unasked: false,
             };
             self.ctl.file_skipped(&mut self.results, skipped);
             return Ok(None);

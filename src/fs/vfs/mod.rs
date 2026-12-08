@@ -54,6 +54,9 @@ pub struct Capabilities {
     /// The command line can run commands in the panel's folder: locally
     /// ([`Self::local_tools`]) or on the server ([`Vfs::spawn_terminal`]).
     pub run_commands: bool,
+    /// Read and create symbolic links ([`Vfs::read_link`],
+    /// [`Vfs::symlink`]), so a copy can recreate a link as a link.
+    pub links: bool,
 }
 
 impl Capabilities {
@@ -66,6 +69,7 @@ impl Capabilities {
         attributes: false,
         local_tools: false,
         run_commands: false,
+        links: false,
     };
 
     /// Everything (the local filesystem).
@@ -77,6 +81,7 @@ impl Capabilities {
         attributes: true,
         local_tools: true,
         run_commands: true,
+        links: true,
     };
 
     pub fn allows(self, capability: Capability) -> bool {
@@ -286,6 +291,18 @@ pub trait Vfs: Send + Sync + std::fmt::Debug {
     }
 
     fn rename(&self, _from: &Path, _to: &Path) -> io::Result<()> {
+        Err(unsupported())
+    }
+
+    /// The target text of the symbolic link `path`, as stored (a relative
+    /// target stays relative). Adapters with [`Capabilities::links`].
+    fn read_link(&self, _path: &Path) -> io::Result<PathBuf> {
+        Err(unsupported())
+    }
+
+    /// Creates the symbolic link `link` with the target text `target`.
+    /// Adapters with [`Capabilities::links`].
+    fn symlink(&self, _target: &Path, _link: &Path) -> io::Result<()> {
         Err(unsupported())
     }
 

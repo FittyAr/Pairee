@@ -2,9 +2,11 @@
 //! local [`Vfs`] adapters, so remote transfers get what local ones have —
 //! conflict resolution, retries, verification, times and permissions,
 //! atomic writes (`.pairee-part` + rename) and moves that only delete a
-//! source once its copy is complete. Links to folders in a remote source
-//! are skipped with a warning (or walked when following links) instead of
-//! aborting the job.
+//! source once its copy is complete. Links are recreated as links (same
+//! target text) when both ends can read and make them (local disk, SFTP);
+//! elsewhere a link to a file is copied as the file, and links to folders
+//! and broken links are skipped with a warning (or walked when following
+//! links) instead of aborting the job.
 
 use super::super::super::job::{RemoteEndpoints, TransferOperation, TransferResults};
 use super::fast_remote_rename;
@@ -96,7 +98,7 @@ async fn scan_blocking(
             src_fs: fs.src.as_ref(),
             dst_fs: fs.dst.as_ref(),
             same_fs: fs.same_fs,
-            dst_links: false,
+            dst_links: fs.src.capabilities().links && fs.dst.capabilities().links,
         };
         let out = scan(&request, &ctl)?;
         out.announce(&ctl, 0);

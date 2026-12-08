@@ -10,7 +10,7 @@ use crate::fs::file_id::FileIdentity;
 use crate::fs::list::ListOptions;
 use crate::fs::vfs::{Capabilities, Vfs, VfsEntry, is_plain_name, panel_listing};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// An SFTP error as an I/O error whose kind callers can test (a missing
@@ -166,6 +166,7 @@ impl Vfs for SharedSshClient {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             local_tools: false,
+            links: self.makes_links,
             ..Capabilities::FULL
         }
     }
@@ -286,6 +287,20 @@ impl Vfs for SharedSshClient {
 
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         self.with_sftp(|sftp| sftp.rename(from, to, None))
+    }
+
+    fn read_link(&self, path: &Path) -> io::Result<PathBuf> {
+        self.with_sftp(|sftp| sftp.readlink(path))
+    }
+
+    /// SFTP `symlink`, on servers known to read its arguments in the order
+    /// libssh2 sends them (the target text first, see
+    /// `takes_libssh2_symlink_order`); unsupported elsewhere.
+    fn symlink(&self, target: &Path, link: &Path) -> io::Result<()> {
+        if !self.makes_links {
+            return Err(crate::fs::vfs::unsupported());
+        }
+        self.with_sftp(|sftp| sftp.symlink(target, link))
     }
 
     /// A terminal on the server (see [`super::pty`]).

@@ -52,21 +52,23 @@ impl ArchiveReport {
 
     /// The entry `rel` was not written: something already exists there.
     pub fn skipped(&mut self, rel: &Path) {
-        self.skipped_because(rel, "archive_entry_skipped_exists");
+        self.skipped_because(rel, "archive_entry_skipped_exists", false);
     }
 
     /// The entry `rel` is of a kind that is never extracted (hard links,
     /// devices, symlinks where they cannot be made).
     pub fn unsupported(&mut self, rel: &Path) {
-        self.skipped_because(rel, "archive_entry_skipped_unsupported");
+        self.skipped_because(rel, "archive_entry_skipped_unsupported", true);
     }
 
-    /// The entry `rel` was not written, for the reason under `key`.
-    fn skipped_because(&mut self, rel: &Path, key: &str) {
+    /// The entry `rel` was not written, for the reason under `key`
+    /// (`unasked`: see [`SkippedFile::unasked`]).
+    fn skipped_because(&mut self, rel: &Path, key: &str, unasked: bool) {
         self.announce(0);
         let skipped = SkippedFile {
             src: rel.to_path_buf(),
             reason: t(key),
+            unasked,
         };
         self.ctl.file_skipped(&mut self.results, skipped);
     }

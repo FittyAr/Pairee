@@ -383,6 +383,11 @@ impl FailedFile {
 pub struct SkippedFile {
     pub src: PathBuf,
     pub reason: String,
+    /// Left out without the user asking (a link that cannot be made at the
+    /// destination, an archive entry of a kind that is never extracted),
+    /// as opposed to a skip the user chose (Skip, a conflict answer): the
+    /// end of the job says so on screen.
+    pub unasked: bool,
 }
 
 #[cfg(test)]
