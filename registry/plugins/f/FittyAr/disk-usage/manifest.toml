@@ -53,5 +53,5 @@ commands = ["du"]
 "icon.png" = "c636f1883b728253b382777b0bd3ae60f241d991c1c587b03250a8c219fe447b"
 "lang/en.toml" = "d7e6e55d25acfc51cd45a9a939de2ccf0566e8af549a8006a601a369e5c690c5"
 "lang/es.toml" = "6d9ff592fc505cf5e226488f27bc2dc59edc8f8d007b9ea0c50015b8f78ff641"
-"main.lua" = "456d9a8c5efb0dcc3e5315dccd8dc77acf79ed1527143e9d57c41ca4bfd9e7b3"
+"main.lua" = "402b7dd462860974f6e9a1e3b3d8a33f331041fd66126e9282ebc96de5392dc1"
 "screenshots/report.png" = "20b543a75fb26c249cfa6c00daed6dd6a8d0ed376931a8d24e494b4684057e27"

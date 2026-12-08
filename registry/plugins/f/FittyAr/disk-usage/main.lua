@@ -152,6 +152,22 @@ local function human_bytes(n)
     return string.format(i == 1 and "%d %s" or "%.1f %s", n, units[i])
 end
 
+-- `path` relative to the scanned folder `cwd` (the summary already names
+-- it), so the Path column fits the Quick View. Paths outside it are kept.
+local function relative_to(path, cwd)
+    local root = cwd:gsub("[/\\]+$", "")
+    if path:sub(1, #root) == root then
+        local rest = path:sub(#root + 1)
+        if rest:match("^[/\\]") then
+            rest = rest:gsub("^[/\\]+", "")
+            if rest ~= "" then
+                return rest
+            end
+        end
+    end
+    return path
+end
+
 -- The report widget: a summary paragraph above the table of the largest
 -- entries. `grand_total` is the folder's size (the sum of the entries when
 -- the scan does not give it).
@@ -171,7 +187,7 @@ local function render_report(entries, cwd, settings, grand_total)
     for i = 1, math.min(top_n, #entries) do
         local e = entries[i]
         local pct = grand_total > 0 and (e.bytes / grand_total * 100) or 0
-        rows[#rows + 1] = { string.format("%s (%.0f%%)", human_bytes(e.bytes), pct), e.path }
+        rows[#rows + 1] = { string.format("%s (%.0f%%)", human_bytes(e.bytes), pct), relative_to(e.path, cwd) }
     end
 
     local summary = ui.Paragraph(pairee.t("messages.summary", {
