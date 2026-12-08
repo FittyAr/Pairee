@@ -16,4 +16,4 @@ pub use ops::{
 pub use registry::{cached_index, fetch_index};
 pub use report::Report;
 pub use trust::RegistryTrust;
-pub use types::{PinnedPlugin, RegistryIndex, RegistryPlugin};
+pub use types::{PinnedPlugin, RegistryIndex};

@@ -167,44 +167,91 @@ fn published_manifest(
     Ok(toml::to_string_pretty(&table)?)
 }
 
-/// Adds or replaces the plugin entry of `registry/index.toml`.
+/// Adds or replaces the plugin entry of `registry/index.toml`. Only that
+/// entry changes: the header keys (`schema_version`, `generated_at`), the
+/// other entries, their order and formatting stay byte for byte, so the
+/// pull request shows just this plugin.
 fn update_index(index_path: &Path, manifest: &PluginManifest) -> anyhow::Result<()> {
-    use crate::plugin::updater::{RegistryIndex, RegistryPlugin};
-    let empty = || RegistryIndex {
-        plugins: HashMap::new(),
-    };
-    let mut index_data = if index_path.exists() {
-        // An unreadable index is an error: an empty one would drop every
-        // other plugin from the registry in the next commit.
-        let content = std::fs::read_to_string(index_path)?;
-        toml::from_str::<RegistryIndex>(&content).map_err(|e| {
-            anyhow::anyhow!(
-                "{}",
-                t("plugin_dev_err_bad_index")
-                    .replacen("{}", &index_path.display().to_string(), 1)
-                    .replacen("{}", &e.to_string(), 1)
-            )
-        })?
+    let content = if index_path.exists() {
+        std::fs::read_to_string(index_path)?
     } else {
         std::fs::create_dir_all(index_path.parent().unwrap())?;
-        empty()
+        String::new()
     };
-
-    let reg_plugin = RegistryPlugin {
-        name: manifest.name.clone(),
-        version: manifest.version.clone(),
-        description: manifest.description.clone(),
-        author: manifest.author.clone(),
-        languages: manifest.languages.clone(),
-        // The manifest does not declare the hook events a plugin handles;
-        // its `[keybindings]` actions are not hooks.
-        hooks: None,
-        min_pairee: manifest.min_pairee.clone(),
-    };
-    index_data.plugins.insert(manifest.name.clone(), reg_plugin);
-
-    std::fs::write(index_path, toml::to_string_pretty(&index_data)?)?;
+    // An unreadable index is an error: an empty one would drop every
+    // other plugin from the registry in the next commit.
+    let text = index_with_entry(&content, manifest).map_err(|e| {
+        anyhow::anyhow!(
+            "{}",
+            t("plugin_dev_err_bad_index")
+                .replacen("{}", &index_path.display().to_string(), 1)
+                .replacen("{}", &e, 1)
+        )
+    })?;
+    std::fs::write(index_path, text)?;
     Ok(())
+}
+
+/// `index` (the text of `registry/index.toml`, empty for a new one) with
+/// the `[plugins.<name>]` entry of `manifest` added at the end or replaced
+/// where it is. The error is why the index cannot be read.
+fn index_with_entry(index: &str, manifest: &PluginManifest) -> Result<String, String> {
+    use toml_edit::{Array, DocumentMut, Item, Table, value};
+    if !index.trim().is_empty() {
+        toml::from_str::<crate::plugin::updater::RegistryIndex>(index)
+            .map_err(|e| e.to_string())?;
+    }
+    let mut doc: DocumentMut = index
+        .parse()
+        .map_err(|e: toml_edit::TomlError| e.to_string())?;
+    let plugins = doc
+        .entry("plugins")
+        .or_insert_with(|| {
+            let mut table = Table::new();
+            table.set_implicit(true);
+            Item::Table(table)
+        })
+        .as_table_mut()
+        .ok_or_else(|| "`plugins` is not a table".to_string())?;
+
+    let mut entry = Table::new();
+    entry.insert("name", value(&manifest.name));
+    entry.insert("version", value(&manifest.version));
+    if let Some(description) = &manifest.description {
+        entry.insert("description", value(description));
+    }
+    if let Some(author) = &manifest.author {
+        entry.insert("author", value(author));
+    }
+    if let Some(languages) = &manifest.languages {
+        entry.insert("languages", value(languages.iter().collect::<Array>()));
+    }
+    // The manifest does not declare the hook events a plugin handles; its
+    // `[keybindings]` actions are not hooks, so no `hooks` key is written.
+    if let Some(min_pairee) = &manifest.min_pairee {
+        entry.insert("min_pairee", value(min_pairee));
+    }
+    match plugins.get(&manifest.name).and_then(Item::as_table) {
+        // Same place in the file, same spacing before its header.
+        Some(old) => {
+            entry.set_position(old.position());
+            *entry.decor_mut() = old.decor().clone();
+        }
+        // After everything else, one blank line before its header.
+        None => {
+            entry.set_position(Some(isize::MAX));
+            if !index.trim().is_empty() {
+                entry.decor_mut().set_prefix("\n");
+            }
+        }
+    }
+    let plugins = doc["plugins"].as_table_mut().expect("checked above");
+    plugins.insert(&manifest.name, Item::Table(entry));
+    let mut text = doc.to_string();
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    Ok(text)
 }
 
 #[cfg(test)]
@@ -314,5 +361,92 @@ version = \"1.0.0\"
             crate::plugin::developer_tool::registry_plugin_dir(temp, &manifest).unwrap(),
             temp.join("registry").join("plugins/b/Bob/demo")
         );
+    }
+
+    /// The registry's index as published: header keys, an empty
+    /// `[plugins]` table, inline arrays, entries in name order.
+    const PUBLISHED_INDEX: &str = "schema_version = \"1\"
+generated_at = \"2026-10-15T00:32:52Z\"
+
+[plugins]
+
+[plugins.archive-inspect]
+name = \"archive-inspect\"
+version = \"1.1.0\"
+description = \"Preview archives.\"
+author = \"FittyAr\"
+languages = [\"en\", \"es\"]
+min_pairee = \"0.11.0\"
+
+[plugins.disk-usage]
+name = \"disk-usage\"
+version = \"1.2.0\"
+description = \"Disk usage.\"
+author = \"FittyAr\"
+languages = [\"en\", \"es\"]
+min_pairee = \"0.11.0\"
+
+[plugins.recent-files]
+name = \"recent-files\"
+version = \"1.1.0\"
+author = \"FittyAr\"
+min_pairee = \"0.11.0\"
+";
+
+    fn manifest(name: &str, version: &str) -> PluginManifest {
+        PluginManifest::parse(&format!(
+            "name = \"{name}\"\nversion = \"{version}\"\ndescription = \"Checksums.\"\n\
+             author = \"FittyAr\"\nlanguages = [\"en\", \"es\"]\nmin_pairee = \"0.14.0\"\n"
+        ))
+        .unwrap()
+    }
+
+    /// A new plugin adds only its entry, at the end: the rest of the file
+    /// (header keys, order, formatting) is kept byte for byte, and packaging
+    /// again gives the same file.
+    #[test]
+    fn a_new_entry_is_appended_and_nothing_else_changes() {
+        let text = index_with_entry(PUBLISHED_INDEX, &manifest("hash-check", "1.0.0")).unwrap();
+        let added = text
+            .strip_prefix(PUBLISHED_INDEX)
+            .expect("the old text is kept");
+        assert_eq!(
+            added,
+            "\n[plugins.hash-check]\nname = \"hash-check\"\nversion = \"1.0.0\"\n\
+             description = \"Checksums.\"\nauthor = \"FittyAr\"\n\
+             languages = [\"en\", \"es\"]\nmin_pairee = \"0.14.0\"\n"
+        );
+        let again = index_with_entry(&text, &manifest("hash-check", "1.0.0")).unwrap();
+        assert_eq!(again, text, "stable from one run to the next");
+        let index: crate::plugin::updater::RegistryIndex = toml::from_str(&text).unwrap();
+        assert_eq!(index.plugins.len(), 4);
+    }
+
+    /// A new version of a listed plugin changes only its own lines, where
+    /// they are.
+    #[test]
+    fn an_existing_entry_is_updated_in_place() {
+        let mut updated = manifest("disk-usage", "1.2.1");
+        updated.description = Some("Disk usage.".into());
+        updated.min_pairee = Some("0.11.0".into());
+        let text = index_with_entry(PUBLISHED_INDEX, &updated).unwrap();
+        assert_eq!(
+            text,
+            PUBLISHED_INDEX.replace(
+                "name = \"disk-usage\"\nversion = \"1.2.0\"",
+                "name = \"disk-usage\"\nversion = \"1.2.1\""
+            )
+        );
+    }
+
+    #[test]
+    fn a_missing_index_gets_the_plugins_table() {
+        let dir = tempfile::tempdir().unwrap();
+        let index_path = dir.path().join("registry").join("index.toml");
+        update_index(&index_path, &manifest("demo", "1.0.0")).unwrap();
+        let text = std::fs::read_to_string(&index_path).unwrap();
+        assert!(text.starts_with("[plugins.demo]\n"), "{text}");
+        let index: crate::plugin::updater::RegistryIndex = toml::from_str(&text).unwrap();
+        assert_eq!(index.plugins["demo"].version, "1.0.0");
     }
 }

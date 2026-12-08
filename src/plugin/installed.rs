@@ -95,7 +95,8 @@ pub fn installed_rows(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plugin::updater::{PinnedPlugin, RegistryPlugin};
+    use crate::plugin::updater::PinnedPlugin;
+    use crate::plugin::updater::types::RegistryPlugin;
 
     #[test]
     fn builds_rows_with_trust_and_updates() {
