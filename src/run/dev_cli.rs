@@ -22,6 +22,14 @@ pub async fn developer_command(cmd: &str, rest: &[String]) -> Result<()> {
         "lint" => {
             let path = std::env::current_dir()?;
             println!("{}", developer_tool::lint_with_progress(&path, None)?);
+            // A name or author packaging would refuse is an error: the
+            // command fails, so a script or CI job stops there.
+            let content = std::fs::read_to_string(path.join("manifest.toml"))?;
+            let manifest = crate::plugin::loader::PluginManifest::parse(&content)?;
+            let errors = developer_tool::identifier_errors(&manifest).len();
+            if errors > 0 {
+                anyhow::bail!(t("plugin_dev_lint_failed").replace("{}", &errors.to_string()));
+            }
         }
         "package" => {
             let path = std::env::current_dir()?;

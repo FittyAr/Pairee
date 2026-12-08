@@ -949,6 +949,7 @@ plugin_dev_lint_ok = "\n✓ ¡Verificación completada con éxito! No se encontr
 plugin_dev_lint_start = "Verificando el plugin '{}'...\n\n"
 plugin_dev_lint_warn_key = "  [Aviso] Tecla {}\n"
 plugin_dev_lint_warn_total = "\nVerificación completada con {} advertencia(s)/error(es)."
+plugin_dev_lint_failed = "El plugin no se puede empaquetar: {} error(es)."
 plugin_dev_lint_warn_unsafe = "  [Advertencia] Se detectó una llamada a método potencialmente insegura: '{}'\n"
 plugin_dev_local_staged = "¡Cambios preparados y confirmados localmente!"
 plugin_dev_local_sync_ok = "¡Plugins locales sincronizados con éxito! Reinicie Pairee o recargue los plugins para aplicar."
