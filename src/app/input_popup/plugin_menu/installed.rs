@@ -1,4 +1,3 @@
-use super::reload_installed_plugins;
 use super::toast::{Toast, spawn_with_toast};
 use crate::app::context::AppContext;
 use crate::app::list_nav::{ListKey, ListKeys, list_key};
@@ -15,7 +14,7 @@ pub(super) fn registry_trust(context: &AppContext) -> crate::plugin::updater::Re
 
 /// Reads the rows again, keeping the update badges of the index shown.
 fn refresh(context: &AppContext, menu: &mut PluginMenuState) {
-    menu.installed = reload_installed_plugins(context, menu.index.as_ref());
+    super::refresh_installed(context, menu);
 }
 
 /// Flips trust or enabled for the plugin under the cursor (saved and
@@ -51,7 +50,6 @@ pub fn uninstall(state: &mut AppState, context: &mut AppContext, name: &str) {
     }
     if let Some(menu) = state.dialogs.top_mut_as::<PluginMenuState>() {
         refresh(context, menu);
-        menu.cursor_idx = menu.cursor_idx.min(menu.installed.len().saturating_sub(1));
     }
 }
 

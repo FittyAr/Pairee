@@ -24,6 +24,21 @@ pub fn reload_installed_plugins(
     )
 }
 
+/// Reads the Installed rows again (keeping the update badges of the index
+/// shown). On the Installed tab the cursor stays on the plugin it was on,
+/// or on the same row when that plugin is gone; on the other tabs the
+/// cursor belongs to their own list and is left alone.
+pub fn refresh_installed(context: &AppContext, menu: &mut PluginMenuState) {
+    let selected = menu.installed.get(menu.cursor_idx).map(|p| p.name.clone());
+    menu.installed = reload_installed_plugins(context, menu.index.as_ref());
+    if menu.active_tab == 0 {
+        let last = menu.installed.len().saturating_sub(1);
+        menu.cursor_idx = selected
+            .and_then(|name| menu.installed.iter().position(|p| p.name == name))
+            .unwrap_or(menu.cursor_idx.min(last));
+    }
+}
+
 pub fn handle(
     state: &mut AppState,
     key: KeyEvent,
@@ -69,6 +84,10 @@ pub fn handle(
         menu.editing_query = menu.active_tab == 1;
         if menu.active_tab == 1 {
             registry::load_for_search(menu, context);
+        }
+        // Back on Installed, show what was installed meanwhile.
+        if menu.active_tab == 0 {
+            menu.installed = reload_installed_plugins(context, menu.index.as_ref());
         }
         menu.dev_results = String::new();
         menu.dev_wizard_step = 0;

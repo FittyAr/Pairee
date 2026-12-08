@@ -61,7 +61,13 @@ where
     E: Display + Send + 'static,
 {
     tokio::spawn(async move {
-        match job.await {
+        let result = job.await;
+        // Even a failed job may have changed what is installed: the open
+        // Plugin Manager reads its Installed rows again.
+        let _ = crate::plugin::PluginManager::get_sender()
+            .send(PluginRequest::InstalledChanged)
+            .await;
+        match result {
             Ok(done) => {
                 let names = done.trust_reset();
                 if !names.is_empty() {

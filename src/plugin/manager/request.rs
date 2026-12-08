@@ -99,6 +99,9 @@ pub enum PluginRequest {
     TrustReset {
         names: Vec<String>,
     },
+    /// An install or update started from the Plugin Manager finished (or
+    /// failed): the installed plugins on disk may have changed.
+    InstalledChanged,
     /// The registry index the Plugin Manager asked for (when its Search tab
     /// opened or on a refresh), or why it could not be fetched.
     RegistryIndexLoaded {

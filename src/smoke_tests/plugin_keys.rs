@@ -449,3 +449,67 @@ fn leaving_search_typing_keeps_the_selected_plugin() {
     assert_eq!(menu.registry.len(), 3);
     assert_eq!(menu.registry[menu.cursor_idx].0, "hash-check");
 }
+
+/// A plugin installed from Search shows in Installed while the manager
+/// stays open: the finished job makes the manager read its rows again, also
+/// under the notification that reports it, and so does going back to the
+/// Installed tab.
+#[test]
+fn installed_plugins_refresh_after_an_install() {
+    use crate::app::state::popup::{InfoMessage, PluginMenuState};
+    use crate::plugin::manager::{PluginRequest, apply_request};
+    use crate::plugin::updater::types::PinnedPlugin;
+    use crate::plugin::updater::{read_lockfile, write_lockfile};
+    let install = |name: &str| {
+        let mut lock = read_lockfile();
+        lock.plugins.insert(
+            name.into(),
+            PinnedPlugin {
+                version: "1.0.0".into(),
+                pinned: false,
+                files: Default::default(),
+                local: false,
+            },
+        );
+        write_lockfile(&lock).expect("lockfile");
+        std::fs::create_dir_all(crate::config::paths::get_installed_plugin_dir(name))
+            .expect("plugin dir");
+    };
+    let names = |h: &Harness| -> Vec<String> {
+        let menu = h
+            .state
+            .dialogs
+            .iter()
+            .find_map(|p| match p {
+                crate::app::state::PopupType::PluginMenu(menu) => Some(menu),
+                _ => None,
+            })
+            .expect("manager");
+        menu.installed.iter().map(|p| p.name.clone()).collect()
+    };
+    let mut h = Harness::new();
+    h.state.dialogs.replace(PluginMenuState {
+        active_tab: 1,
+        ..Default::default()
+    });
+    assert!(names(&h).is_empty());
+
+    // The job wrote the plugin, then its notice opened over the manager.
+    install("disk-usage");
+    h.state.dialogs.push(InfoMessage("installed".into()));
+    apply_request(&mut h.state, &h.ctx, PluginRequest::InstalledChanged);
+    h.send(Event::Tick);
+    assert_eq!(names(&h), ["disk-usage"]);
+
+    // Installed some other way meanwhile: Tab back to Installed shows it.
+    h.keys("Esc");
+    install("hash-check");
+    h.keys("Tab");
+    let menu = h
+        .state
+        .dialogs
+        .top_as::<PluginMenuState>()
+        .expect("manager");
+    assert_eq!(menu.active_tab, 0);
+    assert_eq!(names(&h).len(), 2);
+}

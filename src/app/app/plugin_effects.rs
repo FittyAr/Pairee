@@ -26,10 +26,13 @@ pub async fn apply(
 }
 
 /// Drops from the running settings the trust an install reset on disk (so
-/// a later save cannot bring it back) and refreshes the Plugin Manager.
+/// a later save cannot bring it back) and, after that or a finished
+/// install or update, refreshes the Plugin Manager (also under the
+/// notification that reports the job).
 pub fn forget_reset_trust(state: &mut AppState, context: &mut AppContext) {
     let names = std::mem::take(&mut state.plugins.trust_resets);
-    if names.is_empty() {
+    let changed = std::mem::take(&mut state.plugins.installed_changed);
+    if names.is_empty() && !changed {
         return;
     }
     for name in &names {
@@ -37,10 +40,7 @@ pub fn forget_reset_trust(state: &mut AppState, context: &mut AppContext) {
     }
     for popup in state.dialogs.iter_mut() {
         if let crate::app::state::PopupType::PluginMenu(menu) = popup {
-            menu.installed = crate::app::input_popup::plugin_menu::reload_installed_plugins(
-                context,
-                menu.index.as_ref(),
-            );
+            crate::app::input_popup::plugin_menu::refresh_installed(context, menu);
         }
     }
     state.mark_ui_dirty();

@@ -25,6 +25,9 @@ pub struct PluginHostState {
     /// Plugins whose saved trust an install reset; the main loop drops it
     /// from the running settings.
     pub trust_resets: Vec<String>,
+    /// An install or update from the Plugin Manager finished: the open
+    /// manager reads its Installed rows again.
+    pub installed_changed: bool,
 }
 
 impl PluginHostState {
