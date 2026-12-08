@@ -244,7 +244,7 @@ If the repository is not available (e.g. installed as a standalone binary), file
 | **Init** | Create a new plugin from the template |
 | **Lint** | Check all dev plugins for manifest validity and unsafe Lua calls |
 | **Package** | Scan files, generate SHA-256 hashes, and output registry entry |
-| **Submit** | Validate, fork the Pairee repo, and prepare a Pull Request |
+| **Submit** | Package and commit the plugin, then open a Pull Request against `plugin-registry` from a new `plugin/<name>-<version>` branch: in `FittyAr/Pairee` if your account may push there, otherwise in your fork (made automatically). It never pushes to `plugin-registry`, `master` or `main`. Without a GitHub token it prints the commands to do it by hand |
 
 > **Tip:** Edit the template for future plugins by checking out the `plugin-template` branch, modifying files, and committing. New plugins created after that point will use your updated boilerplate.
 

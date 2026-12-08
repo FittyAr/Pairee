@@ -244,7 +244,7 @@ Si el repositorio no está disponible (ej. instalado como binario independiente)
 | **Init** | Crear un nuevo complemento desde la plantilla |
 | **Lint** | Verificar todos los plugins en desarrollo buscando errores en el manifiesto y llamadas Lua no seguras |
 | **Package** | Escanear archivos, generar hashes SHA-256 y generar entrada de registro |
-| **Submit** | Validar, hacer fork del repo de Pairee y preparar una Pull Request |
+| **Submit** | Empaquetar el plugin, hacer el commit y abrir una Pull Request contra `plugin-registry` desde una rama nueva `plugin/<nombre>-<versión>`: en `FittyAr/Pairee` si tu cuenta tiene permiso de escritura, si no en tu fork (creado automáticamente). Nunca sube a `plugin-registry`, `master` ni `main`. Sin token de GitHub muestra los comandos para hacerlo a mano |
 
 > **Consejo:** Editá la plantilla para futuros complementos haciendo checkout de la rama `plugin-template`, modificando los archivos y realizando un commit. Los nuevos complementos creados a partir de ese momento usarán tu código base actualizado.
 
