@@ -11,7 +11,8 @@
 --     `[permissions] commands` for Secure Mode), a native
 --     `pairee.fs.read_dir` walk on Windows.
 --   * Composing widgets (`ui.Layout`, `ui.Paragraph`, `ui.Table`) and
---     showing them with `pairee.preview_widget`.
+--     showing them in the Quick View: at once with `pairee.preview_widget`
+--     when it is open, and from `peek` when it is opened afterwards.
 --   * Localised text via `pairee.t()` and settings via `pairee.settings`.
 --
 -- Requires `trusted = true` (the plugin spawns `du` on POSIX).
@@ -34,11 +35,13 @@ local function is_hidden_name(path)
     return base_name(path):sub(1, 1) == "."
 end
 
--- POSIX: `du -k -d <depth> [extra args] <cwd>`.
+-- POSIX: `du -a -k -d <depth> [extra args] <cwd>`.
 local function du_command(cwd, settings)
     local depth = tonumber(settings.depth) or 2
     -- `-d` is accepted by both GNU and BSD/macOS du (`--max-depth` is GNU-only).
-    local args = { "-k", "-d", tostring(depth) }
+    -- `-a` lists files too: without it a folder holding only files had
+    -- nothing to report.
+    local args = { "-a", "-k", "-d", tostring(depth) }
     for token in (settings.extra_args or ""):gmatch("%S+") do
         args[#args + 1] = token
     end
@@ -46,19 +49,26 @@ local function du_command(cwd, settings)
     return "du", args
 end
 
--- Parse the "<kbytes>\t<path>" lines of `du -k`, dropping the line of the
--- scanned folder itself (it would always be the largest entry).
+-- Parse the "<kbytes>\t<path>" lines of `du -k`. The line of the scanned
+-- folder itself is not an entry (it would always be the largest): it is
+-- the folder's total, returned second. Nested entries are also counted in
+-- their parents, so the entries cannot simply be added up.
 local function parse_du(stdout, cwd, include_hidden)
     local out = {}
+    local total
     local root = cwd:gsub("/+$", "")
     for line in stdout:gmatch("[^\n]+") do
         local size, path = line:match("^(%d+)%s+(.+)$")
-        if size and path:gsub("/+$", "") ~= root
-            and (include_hidden or not path:find("/%.[^/]")) then
-            out[#out + 1] = { path = path, bytes = (tonumber(size) or 0) * 1024 }
+        if size then
+            local bytes = (tonumber(size) or 0) * 1024
+            if path:gsub("/+$", "") == root then
+                total = bytes
+            elseif include_hidden or not path:find("/%.[^/]") then
+                out[#out + 1] = { path = path, bytes = bytes }
+            end
         end
     end
-    return out
+    return out, total
 end
 
 -- Windows: measure every top-level entry of `cwd` with a recursive walk
@@ -108,8 +118,8 @@ local function native_scan(cwd, include_hidden)
     return out
 end
 
--- POSIX scan through `du`. Returns the entries, or nil after telling the
--- user why it failed.
+-- POSIX scan through `du`. Returns the entries and the folder's total, or
+-- nil after telling the user why it failed.
 local function du_scan(cwd, settings)
     local cmd, args = du_command(cwd, settings)
     local ok, scan = pcall(pairee.fs.spawn, cmd, args)
@@ -143,14 +153,17 @@ local function human_bytes(n)
 end
 
 -- The report widget: a summary paragraph above the table of the largest
--- entries.
-local function render_report(entries, cwd, settings)
+-- entries. `grand_total` is the folder's size (the sum of the entries when
+-- the scan does not give it).
+local function render_report(entries, cwd, settings, grand_total)
     local ui = pairee.ui
     local top_n = tonumber(settings.top_n) or 20
 
-    local grand_total = 0
-    for _, e in ipairs(entries) do
-        grand_total = grand_total + e.bytes
+    if not grand_total then
+        grand_total = 0
+        for _, e in ipairs(entries) do
+            grand_total = grand_total + e.bytes
+        end
     end
     table.sort(entries, function(a, b) return a.bytes > b.bytes end)
 
@@ -178,6 +191,66 @@ local function render_report(entries, cwd, settings)
 end
 
 ---------------------------------------------------------------------------
+-- Showing the report in the Quick View
+---------------------------------------------------------------------------
+
+-- The Quick View previews an entry of the panel, never the panel's own
+-- folder: the first selected entry, else the one under the cursor. The
+-- report is attached to those entries; Pairee only shows a widget while
+-- the Quick View shows the file it was sent for.
+local MAX_WIDGET_TARGETS = 64
+
+-- The last report: { targets = { [path] = true }, entries, cwd, total }.
+-- It is kept until the Quick View shows another entry.
+local last_report = nil
+
+local function quick_view_targets()
+    local targets, order = {}, {}
+    local function add(file)
+        local path = file and tostring(file.url)
+        if path and path ~= "" and not targets[path] then
+            targets[path] = true
+            order[#order + 1] = path
+        end
+    end
+    for _, file in ipairs(pairee.cx.active.selected or {}) do
+        add(file)
+    end
+    add(pairee.cx.active.hovered)
+    return targets, order
+end
+
+-- Shows the report now if the Quick View is open (`preview_widget` is
+-- dropped otherwise), and keeps it for `peek` when it is opened later.
+local function show_report(entries, cwd, settings, total)
+    local targets, order = quick_view_targets()
+    last_report = { targets = targets, entries = entries, cwd = cwd, total = total }
+    local widget, shown = render_report(entries, cwd, settings, total)
+    for i = 1, math.min(#order, MAX_WIDGET_TARGETS) do
+        local ok, err = pairee.preview_widget({ file = order[i] }, widget)
+        if not ok then
+            pairee.log.warn("disk-usage: cannot show the report: " .. tostring(err))
+        end
+    end
+    return shown
+end
+
+-- Previewer: the report of the last scan while the Quick View shows the
+-- entry it was made for; any other entry drops it and gets its usual
+-- preview.
+function M:peek(job)
+    local report = last_report
+    if not report then
+        return nil
+    end
+    if report.targets[tostring(job.file.url)] then
+        return (render_report(report.entries, report.cwd, pairee.settings, report.total))
+    end
+    last_report = nil
+    return nil
+end
+
+---------------------------------------------------------------------------
 -- Command `report`
 ---------------------------------------------------------------------------
 
@@ -190,11 +263,11 @@ function M:entry(args)
     end
 
     local settings = pairee.settings
-    local entries
+    local entries, total
     if is_windows() then
         entries = native_scan(cwd, settings.include_hidden)
     else
-        entries = du_scan(cwd, settings)
+        entries, total = du_scan(cwd, settings)
     end
     if not entries then
         return
@@ -205,12 +278,7 @@ function M:entry(args)
         return
     end
 
-    -- Shown in the Quick View of the scanned folder.
-    local widget, shown = render_report(entries, cwd, settings)
-    local ok, err = pairee.preview_widget({ file = cwd }, widget)
-    if not ok then
-        pairee.log.warn("disk-usage: cannot show the report: " .. tostring(err))
-    end
+    local shown = show_report(entries, cwd, settings, total)
     pairee.app.notify(
         "disk-usage",
         pairee.t("messages.report_ready", { total = tostring(#entries), top = tostring(shown) }),
