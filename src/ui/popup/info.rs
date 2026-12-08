@@ -39,7 +39,10 @@ impl DialogView for FileAttributesDialog {
     fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
         let (theme, size) = (cx.theme, cx.area);
         let FileAttributesDialog {
-            attrs, mode_input, ..
+            attrs,
+            mode_input,
+            notice,
+            ..
         } = self;
         {
             let area = centered_rect_in(65, 45, size);
@@ -85,14 +88,39 @@ impl DialogView for FileAttributesDialog {
                 .replacen("{}", &modified_str, 1)
                 .replacen("{}", &created_str, 1)
                 .replacen("{}", mode_input, 1);
+            let mut lines: Vec<Line> = text.lines().map(Line::from).collect();
+            if let Some(notice) = notice {
+                show_notice(&mut lines, notice, theme.ui.error);
+            }
 
-            let paragraph = Paragraph::new(text)
+            let paragraph = Paragraph::new(lines)
                 .block(block)
                 .style(Style::default().fg(theme.popup_fg));
 
             f.render_widget(paragraph, area);
             register_readonly_row(area);
         }
+    }
+}
+
+/// The mode line: the line of the ninth (last) value of `info_attrs_text`.
+fn mode_line() -> Option<usize> {
+    const MODE_VALUE: usize = 9;
+    let mut seen = 0;
+    t("info_attrs_text").lines().position(|line| {
+        seen += line.matches("{}").count();
+        seen >= MODE_VALUE
+    })
+}
+
+/// Puts `notice` under the mode line, in the error color, over the blank
+/// line that follows it (inserted if there is none).
+fn show_notice(lines: &mut Vec<Line<'_>>, notice: &str, color: ratatui::style::Color) {
+    let at = mode_line().map_or(lines.len(), |line| (line + 1).min(lines.len()));
+    let line = Line::styled(format!(" {notice}"), Style::default().fg(color));
+    match lines.get_mut(at) {
+        Some(blank) if blank.width() == 0 => *blank = line,
+        _ => lines.insert(at, line),
     }
 }
 
@@ -114,5 +142,24 @@ fn register_readonly_row(area: Rect) {
                 crate::ui::popup::kit::mouse::key(crossterm::event::KeyCode::Char('r')),
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::style::Color;
+
+    /// QC-04: the notice goes right under the mode, where it is seen.
+    #[test]
+    fn the_notice_goes_under_the_mode() {
+        let text = t("info_attrs_text").replace("{}", "644");
+        let mut lines: Vec<Line> = text.lines().map(Line::from).collect();
+        let count = lines.len();
+        show_notice(&mut lines, "refused", Color::Red);
+        let mode = mode_line().expect("the text has a mode line");
+        assert!(lines[mode].to_string().contains("644"));
+        assert_eq!(lines[mode + 1].to_string(), " refused");
+        assert!(lines.len() <= count + 1);
     }
 }

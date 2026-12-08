@@ -92,9 +92,15 @@ pub struct TreeView {
 pub struct FileAttributesDialog {
     pub attrs: FileAttrsSnapshot,
     pub mode_input: String,
+    /// The mode as the dialog showed it when it opened: saving it unchanged
+    /// (or with the field empty) leaves the mode alone.
+    pub mode_was: String,
     /// The read-only flag when the dialog opened: saving changes the flag
     /// only when the user toggled it.
     pub readonly_was: bool,
+    /// Why the last key was refused (a digit that is not octal, a mode too
+    /// short to save), shown under the mode until the next key.
+    pub notice: Option<String>,
 }
 
 /// The transfer panel has the keys (it is painted by `ui::transfer`).

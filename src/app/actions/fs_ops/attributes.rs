@@ -36,20 +36,26 @@ pub fn handle(state: &mut AppState) -> bool {
 /// Opens the dialog for `read`, or shows why the attributes are unknown.
 fn show(state: &mut AppState, source: PanelSource, read: io::Result<FileAttrs>) {
     let popup = match read {
-        Ok(attrs) => PopupType::FileAttributesDialog(FileAttributesDialog {
-            mode_input: format!("{:o}", attrs.mode & 0o7777),
-            readonly_was: attrs.readonly,
-            attrs: FileAttrsSnapshot {
-                source,
-                path: attrs.path,
-                readonly: attrs.readonly,
-                size: attrs.size,
-                modified: attrs.modified,
-                created: attrs.created,
-                owner: attrs.owner,
-                nlinks: attrs.nlinks,
-            },
-        }),
+        Ok(attrs) => {
+            // At least three digits, so the mode shown can be saved as is.
+            let mode = format!("{:03o}", attrs.mode & 0o7777);
+            PopupType::FileAttributesDialog(FileAttributesDialog {
+                mode_input: mode.clone(),
+                mode_was: mode,
+                readonly_was: attrs.readonly,
+                notice: None,
+                attrs: FileAttrsSnapshot {
+                    source,
+                    path: attrs.path,
+                    readonly: attrs.readonly,
+                    size: attrs.size,
+                    modified: attrs.modified,
+                    created: attrs.created,
+                    owner: attrs.owner,
+                    nlinks: attrs.nlinks,
+                },
+            })
+        }
         Err(e) => PopupType::error(format!("{} {}", t("error_read_attrs_failed"), e)),
     };
     state.dialogs.replace(popup);
