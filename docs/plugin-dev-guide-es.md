@@ -710,7 +710,7 @@ Los comandos de CLI `pairee developer` de abajo funcionan con o sin esta opción
 ### 15.1 Comandos de Desarrollador en CLI
 Se ejecutan desde dentro de la carpeta del complemento (actúan sobre el directorio actual):
 * `pairee developer init <nombre>`: Crea un complemento nuevo a partir de la rama `plugin-template` (15.4); pide una descripción y un autor.
-* `pairee developer lint`: Comprueba que `manifest.toml` se pueda leer y defina `default_language`, que exista `main.lua`, avisa del uso de `os.execute`, `io.open`, `os.system`, `dofile` y `loadfile` en un complemento sin `requires_trust = true`, e informa las teclas sugeridas inválidas o en conflicto en cada preset.
+* `pairee developer lint`: Comprueba que `manifest.toml` se pueda leer y defina `default_language`, que exista `main.lua`, informa como error un `name` o `author` que el empaquetado rechazaría (solo letras, dígitos, `_` y `-`), avisa del uso de `os.execute`, `io.open`, `os.system`, `dofile` y `loadfile` en un complemento sin `requires_trust = true`, e informa las teclas sugeridas inválidas o en conflicto en cada preset.
 * `pairee developer package`: Ejecuta las comprobaciones de publicación (15.3) y empaqueta el complemento en un clon local de la rama `plugin-registry`:
   * **Genera Hashes:** Genera `sha256.sum` (SHA-256 de cada archivo) y la tabla `[files]` en la **copia del registro** del complemento; tu carpeta y tu `manifest.toml` nunca se modifican (una tabla `[files]` escrita por ti se reemplaza en la copia). (Nota: esto no crea un archivo comprimido; los complementos en el registro de Pairee se distribuyen como carpetas abiertas).
   * **Detección y Generación de Licencia:**

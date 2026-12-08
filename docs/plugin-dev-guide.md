@@ -701,7 +701,7 @@ The `pairee developer` CLI commands below work with or without it; the setting o
 ### 15.1 CLI Developer Commands
 Run them from inside the plugin folder (they act on the current directory):
 * `pairee developer init <name>`: Creates a new plugin from the `plugin-template` branch (15.4), asking for a description and an author.
-* `pairee developer lint`: Checks that `manifest.toml` parses and sets `default_language`, that `main.lua` exists, warns about `os.execute`, `io.open`, `os.system`, `dofile` and `loadfile` in a plugin that does not set `requires_trust = true`, and reports invalid or conflicting suggested keys per preset.
+* `pairee developer lint`: Checks that `manifest.toml` parses and sets `default_language`, that `main.lua` exists, reports as an error a `name` or `author` that packaging would refuse (only letters, digits, `_` and `-`), warns about `os.execute`, `io.open`, `os.system`, `dofile` and `loadfile` in a plugin that does not set `requires_trust = true`, and reports invalid or conflicting suggested keys per preset.
 * `pairee developer package`: Runs the publication checks (15.3) and packages the plugin into a local clone of the `plugin-registry` branch:
   * **Generates Hashes:** Generates `sha256.sum` (SHA-256 of every file) and the `[files]` table in the **registry copy** of the plugin; your own folder and `manifest.toml` are never modified (a `[files]` table you wrote yourself is replaced in the copy). (Note: this does not create a compressed archive; Pairee registry plugins are distributed as raw folders).
   * **License Detection & Generation:**

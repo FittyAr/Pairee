@@ -26,6 +26,18 @@ fn check_identifier(value: &str) -> anyhow::Result<()> {
     )
 }
 
+/// Why the name and the author (as the registry files it) of `manifest`
+/// cannot be packaged, one message each, or nothing when both are registry
+/// identifiers. Packaging refuses the first; lint reports them all.
+pub fn identifier_errors(manifest: &crate::plugin::loader::PluginManifest) -> Vec<String> {
+    let author = crate::plugin::updater::registry::registry_author(manifest.author.as_deref());
+    [manifest.name.as_str(), author]
+        .into_iter()
+        .filter_map(|value| check_identifier(value).err())
+        .map(|error| error.to_string())
+        .collect()
+}
+
 /// The local clone of the plugin registry used to package and submit.
 pub fn temp_registry_dir() -> std::path::PathBuf {
     crate::config::paths::get_cache_dir().join("temp_registry")
@@ -39,9 +51,10 @@ pub fn registry_plugin_dir(
     manifest: &crate::plugin::loader::PluginManifest,
 ) -> anyhow::Result<std::path::PathBuf> {
     use crate::plugin::updater::registry::{plugin_dir_path, registry_author};
+    if let Some(error) = identifier_errors(manifest).into_iter().next() {
+        anyhow::bail!(error);
+    }
     let author = registry_author(manifest.author.as_deref());
-    check_identifier(&manifest.name)?;
-    check_identifier(author)?;
     Ok(temp_dir
         .join("registry")
         .join(plugin_dir_path(author, &manifest.name)))

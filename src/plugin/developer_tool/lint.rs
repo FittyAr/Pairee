@@ -27,6 +27,12 @@ pub fn lint_with_progress(
     }
 
     let mut out = t("plugin_dev_lint_start").replace("{}", &manifest.name);
+    // Packaging refuses a name or author that is not a registry identifier.
+    let mut warnings = 0;
+    for error in super::identifier_errors(&manifest) {
+        out.push_str(&t("plugin_dev_lint_err_identifier").replace("{}", &error));
+        warnings += 1;
+    }
 
     progress_status(&progress, t("plugin_dev_progress_checking_lua"));
     let main_path = path.join("main.lua");
@@ -36,7 +42,6 @@ pub fn lint_with_progress(
     let lua_code = std::fs::read_to_string(&main_path)?;
 
     // Basic forbidden pattern linting
-    let mut warnings = 0;
     if !manifest.requires_trust.unwrap_or(false) {
         let forbidden = ["os.execute", "io.open", "os.system", "dofile", "loadfile"];
         for f in &forbidden {

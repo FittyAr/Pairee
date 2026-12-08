@@ -942,6 +942,7 @@ plugin_dev_installed_locally = "✓ Instalado '{}' localmente (se copiaron {} ar
 plugin_dev_lint_complete_for = "✓ Verificación de"
 plugin_dev_lint_complete_tail = "completada. Informe detallado arriba."
 plugin_dev_lint_err_default_lang = "Error: manifest.toml no contiene el parámetro requerido 'default_language' bajo la sección [plugin]."
+plugin_dev_lint_err_identifier = "  [Error] {}\n"
 plugin_dev_lint_err_lua = "  [Error] ¡main.lua no encontrado!\n"
 plugin_dev_lint_err_manifest = "  [Error] ¡manifest.toml no encontrado!\n"
 plugin_dev_lint_ok = "\n✓ ¡Verificación completada con éxito! No se encontraron problemas."

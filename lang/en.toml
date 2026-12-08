@@ -942,6 +942,7 @@ plugin_dev_installed_locally = "✓ Installed '{}' locally (copied {} file(s))\n
 plugin_dev_lint_complete_for = "✓ Lint of"
 plugin_dev_lint_complete_tail = "complete. Detailed report above."
 plugin_dev_lint_err_default_lang = "Error: manifest.toml is missing the required 'default_language' parameter under [plugin] section."
+plugin_dev_lint_err_identifier = "  [Error] {}\n"
 plugin_dev_lint_err_lua = "  [Error] main.lua not found!\n"
 plugin_dev_lint_err_manifest = "  [Error] manifest.toml not found!\n"
 plugin_dev_lint_ok = "\n✓ Lint completed successfully! No issues found."

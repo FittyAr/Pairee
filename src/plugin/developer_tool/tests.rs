@@ -183,6 +183,38 @@ fn lint_flags_unsafe_calls_of_untrusted_plugins_only() {
     assert!(report.contains(&t("plugin_dev_lint_ok")), "{report}");
 }
 
+/// QD-05: lint said "no issues" for an author packaging refuses.
+#[test]
+fn lint_reports_a_name_or_author_packaging_refuses() {
+    let identifier_error = |value: &str| {
+        t("plugin_dev_lint_err_identifier").replace(
+            "{}",
+            &t("plugin_dev_err_invalid_identifier").replace("{}", value),
+        )
+    };
+    let bad = plugin("default_language = \"en\"\nauthor = \"QA Tester\"\n");
+    std::fs::write(bad.path().join("main.lua"), "").unwrap();
+    let report = lint_with_progress(bad.path(), None).unwrap();
+    assert!(report.contains(&identifier_error("QA Tester")), "{report}");
+    assert!(!report.contains(&t("plugin_dev_lint_ok")), "{report}");
+    assert!(report.contains(&t("plugin_dev_lint_warn_total").replace("{}", "1")));
+    // The same check refuses it when packaging.
+    let manifest = crate::plugin::loader::PluginManifest::parse(
+        &std::fs::read_to_string(bad.path().join("manifest.toml")).unwrap(),
+    )
+    .unwrap();
+    let refused = registry_plugin_dir(bad.path(), &manifest).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        t("plugin_dev_err_invalid_identifier").replace("{}", "QA Tester")
+    );
+
+    let good = plugin("default_language = \"en\"\nauthor = \"QA_Tester-2\"\n");
+    std::fs::write(good.path().join("main.lua"), "").unwrap();
+    let report = lint_with_progress(good.path(), None).unwrap();
+    assert!(report.contains(&t("plugin_dev_lint_ok")), "{report}");
+}
+
 #[test]
 fn progress_goes_to_the_channel_and_nowhere_without_one() {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
