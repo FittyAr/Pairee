@@ -116,6 +116,14 @@ impl PanelState {
         }
     }
 
+    /// Untags `path`, wherever it is in the listing (or if it is no
+    /// longer listed).
+    pub fn unmark_path(&mut self, path: &std::path::Path) {
+        if self.selected_paths.remove(path) {
+            self.selection_order.retain(|p| p != path);
+        }
+    }
+
     /// Untags everything.
     pub fn clear_selection(&mut self) {
         self.selected_paths.clear();

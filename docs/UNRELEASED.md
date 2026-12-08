@@ -35,6 +35,7 @@
 - Connection dialog: **Save as** saves the fields as a new connection under a new name and leaves the shown one as it was (**Save** keeps updating, or renaming, the shown connection). Only the fields a protocol uses are shown: **Key Path** for SFTP only and **Port** for every protocol but S3; the password field of an SFTP connection with a key file is labelled **Passphrase**.
 - SFTP: commands run on a remote panel (the command line and its terminal) open a channel on the panel's SSH session instead of logging in again, and **Left** / **Right** → **Disconnect** now has a key, `Ctrl+Alt+Q` (`<leader>sd` in the Neovim preset).
 - Plugin Manager: it opens at once with the installed plugins read from disk, without contacting the plugin registry. The registry index is downloaded when the Search tab is opened or on `r` (`Ctrl+R` on the Search tab), and reused for 15 minutes; until then the update badges are not shown and the details say *Not checked*. A registry that cannot be reached is now reported on the Search tab instead of showing an empty list. Installing and updating still download and verify the index every time.
+- Copy and move (F5, F6): when the job ends, the entries it copied or moved are no longer tagged in the source panel, as in Far and Midnight Commander; the ones that failed or were skipped stay tagged, so what is left can be seen and tried again.
 
 ### Changed
 

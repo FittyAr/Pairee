@@ -88,3 +88,57 @@ fn multi_rename_with_mask_preview_and_run() {
         assert_eq!(h.read(&renamed), original.as_bytes());
     }
 }
+
+/// A copy or move untags the entries it transferred, as Far and mc do;
+/// an entry skipped at a conflict stays tagged, so the user sees what is
+/// left.
+#[test]
+fn a_finished_copy_untags_what_it_copied() {
+    let mut h = Harness::new();
+    h.write("work/left/a.txt", "a");
+    h.write("work/left/b.txt", "b");
+    h.write("work/left/same.txt", "new");
+    h.write("work/right/same.txt", "old");
+    h.reread().focus("a.txt").keys("Insert*3");
+    let tagged = |h: &Harness| {
+        let mut names: Vec<String> = h
+            .state
+            .get_active_panel()
+            .selected_paths
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(tagged(&h), ["a.txt", "b.txt", "same.txt"]);
+
+    h.keys("@copy Enter");
+    h.wait_until("conflict prompt", |h| {
+        h.state
+            .transfer
+            .as_ref()
+            .is_some_and(|t| t.active_conflict_info.is_some())
+    });
+    h.keys("s");
+    h.wait_until("the copy", |h| {
+        h.exists("work/right/a.txt") && h.exists("work/right/b.txt")
+    });
+    h.wait_until("the untagging", |h| tagged(h) == ["same.txt"]);
+    assert_eq!(h.read("work/right/same.txt"), b"old");
+
+    // A move of what is still tagged, overwriting this time, untags it.
+    h.keys("Esc");
+    assert_eq!(tagged(&h), ["same.txt"], "Esc keeps the tags");
+    h.keys("@move Enter");
+    h.wait_until("conflict prompt", |h| {
+        h.state
+            .transfer
+            .as_ref()
+            .is_some_and(|t| t.active_conflict_info.is_some())
+    });
+    h.keys("o");
+    h.wait_until("move", |h| !h.exists("work/left/same.txt"));
+    h.wait_until("the untagging", |h| tagged(h).is_empty());
+    assert_eq!(h.read("work/right/same.txt"), b"new");
+}

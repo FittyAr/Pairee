@@ -4,7 +4,8 @@ use crate::app::state::types::PopupType;
 use crate::app::state::{AppState, TransferUIState};
 use crate::config::localization::t;
 use crate::fs::transfer::events::TransferEvent;
-use crate::fs::transfer::job::TransferResults;
+use crate::fs::transfer::job::{TransferJob, TransferOperation, TransferResults};
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 /// UI follow-ups collected while draining transfer events.
@@ -58,7 +59,11 @@ pub fn handle_transfer_event(
             if context.config.settings.transfer.auto_report {
                 save_report(transfer, context, job_id, &results);
             }
-            let failure = transfer.engine.queue.get(job_id).and_then(|job| {
+            let job = transfer.engine.queue.get(job_id);
+            if let Some(job) = &job {
+                untag_transferred(state, job, &results);
+            }
+            let failure = job.and_then(|job| {
                 crate::app::actions::fs_ops::delete::failure_popup(&job, &results.failed_files)
             });
             match failure {
@@ -118,6 +123,38 @@ pub fn handle_transfer_event(
             effects.refresh_needed = true;
         }
         _ => {}
+    }
+}
+
+/// Untags, in the panels that list them, the sources a copy or move
+/// transferred whole: nothing in them failed or was skipped. The others
+/// stay tagged, so the user sees what is left, as in Far and mc.
+fn untag_transferred(state: &mut AppState, job: &TransferJob, results: &TransferResults) {
+    if !matches!(
+        job.operation,
+        TransferOperation::Copy | TransferOperation::Move
+    ) {
+        return;
+    }
+    let left: Vec<&Path> = (results.failed_files.iter().map(|f| f.src.as_path()))
+        .chain(results.skipped_files.iter().map(|f| f.src.as_path()))
+        .collect();
+    let done: Vec<&PathBuf> = job
+        .sources
+        .iter()
+        .filter(|src| !left.iter().any(|p| p.starts_with(src)))
+        .collect();
+    // Panels on the same side of the transfer: the local disk (or an
+    // archive on it), or the server the files came from.
+    let server = |conn: Option<&crate::fs::remote::RemoteConn>| conn.map(|c| c.id());
+    let from = server(job.remote.as_ref().and_then(|r| r.src.as_ref()));
+    for (_, tab) in state.panels.all_tabs_mut() {
+        if server(tab.panel.source.remote()) != from {
+            continue;
+        }
+        for src in &done {
+            tab.panel.unmark_path(src);
+        }
     }
 }
 
@@ -239,5 +276,54 @@ mod tests {
             Some(PopupType::Warning(WarningMessage(text))) => assert_eq!(text, &want),
             other => panic!("warning expected, got {other:?}"),
         }
+    }
+
+    /// A finished copy untags the sources it transferred whole; a folder
+    /// with a file that failed and an entry that was skipped stay tagged.
+    #[test]
+    fn a_finished_copy_untags_only_what_it_transferred() {
+        use crate::fs::FileEntry;
+        let mut state = AppState::new(".".into(), ".".into());
+        let paths: Vec<PathBuf> = ["/src/done", "/src/dir", "/src/skipped", "/src/other"]
+            .into_iter()
+            .map(PathBuf::from)
+            .collect();
+        let panel = state.get_active_panel_mut();
+        panel.entries = paths
+            .iter()
+            .map(|path| FileEntry {
+                name: path.file_name().unwrap().to_string_lossy().into_owned(),
+                path: path.clone(),
+                ..Default::default()
+            })
+            .collect();
+        for idx in 0..paths.len() {
+            panel.set_selected(idx, true);
+        }
+        // "/src/other" is tagged but not part of the job.
+        let job = TransferJob::new(
+            TransferOperation::Copy,
+            paths[..3].to_vec(),
+            PathBuf::from("/dst"),
+            Default::default(),
+        );
+        let results = TransferResults {
+            failed_files: vec![crate::fs::transfer::control::failed(
+                &paths[1].join("inner.txt"),
+                PathBuf::from("/dst/dir/inner.txt"),
+                "no".into(),
+            )],
+            skipped_files: vec![skipped("/src/skipped", false)],
+            ..Default::default()
+        };
+        untag_transferred(&mut state, &job, &results);
+        let panel = state.get_active_panel();
+        assert_eq!(panel.selection_order, paths[1..].to_vec());
+
+        // A delete is not a copy: its sources are untagged elsewhere.
+        let mut job = job;
+        job.operation = TransferOperation::Delete;
+        untag_transferred(&mut state, &job, &TransferResults::default());
+        assert_eq!(state.get_active_panel().selected_paths.len(), 3);
     }
 }
