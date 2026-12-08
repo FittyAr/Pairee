@@ -17,6 +17,14 @@ pub enum FsOperation {
         src: PathBuf,
         dst: PathBuf,
     },
+    /// Creates the folder `dst` (and its parents) for the source folder
+    /// `src`, which a copy or move of the files below it is about to fill.
+    /// When this creates `dst`, it gets the mode and times of `src` once
+    /// the whole batch has run, as a folder copied whole does.
+    CopyDir {
+        src: PathBuf,
+        dst: PathBuf,
+    },
     Move {
         src: PathBuf,
         dst: PathBuf,

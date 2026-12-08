@@ -344,13 +344,20 @@ fn retry_as_admin(
                 .collect(),
             "error_delete_as_admin_failed",
         ),
-        AdminOpKind::Transfer { moving, pairs, .. } => (
-            pairs
-                .into_iter()
-                .map(|(src, dst)| match moving {
+        // The folders first: the files go into them, and they get their
+        // source's mode and times once the files are written.
+        AdminOpKind::Transfer {
+            moving,
+            pairs,
+            dirs,
+            ..
+        } => (
+            dirs.into_iter()
+                .map(|(src, dst)| FsOperation::CopyDir { src, dst })
+                .chain(pairs.into_iter().map(|(src, dst)| match moving {
                     true => FsOperation::Move { src, dst },
                     false => FsOperation::Copy { src, dst },
-                })
+                }))
                 .collect(),
             "error_transfer_as_admin_failed",
         ),

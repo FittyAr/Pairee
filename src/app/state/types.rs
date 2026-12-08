@@ -275,10 +275,13 @@ pub enum AdminOpKind {
     },
     /// Copy (or move, with `moving`) each `(source, destination)` of
     /// `pairs`, what a copy or move job could not write, shown with
-    /// `reason`, the failure the job reported.
+    /// `reason`, the failure the job reported. `dirs` are the destination
+    /// folders they go into that are not there yet, with their source
+    /// folder, parents first (created with its mode and times).
     Transfer {
         moving: bool,
         pairs: Vec<(std::path::PathBuf, std::path::PathBuf)>,
+        dirs: Vec<(std::path::PathBuf, std::path::PathBuf)>,
         reason: String,
     },
     /// Read the folder (the only path) as administrator in tab `tab`,

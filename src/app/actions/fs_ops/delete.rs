@@ -243,10 +243,38 @@ fn transfer_retry(
         paths: pairs.iter().map(|(src, _)| src.clone()).collect(),
         op_kind: AdminOpKind::Transfer {
             moving: job.operation == TransferOperation::Move,
+            dirs: missing_dirs(&job.sources, &pairs),
             pairs,
             reason: message.to_string(),
         },
     })
+}
+
+/// The destination folders the files of `pairs` go into that are not
+/// there yet, each with the source folder it stands for, parents first:
+/// the folders of `sources` (and below them) that the refused job could
+/// not create. The elevated helper creates them and gives them the mode
+/// and times of their source, as the job does with the folders it makes.
+fn missing_dirs(sources: &[PathBuf], pairs: &[(PathBuf, PathBuf)]) -> Vec<(PathBuf, PathBuf)> {
+    let mut dirs: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for (src, dst) in pairs {
+        let mut chain = Vec::new();
+        let (mut src, mut dst) = (src.parent(), dst.parent());
+        while let (Some(s), Some(d)) = (src, dst) {
+            let copied = sources.iter().any(|root| s.starts_with(root));
+            if !copied || d.as_os_str().is_empty() || d.exists() {
+                break;
+            }
+            chain.push((s.to_path_buf(), d.to_path_buf()));
+            (src, dst) = (s.parent(), d.parent());
+        }
+        for dir in chain.into_iter().rev() {
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+    }
+    dirs
 }
 
 /// "N items could not be deleted (transferred). First: path: reason",
@@ -274,4 +302,45 @@ fn may_retry_as_admin(job: &TransferJob, failed: &[FailedFile]) -> bool {
         && job.remote.is_none()
         && failed.iter().any(|f| f.denied)
         && !crate::fs::is_elevated()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::missing_dirs;
+
+    /// QD-07: the elevated retry of refused files names the destination
+    /// folders that are not there yet, with their source, parents first,
+    /// once each; never the destination itself nor folders already there.
+    #[test]
+    fn the_retry_names_the_folders_the_job_could_not_create() {
+        let dir = tempfile::tempdir().unwrap();
+        let panel = dir.path().join("panel");
+        let private = panel.join("private");
+        let target = dir.path().join("target");
+        std::fs::create_dir(&target).unwrap();
+        let copy = target.join("private");
+        let pairs = vec![
+            (private.join("a.txt"), copy.join("a.txt")),
+            (
+                private.join("sub").join("b.txt"),
+                copy.join("sub").join("b.txt"),
+            ),
+            (panel.join("loose.txt"), target.join("loose.txt")),
+        ];
+        let sources = vec![private.clone(), panel.join("loose.txt")];
+        assert_eq!(
+            missing_dirs(&sources, &pairs),
+            vec![
+                (private.clone(), copy.clone()),
+                (private.join("sub"), copy.join("sub")),
+            ]
+        );
+
+        // A folder already there is left alone (and so are its parents).
+        std::fs::create_dir(&copy).unwrap();
+        assert_eq!(
+            missing_dirs(&sources, &pairs),
+            vec![(private.join("sub"), copy.join("sub"))]
+        );
+    }
 }

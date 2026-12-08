@@ -368,6 +368,7 @@ fn a_refused_copy_names_the_destination_and_offers_the_elevated_retry() {
             moving: was_move,
             pairs,
             reason,
+            ..
         } = &retry.op_kind
         else {
             panic!("not a transfer: {:?}", retry.op_kind);
