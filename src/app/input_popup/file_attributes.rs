@@ -277,16 +277,18 @@ mod tests {
             assert_eq!(mode_of(&path), 0o600);
         }
         /// QA-25: a mode change the system refuses (`chmod` of a folder of
-        /// another user, here `/`) is repeated as administrator, like a
+        /// another user, here `/tmp`) is repeated as administrator, like a
         /// rename: at once with "Request administrator rights: For
         /// modification" on, offered first with it off.
         #[test]
         fn a_refused_mode_change_is_elevated_as_the_setting_says() {
             use crate::app::state::AdminOpKind;
             use std::os::unix::fs::MetadataExt;
-            let root = Path::new("/");
-            // Only where `/` belongs to someone else (never as root, nor
-            // in a sandbox that maps the user to the owner of `/`).
+            // `/tmp` rather than `/`: macOS mounts `/` read-only, which
+            // refuses with EROFS, not with a permission error.
+            let root = Path::new("/tmp");
+            // Only where `/tmp` belongs to someone else (never as root, nor
+            // in a sandbox that maps the user to its owner).
             let owner = std::fs::metadata(root).unwrap().uid();
             if crate::fs::is_elevated() || owner == unsafe { libc::geteuid() } {
                 return;

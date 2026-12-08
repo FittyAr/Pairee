@@ -327,6 +327,7 @@ fn a_conflict_wraps_long_paths_and_shows_both_whole() {
             .join("last.txt")
     };
     let (src, dst) = (deep(h.left()), deep(h.right()));
+    let (src_text, dst_text) = (src.display().to_string(), dst.display().to_string());
     let conflict = ConflictInfo {
         src_path: src,
         dst_path: dst.clone(),
@@ -337,8 +338,35 @@ fn a_conflict_wraps_long_paths_and_shows_both_whole() {
     };
     h.state.transfer.as_mut().unwrap().active_conflict_info = Some((id, dst, conflict));
     let screen = h.screen_text();
-    // Both paths end on screen, and the destination's size line under them.
-    assert_eq!(screen.matches("last.txt").count(), 3, "{screen}");
+    // Both paths are shown whole: the dialog's rows, read in order, hold
+    // each one (wherever it wraps, which depends on the temporary folder).
+    let rows: Vec<Vec<char>> = screen.lines().map(|line| line.chars().collect()).collect();
+    let (row, col) = rows
+        .iter()
+        .enumerate()
+        .find_map(|(i, line)| {
+            let text: String = line.iter().collect();
+            text.find("Source:")
+                .map(|byte| (i, text[..byte].chars().count()))
+        })
+        .expect("the conflict dialog");
+    let width = rows[row][col..]
+        .iter()
+        .position(|&c| c == '│')
+        .expect("the dialog's right border");
+    let body: String = rows
+        .iter()
+        .filter(|line| line.len() >= col + width)
+        .map(|line| {
+            line[col..col + width]
+                .iter()
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        })
+        .collect();
+    assert!(body.contains(&src_text), "{src_text}\n{screen}");
+    assert!(body.contains(&dst_text), "{dst_text}\n{screen}");
     assert!(screen.contains("Size: 2 B"), "{screen}");
     assert!(screen.contains("Size: 1 B"), "{screen}");
     assert!(screen.contains("[x] Cancel job"), "{screen}");
