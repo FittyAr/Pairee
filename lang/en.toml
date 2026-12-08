@@ -260,6 +260,7 @@ plugin_detail_update_failed = "The registry could not be checked (press 'r' to t
 plugin_detail_update_manual = "Not updated from the registry (copied by hand)"
 plugin_detail_update_unchecked = "Not checked (press 'r' to check the registry)"
 plugin_manual_no_registry = "'{}' was copied into the plugins folder by hand: it is not in plugins.lock, so it cannot be pinned or updated from the registry. To get updates, uninstall it and install it from the Search tab."
+plugin_update_pinned = "'{}' is pinned, so it is not updated. Press p to unpin it, then u to update it."
 plugin_registry_failed = "Could not load the plugin registry. Press Ctrl+R to try again."
 plugin_registry_unavailable = "  Registry unavailable"
 plugin_settings_default = "Default: {}"

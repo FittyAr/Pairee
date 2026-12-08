@@ -260,6 +260,7 @@ plugin_detail_update_failed = "No se pudo consultar el registro (presione 'r' pa
 plugin_detail_update_manual = "No se actualiza desde el registro (copiado a mano)"
 plugin_detail_update_unchecked = "Sin comprobar (presione 'r' para consultar el registro)"
 plugin_manual_no_registry = "'{}' se copió a mano en la carpeta de plugins: no está en plugins.lock, así que no se puede anclar ni actualizar desde el registro. Para recibir actualizaciones, desinstálelo e instálelo desde la pestaña Buscar Registro."
+plugin_update_pinned = "'{}' está anclado, así que no se actualiza. Pulse p para desanclarlo y luego u para actualizarlo."
 plugin_registry_failed = "No se pudo cargar el registro de plugins. Presione Ctrl+R para reintentar."
 plugin_registry_unavailable = "  Registro no disponible"
 plugin_settings_default = "Predeterminado: {}"

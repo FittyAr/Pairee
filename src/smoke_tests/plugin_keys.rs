@@ -321,3 +321,53 @@ fn plugin_manager_key_help_shows_every_key() {
         }
     }
 }
+
+/// `u` on a pinned plugin says to unpin it with `p` (the updater's own
+/// error names a CLI command), over the manager, without starting an update.
+#[test]
+fn updating_a_pinned_plugin_points_to_the_pin_key() {
+    use crate::app::state::PopupType;
+    use crate::app::state::popup::{InfoMessage, PluginMenuState};
+    use crate::plugin::updater::types::PinnedPlugin;
+    use crate::plugin::updater::{read_lockfile, write_lockfile};
+    let mut h = Harness::new();
+    let mut lock = read_lockfile();
+    lock.plugins.insert(
+        "demo".into(),
+        PinnedPlugin {
+            version: "1.0.0".into(),
+            pinned: true,
+            files: Default::default(),
+            local: false,
+        },
+    );
+    write_lockfile(&lock).expect("lockfile");
+    std::fs::create_dir_all(crate::config::paths::get_installed_plugin_dir("demo")).unwrap();
+    let installed = crate::app::input_popup::plugin_menu::reload_installed_plugins(&h.ctx, None);
+    h.state.dialogs.replace(PluginMenuState {
+        installed,
+        ..Default::default()
+    });
+
+    h.keys("u");
+    match h.state.dialogs.top() {
+        Some(PopupType::Info(InfoMessage(text))) => {
+            assert!(
+                text.contains("'demo'") && text.contains("Press p"),
+                "{text}"
+            );
+            assert!(!text.contains("pairee plugin"), "{text}");
+        }
+        other => panic!("expected the pin hint, got {other:?}"),
+    }
+    // `u` once unpinned would start the update (from the network): only
+    // check that `p` gets there.
+    h.keys("Esc p");
+    assert!(!read_lockfile().plugins["demo"].pinned, "p unpinned it");
+    let menu = h
+        .state
+        .dialogs
+        .top_as::<PluginMenuState>()
+        .expect("manager");
+    assert!(!menu.installed[0].pinned);
+}

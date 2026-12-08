@@ -38,7 +38,7 @@ pub async fn update(name: Option<&str>, trust: &RegistryTrust) -> anyhow::Result
             .ok_or_else(|| anyhow::anyhow!("Plugin '{n}' is not installed."))?;
         if info.pinned {
             anyhow::bail!(
-                "Plugin '{n}' is pinned and cannot be updated. Unpin it first with 'pairee plugin unpin <name>'."
+                "Plugin '{n}' is pinned and cannot be updated. Unpin it first with 'pairee plugin unpin {n}'."
             );
         }
         let reg_plugin = index

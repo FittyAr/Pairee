@@ -96,6 +96,15 @@ pub fn handle_installed(
             }
         }
         KeyCode::Char('u') => {
+            // A pinned plugin is never updated: say which key unpins it
+            // (the updater's own error names the CLI command).
+            if let Some(plugin) = menu.installed.get(cursor_idx).filter(|p| p.pinned) {
+                return Some(PopupType::info(t("plugin_update_pinned").replacen(
+                    "{}",
+                    &plugin.name,
+                    1,
+                )));
+            }
             if let Some(name) = menu.installed.get(cursor_idx).map(|p| p.name.clone()) {
                 let ok = Toast {
                     title: t("plugin_toast_update_title"),
