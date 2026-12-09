@@ -366,7 +366,7 @@ pub fn webdavs_server() -> &'static Server {
         start(|listener, root| async move {
             let cert = test_cert();
             let key = rustls::pki_types::PrivateKeyDer::from_pem_file(&cert.key).unwrap();
-            let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+            let provider = std::sync::Arc::new(crate::update::http::crypto_provider());
             let config = rustls::ServerConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()
                 .unwrap()

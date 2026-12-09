@@ -5,13 +5,23 @@
 use anyhow::{Context as _, Result};
 use std::time::Duration;
 
+/// The rustls crypto provider of every TLS connection (HTTPS, FTPS).
+///
+/// rustls 0.23.48 deprecates its ring provider only for lacking the
+/// post-quantum key exchange. Its replacement, aws-lc-rs, builds a C library
+/// on every target, so moving to it is a change of its own.
+#[expect(deprecated, reason = "ring until the move to aws-lc-rs")]
+pub fn crypto_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 /// Client builder every HTTP client in Pairee starts from: Pairee's user
 /// agent, and (outside Windows, where reqwest uses rustls without a bundled
 /// provider) the ring crypto provider installed first, so building a client
 /// works from any entry point, tests included.
 pub fn builder() -> reqwest::ClientBuilder {
     #[cfg(not(target_os = "windows"))]
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = crypto_provider().install_default();
     reqwest::Client::builder().user_agent(concat!("pairee/", env!("CARGO_PKG_VERSION")))
 }
 

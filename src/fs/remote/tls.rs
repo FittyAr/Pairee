@@ -124,7 +124,7 @@ impl TlsTrust {
 
     /// The rustls configuration (FTPS) for this trust.
     pub fn rustls_config(&self) -> io::Result<Arc<rustls::ClientConfig>> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(crate::update::http::crypto_provider());
         let builder = rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
             .with_safe_default_protocol_versions()
             .map_err(io::Error::other)?;
@@ -240,7 +240,7 @@ pub fn fetch_certificate(
     port: u16,
     handshake: Handshake,
 ) -> io::Result<CertificateDer<'static>> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(crate::update::http::crypto_provider());
     let capture = Arc::new(AcceptAny::new(Arc::clone(&provider)));
     let config = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
