@@ -57,7 +57,7 @@ unicode-width = "0.2"
 tui-scrollbar = { version = "0.2.7", features = ["crossterm"] }
 unicode-segmentation = "1.13.3"
 shlex = "2.0"
-ansi-to-tui = "8.0"
+ansi-to-tui = "9.0"
 # Text only: no clipboard images (their image-data feature pulls in image codecs).
 arboard = { version = "3.6.1", default-features = false }
 sevenz-rust2 = "0.27"
