@@ -49,6 +49,8 @@
 
 ### Fixed
 
+- Settings: a `config.toml` from an older release no longer ends up with the old and the new name of an option at once, which made the next start fail with "duplicate field `connections`", fall back to the default settings and run plugins in Secure Mode. A file already in that state loads again, with the new name's value, and is cleaned up the next time the settings are saved. It affected `ssh_presets` / `connections`, `mouse_support` / `mouse` and `ssh_passwords_in_config` / `passwords_in_config`.
+- Delete to the trash (Linux): a folder inside a read-only folder is refused without touching it. When the trash was on another disk its contents were moved there before the error, leaving the folder empty in its place.
 - An error message no longer closes on a click outside it (warnings and notes still do): the click that brings the terminal back into focus, after a sudo prompt for instance, closed the error before it could be read.
 - SFTP: **Disconnect** closes the SSH session instead of only returning the panel to the local disk, and a session no panel or tab shows any more is closed after 30 seconds without traffic. Before, every connection opened in a run stayed logged in on the server until Pairee closed.
 - Self-update: "Checking for updates..." and "Downloading..." no longer freeze until a key is pressed. The result of the check and the download progress now repaint as they arrive.

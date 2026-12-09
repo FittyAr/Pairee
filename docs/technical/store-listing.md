@@ -43,6 +43,21 @@ Pairee is free and open source (GPL-3.0): https://github.com/FittyAr/Pairee. It 
 
 Fast dual-panel terminal file manager: remote servers, archives, editor, Git and plugins.
 
+### What's new in 0.15.0
+
+Everything since 0.11.0:
+• Commands run on a terminal inside Pairee's layout, also on SFTP servers, so vim, top or sudo work there.
+• SFTP: new host keys can be reviewed and accepted, links to folders open as folders, and links are copied as links.
+• RAR, ISO, CAB and many other archives open as folders with an installed 7-Zip.
+• Viewer: select and copy text. Editor: files in other encodings open and save in their own encoding.
+• `pairee` starts from any terminal after installing from the Store.
+• Clearer delete confirmations, easier text fields and a more precise command palette search.
+• Printing, file associations, the task list and the Git panel fixed and improved.
+• Plugins: trust is reset when a plugin's code changes source; the official registry is signed.
+• Optional diagnostics, off unless you turn them on.
+• Settings of older versions load again without "duplicate field" errors.
+• Many fixes in transfers, remote servers, archives, menus and dialogs.
+
 ### What's new in 0.11.0
 
 • Archives: tar and 7z can now be changed like zip; files and folders move into and out of archives.
@@ -105,6 +120,21 @@ Pairee es libre y de código abierto (GPL-3.0): https://github.com/FittyAr/Paire
 ### Descripción breve
 
 Gestor de archivos de doble panel para la terminal: servidores remotos, archivos comprimidos, editor, Git y plugins.
+
+### Novedades de la 0.15.0
+
+Todo lo nuevo desde la 0.11.0:
+• Los comandos se ejecutan en una terminal dentro de Pairee, también en servidores SFTP: vim, top o sudo funcionan ahí.
+• SFTP: las claves de host nuevas se pueden revisar y aceptar, los enlaces a carpetas se abren como carpetas y los enlaces se copian como enlaces.
+• RAR, ISO, CAB y muchos otros formatos se abren como carpetas con 7-Zip instalado.
+• Visor: seleccionar y copiar texto. Editor: los archivos en otras codificaciones se abren y guardan en la suya.
+• `pairee` se inicia desde cualquier terminal tras instalarlo desde la Store.
+• Confirmaciones de borrado más claras, campos de texto más cómodos y búsqueda más precisa en la paleta de comandos.
+• Impresión, asociaciones de archivos, lista de tareas y panel de Git corregidos y mejorados.
+• Plugins: la confianza se restablece cuando el código cambia de origen; el registro oficial está firmado.
+• Diagnósticos opcionales, desactivados salvo que se activen.
+• La configuración de versiones anteriores vuelve a cargarse sin errores de "duplicate field".
+• Muchas correcciones en transferencias, servidores remotos, archivos comprimidos, menús y diálogos.
 
 ### Novedades de la 0.11.0
 
