@@ -1,0 +1,31 @@
+[msg]
+local_only    = "hash-check works on local folders only (the hash tools run on this computer)."
+no_file       = "Put the cursor on a file first."
+bad_algorithm = "Unknown algorithm '{algo}' in the plugin settings (use md5, sha1, sha256, sha384 or sha512)."
+tool_failed   = "cannot run {tool}: {err}"
+tool_status   = "{tool} exited with status {status}"
+bad_output    = "{tool} printed something that is not a hash"
+hash_failed   = "Could not hash {file}: {err}"
+copied        = "{algo} of {file} copied to the clipboard:\n{hash}"
+copy_failed   = "The hash could not be copied ({err}). Here it is:\n{hash}"
+compare_title = "Expected hash of {file}"
+not_a_hash    = "That is not an MD5, SHA-1, SHA-256, SHA-384 or SHA-512 hash."
+match         = "MATCH: the {algo} of {file} is the expected one."
+mismatch      = "DOES NOT MATCH: {file}\nexpected {algo} {expected}\nactual   {algo} {actual}"
+read_failed   = "Cannot read {file}: {err}"
+not_a_list    = "{file} has no checksum lines (\"<hash>  <file>\" or \"SHA256 (file) = <hash>\")."
+got           = "got {actual}"
+summary       = "{list}: {ok} OK · {failed} failed · {missing} missing · {errors} errors · skipped lines: {skipped}"
+all_ok        = "All {total} files match. The report is in the Quick View (Ctrl+Q)."
+some_bad      = "{bad} of {total} files failed or are missing ({ok} OK). The report is in the Quick View (Ctrl+Q)."
+
+[status]
+ok      = "OK"
+failed  = "FAILED"
+missing = "MISSING"
+error   = "ERROR"
+
+[header]
+status = "Status"
+file   = "File"
+detail = "Detail"

@@ -26,3 +26,11 @@ description = "Tracks recently visited files and directories in the background a
 author = "FittyAr"
 languages = ["en", "es"]
 min_pairee = "0.11.0"
+
+[plugins.hash-check]
+name = "hash-check"
+version = "1.0.0"
+description = "Verify file checksums: copy a file's hash, compare it with a hash you paste, or check a SHA256SUMS / .sha256 / .md5 list."
+author = "FittyAr"
+languages = ["en", "es"]
+min_pairee = "0.11.0"

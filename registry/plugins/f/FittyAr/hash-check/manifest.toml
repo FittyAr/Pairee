@@ -1,0 +1,79 @@
+author = "FittyAr"
+default_language = "en"
+description = "Verify file checksums: copy a file's hash, compare it with a hash you paste, or check a SHA256SUMS / .sha256 / .md5 list."
+icon = "icon.png"
+languages = [
+    "en",
+    "es",
+]
+license = "MIT"
+min_pairee = "0.11.0"
+name = "hash-check"
+requires_trust = true
+screenshots = ["screenshots/verify-list.png"]
+type = "command"
+version = "1.0.0"
+
+[[commands]]
+id = "copy"
+title = "Copy file hash"
+
+[commands.keys]
+default = "Ctrl+Alt+e s"
+neovim = "<leader>ps"
+yazi = "Alt+p s"
+
+[[commands]]
+id = "compare"
+title = "Compare file with a hash..."
+
+[commands.keys]
+default = "Ctrl+Alt+e m"
+neovim = "<leader>pm"
+yazi = "Alt+p m"
+
+[[commands]]
+id = "verify"
+title = "Verify checksum list"
+
+[commands.keys]
+default = "Ctrl+Alt+e v"
+neovim = "<leader>pv"
+yazi = "Alt+p v"
+
+[files]
+LICENSE = "776289021cde9f6d1160160dd8603063af5f701d627e3b74c5f676a93b54aa09"
+"help/en.md" = "be6fdd70d4761f190be0db3bbdcc2757d0fdb81d47858a04d412f3d28a088898"
+"help/es.md" = "3ee38f8b95fe1e456736cd201e49eee896c15d83353eeff6fb75dab938d71598"
+"icon.png" = "b265953dae1b50ac1d81bfe9a964e28da6151364cbec71e9d57dc34089375887"
+"lang/en.toml" = "2dd6608ce1054f97b27f478f056db3264806bb377b87636a37d9c443ea0f5aeb"
+"lang/es.toml" = "f3a95b48a328e3787ed929a31603e31abbe070f171ca614d0ccc69c3102b94ea"
+"main.lua" = "936d156bde19e4a317ee25c339a85ca7be54881221424d2615cc4f6e7c846ed6"
+"screenshots/verify-list.png" = "d2634940ca9353063eb0290fd23207cb593f180ef1e54715c8fd1fdb075a584c"
+
+[permissions]
+commands = [
+    "sha256sum",
+    "sha1sum",
+    "sha512sum",
+    "sha384sum",
+    "md5sum",
+    "shasum",
+    "md5",
+    "certutil",
+]
+
+[settings_schema.algorithm]
+default = "sha256"
+description = "Hash copied by 'Copy file hash': md5, sha1, sha256, sha384 or sha512."
+type = "string"
+
+[settings_schema.max_entries]
+default = 1000
+description = "Most entries of a checksum list that are verified."
+type = "integer"
+
+[settings_schema.uppercase]
+default = false
+description = "Copy hashes in uppercase."
+type = "bool"
