@@ -41,6 +41,8 @@
 
 - User menu (`F2`): the `[commands]` of `usermenu.toml` are listed together with the built-in entries instead of replacing all of them. A command with the key of a built-in entry replaces that entry, and `show_defaults = false` at the top of the file lists only your commands, as before.
 - Plugins: trust follows the code. When a plugin's code comes from a different source (installed or updated from the registry over a copy made by hand or installed locally, local code installed over a registry plugin, or a registry plugin's folder replaced by hand), its trust is reset so the new code runs sandboxed, and the install message, or a warning when Pairee starts or the Plugin Manager opens, says why. A registry plugin whose folder was replaced by hand then shows as copied by hand (`[M]`). Updating a registry plugin from the registry keeps its trust, as before.
+- Dependencies updated to their latest versions (notify 9, ansi-to-tui 9, windows-sys 0.101 among them).
+- FTPS connections, and on Linux and macOS every HTTPS one (updates, the plugin registry, WebDAV, S3), use the aws-lc-rs cryptography library instead of ring, whose rustls provider is deprecated, and offer the post-quantum key exchange X25519MLKEM768 first; servers without it keep using the classic ones.
 - Package descriptions and general documentation describe Pairee on its own. Keyboard preset names and shortcuts are unchanged.
 
 ### Deprecated

@@ -5,19 +5,15 @@
 use anyhow::{Context as _, Result};
 use std::time::Duration;
 
-/// The rustls crypto provider of every TLS connection (HTTPS, FTPS).
-///
-/// rustls 0.23.48 deprecates its ring provider only for lacking the
-/// post-quantum key exchange. Its replacement, aws-lc-rs, builds a C library
-/// on every target, so moving to it is a change of its own.
-#[expect(deprecated, reason = "ring until the move to aws-lc-rs")]
+/// The rustls crypto provider of every TLS connection (HTTPS, FTPS):
+/// aws-lc-rs, which offers the post-quantum key exchange first.
 pub fn crypto_provider() -> rustls::crypto::CryptoProvider {
-    rustls::crypto::ring::default_provider()
+    rustls::crypto::aws_lc_rs::default_provider()
 }
 
 /// Client builder every HTTP client in Pairee starts from: Pairee's user
 /// agent, and (outside Windows, where reqwest uses rustls without a bundled
-/// provider) the ring crypto provider installed first, so building a client
+/// provider) [`crypto_provider`] installed first, so building a client
 /// works from any entry point, tests included.
 pub fn builder() -> reqwest::ClientBuilder {
     #[cfg(not(target_os = "windows"))]
@@ -77,6 +73,22 @@ fn push_limited(data: &mut Vec<u8>, chunk: &[u8], max: usize) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tls_offers_the_post_quantum_key_exchange_first() {
+        let provider = crypto_provider();
+        assert_eq!(
+            provider.kx_groups[0].name(),
+            rustls::NamedGroup::X25519MLKEM768
+        );
+        // The classic one stays for servers without it.
+        assert!(
+            provider
+                .kx_groups
+                .iter()
+                .any(|group| group.name() == rustls::NamedGroup::X25519)
+        );
+    }
 
     #[test]
     fn chunks_past_the_limit_are_refused() {

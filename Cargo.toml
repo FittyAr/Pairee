@@ -57,7 +57,7 @@ unicode-width = "0.2"
 tui-scrollbar = { version = "0.2.7", features = ["crossterm"] }
 unicode-segmentation = "1.13.3"
 shlex = "2.0"
-ansi-to-tui = "8.0"
+ansi-to-tui = "9.0"
 # Text only: no clipboard images (their image-data feature pulls in image codecs).
 arboard = { version = "3.6.1", default-features = false }
 sevenz-rust2 = "0.27"
@@ -81,12 +81,12 @@ base64 = "0.23.1"
 encoding_rs = "0.8"
 chardetng = "1.0"
 # Directory change notifications for panel auto-refresh (non-recursive watches).
-notify = "8.2"
-# Remote backends (src/fs/remote): FTP/FTPS over rustls (ring), S3 request
+notify = "9.0"
+# Remote backends (src/fs/remote): FTP/FTPS over rustls (aws-lc-rs), S3 request
 # signing (sans-IO, sent with reqwest), WebDAV PROPFIND parsing, URLs and
 # the streamed request bodies of uploads.
-suppaftp = { version = "13.0.0", features = ["rustls-ring"] }
-rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
+suppaftp = { version = "13.0.0", features = ["rustls-aws-lc-rs"] }
+rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 rustls-platform-verifier = "0.7.1"
 rusty-s3 = "0.12.0"
 quick-xml = "0.42.0"
@@ -129,24 +129,24 @@ assert_cmd = "2.2"
 dav-server = { version = "0.12", default-features = false, features = ["localfs"] }
 s3s = "0.17"
 s3s-fs = "0.17"
-libunftp = { version = "0.25", default-features = false, features = ["ring"] }
+libunftp = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
 unftp-sbe-fs = "0.4"
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio", "server", "http1"] }
 # Self-signed certificate of the FTPS / HTTPS test servers, made at test
-# time (ring), and the TLS side of the HTTPS WebDAV test server (already
+# time (aws-lc-rs), and the TLS side of the HTTPS WebDAV test server (already
 # in the tree through libunftp).
-rcgen = "0.14.10"
-tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] }
+rcgen = { version = "0.14.10", default-features = false, features = ["aws_lc_rs", "pem"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs"] }
 
 [target.'cfg(windows)'.dependencies]
 reqwest = { version = "0.13.4", default-features = false, features = ["native-tls", "json"] }
-windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_System_Console", "Win32_UI_WindowsAndMessaging", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Memory", "Win32_Foundation", "Win32_UI_Shell", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_WindowsProgramming", "Win32_System_SystemInformation", "Win32_System_Pipes", "Win32_System_Threading", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader"] }
+windows-sys = { version = "0.101", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_System_Console", "Win32_UI_WindowsAndMessaging", "Win32_Storage_FileSystem", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Memory", "Win32_Foundation", "Win32_UI_Shell", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_WindowsProgramming", "Win32_System_SystemInformation", "Win32_System_Pipes", "Win32_System_Threading", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader"] }
 
 [target.'cfg(not(target_os = "windows"))'.dependencies]
 reqwest = { version = "0.13.4", default-features = false, features = ["rustls-no-provider", "json"] }
-# 0.3, the version crossterm uses, so only one signal-hook is built.
-signal-hook = { version = "0.3", features = ["iterator"] }
+# crossterm 0.29 still uses 0.3; both share the handlers of signal-hook-registry.
+signal-hook = { version = "0.4", features = ["iterator"] }
 # The PTY of background Terminal (`command &`) and apply-command
 # (src/terminal/pty): posix_openpt, TIOCSCTTY, TIOCSWINSZ; select and dup2 of
 # the legacy F3 keys (src/terminal/legacy_f3.rs). Already in the

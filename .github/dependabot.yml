@@ -29,10 +29,5 @@ updates:
       rust-dependencies:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    ignore:
-      # Kept on crossterm's version so only one is built (cargo deny bans
-      # duplicates). Remove once crossterm depends on signal-hook 0.4.
-      - dependency-name: "signal-hook"
-        versions: [">= 0.4"]
     commit-message:
       prefix: "build(deps)"

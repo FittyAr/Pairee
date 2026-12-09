@@ -83,19 +83,13 @@ deny = [
 # already on its latest version). Drop an entry as soon as `cargo deny check
 # bans` reports it unused.
 skip = [
-    { crate = "constant_time_eq:0.4", reason = "blake3 1.8 uses 0.4; zip 9.8 uses 0.6. Until blake3 moves to 0.6." },
-    { crate = "getrandom:0.2", reason = "ring 0.17 (rustls) uses 0.2; tempfile, uuid and sevenz-rust2 use 0.4. Until ring moves to getrandom 0.3+." },
     { crate = "io-lifetimes:2", reason = "fs-set-times 0.20 uses 2; cap-primitives and io-extras use 3 (all cap-std). Until fs-set-times moves to 3." },
     { crate = "miniz_oxide:0.8", reason = "png 0.18 (image) uses 0.8; flate2 uses 0.9. Until png moves to 0.9." },
     { crate = "openssl-probe:0.1", reason = "git2 0.21 uses 0.1; native-tls and rustls-native-certs use 0.2. Until git2 moves to 0.2." },
+    { crate = "signal-hook:0.3", reason = "crossterm 0.29 uses 0.3; Pairee uses 0.4. Both register through the one signal-hook-registry. Until crossterm moves to 0.4." },
     { crate = "syn:2", reason = "proc macros mid-migration: tracing-attributes, strum_macros, zerocopy-derive, jiff-static, windows-implement... use 2; serde_derive, thiserror-impl, tokio-macros... use 3. Until the remaining ones move to syn 3." },
-    { crate = "windows-sys:0.60", reason = "arboard 3.6, notify 8.2 and io-extras (cap-std) use 0.60; Pairee and the rest use 0.61. Until they move to 0.61." },
-]
-# The two oldest windows-sys also bring windows-targets 0.52 and its
-# per-target import libraries (0.60 uses 0.53, 0.61 none).
-skip-tree = [
-    { crate = "windows-sys:0.52", depth = 3, reason = "ring 0.17 (rustls) uses 0.52. Until ring moves to 0.61." },
-    { crate = "windows-sys:0.59", depth = 3, reason = "fs-set-times 0.20 and winx 0.36 (cap-std) use 0.59. Until they move to 0.61." },
+    { crate = "windows-link:0.2", reason = "windows-sys 0.61 uses 0.2; windows-sys 0.101 uses 0.101. Until the crates below leave 0.61." },
+    { crate = "windows-sys:0.61", reason = "arboard 3.7, tokio, rustix and others use 0.61; Pairee and the rest use 0.101. Until they move to 0.101." },
 ]
 
 [sources]

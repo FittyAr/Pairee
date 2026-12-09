@@ -4,6 +4,13 @@ rustflags = ["-C", "target-feature=+crt-static"]
 [target.aarch64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
 
+# Always build the AWS-LC bundled with aws-lc-sys (TLS), whose symbols carry
+# a prefix. Some distributions ship a system AWS-LC, which the crate picks up
+# by itself: its plain names clash with the OpenSSL of libssh2 and the binary
+# would need that library at run time.
+[env]
+AWS_LC_SYS_USE_SYSTEM = "0"
+
 # Maintenance tasks (release, changelog, lint, hooks): `cargo xtask help`.
 [alias]
 xtask = "run --quiet --package xtask --"
