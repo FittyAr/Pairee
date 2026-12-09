@@ -13,7 +13,7 @@ min_pairee = "0.11.0"
 
 [plugins.disk-usage]
 name = "disk-usage"
-version = "1.2.0"
+version = "1.2.1"
 description = "Show a sorted breakdown of disk usage in the active panel. Find what is eating your space."
 author = "FittyAr"
 languages = ["en", "es"]

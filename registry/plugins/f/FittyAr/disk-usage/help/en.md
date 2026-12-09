@@ -12,9 +12,13 @@ panel's working directory and surfaces the largest offenders.
 The command is also in the command palette. Rebind it in `keybindings.toml`
 with its id, `plugin.disk-usage.report`.
 
-The result is shown in the Quick View of the scanned folder as a sorted
-table (largest first), and a notification reports how many entries were
-scanned. Remote panels (SFTP, FTP, ...) are not scanned.
+The result is shown in the Quick View as a sorted table (largest first),
+and a notification reports how many entries were scanned. The Quick View
+previews an entry of the folder (the one under the cursor, or the first
+selected one), so the report is shown for that entry: at once if the Quick
+View is open, or when you open it there afterwards. It goes away when the
+Quick View moves to another entry; run the command again to see it again.
+Remote panels (SFTP, FTP, ...) are not scanned.
 
 ## Settings
 
@@ -29,13 +33,15 @@ Open the **Plugin Manager**, select the plugin and press `c` (or Enter):
 
 ## How it works
 
-- On **Linux / macOS** it spawns `du -k -d <depth> <cwd>` (`-d` works with both GNU and BSD `du`).
+- On **Linux / macOS** it spawns `du -a -k -d <depth> <cwd>` (`-a` lists files as well as folders; `-d` works with both GNU and BSD `du`). The percentages and the total are of the folder's size as `du` gives it.
 - On **Windows** it walks the directory natively with `pairee.fs.read_dir`
   and sums file sizes per top-level entry (symlinks are not followed). No
   process is spawned.
 
 The output is parsed, sorted by size, trimmed to the top N entries, and
 shown with `pairee.preview_widget` as a summary above a `pairee.ui.Table`.
+The plugin's `peek` shows the same report when the Quick View is opened
+on that entry after the scan.
 
 ## Why trusted?
 
@@ -54,7 +60,7 @@ commands = ["du"]
 ### Default run (depth=2, top_n=20)
 
 Inside a typical project folder, press `Ctrl+Alt+e d`. The Quick View
-of the folder shows a report similar to:
+(`Ctrl+Q` in the Norton preset) shows a report similar to:
 
 ```text
 /home/me/projects/pairee
@@ -101,6 +107,7 @@ extra_args = "--exclude=build-artifacts"
 |---------|--------------|-----|
 | Toast says "Required tool 'du' is not on PATH" | The binary is missing or the `$PATH` doesn't include `/usr/bin` | Install `coreutils` (Linux) or `du` is preinstalled on macOS. Windows does not need `du` (native scan). |
 | Report is empty (`No scannable entries were found in this directory`) | The cwd is empty or you set `depth = 0` | Bump `depth` to at least `1`, or change to a folder with files. |
+| The notification says the report is ready but the Quick View shows the file | The Quick View was moved to another entry, which drops the report | Put the cursor back, or run the command again with the Quick View open. |
 | Permission-denied errors are silently dropped | The plugin ignores files it can't read (avoids spamming the report with system noise) | Re-run as administrator if you need those entries, or exclude the offending subtree with `extra_args`. |
 | Plugin fails to load | It needs Pairee 0.11.0 or newer (Lua API 1.3.0) | Update Pairee, then reinstall with `pairee plugin install disk-usage`. |
 | Result is `0 B` for every entry | `depth` is too low for your layout, or the cwd is on a different filesystem (e.g. a network share) | Try `depth = 3` or higher; on remote FSes, run from a local copy. |
