@@ -59,10 +59,11 @@ jobs:
             exit 1
           fi
 
-      # wingetcreate syncs the fork before it submits and gives up when it
-      # cannot ("The forked repository could not be synced"). Done here first
-      # to say why: GitHub refuses a token without the `workflow` scope when
-      # the new commits of winget-pkgs change its workflows.
+      # wingetcreate gives up when it cannot sync the fork. GitHub refuses a
+      # token without the `workflow` scope when the new commits change
+      # workflows, so `cargo xtask release` syncs the fork with the
+      # maintainer's login; this step brings in what came later and says what
+      # to do when it cannot.
       - name: Bring the winget-pkgs fork up to date
         shell: bash
         env:
@@ -85,7 +86,7 @@ jobs:
             exit 0
           fi
           echo "$answer"
-          hint="${fork} could not be synced. Run 'gh repo sync ${fork} --branch master' and rerun this workflow; a WINGET_TOKEN with the 'workflow' scope avoids it (docs/winget-submission-guide.md)."
+          hint="${fork} could not be synced. Run 'gh repo sync ${fork} --branch master' and rerun this workflow (docs/winget-submission-guide.md, Troubleshooting)."
           if [ "$SYNC_ONLY" = "true" ]; then
             echo "::error::${hint}"
             exit 1

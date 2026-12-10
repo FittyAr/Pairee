@@ -9,16 +9,15 @@
 
 ## How it works
 
-`FittyAr.Pairee` is **not yet in** [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs)
-(the 0.6.0 pull requests #394315 and #394525 were closed unmerged; the first
-one failed on a missing MSVC runtime). The 0.11.0 new-package pull request,
-[#452771](https://github.com/microsoft/winget-pkgs/pull/452771), received a [reviewer request](https://github.com/microsoft/winget-pkgs/pull/452771#issuecomment-6674573652)
-to remove third-party brand names from `ShortDescription` after the
-`Policy-Test-1.2` check reported `Targeted Brand`. Keep that field and the
-search tags focused on Pairee in both locales. The first-submission workflow
-reads templates from the release tag, so a change on the default branch
-won't fix a rerun for a tag that already exists. For v0.13.0, generate the
-manifests and correct the descriptions and tags before submitting.
+`FittyAr.Pairee` is **not yet in** [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs).
+The open new-package pull request is
+[#502057](https://github.com/microsoft/winget-pkgs/pull/502057) (0.15.0). It
+replaces #452771, closed unmerged; the 0.6.0 ones (#394315 and #394525) failed
+on a missing MSVC runtime. `Policy-Test-1.2` rejects third-party brand names
+(`Targeted Brand`): keep `ShortDescription` and the search tags focused on
+Pairee in both locales. The first-submission workflow reads the manifests from
+the release tag, so a change on the default branch won't fix a rerun for a tag
+that already exists.
 
 Once a release is published, `winget.yml` chooses one of two paths:
 
@@ -31,6 +30,15 @@ Both open the pull request from the `WINGET_TOKEN` owner's fork of
 `microsoft/winget-pkgs` (the tools create the fork if it is missing). The
 workflow can be rerun by hand: **Actions → Publish to WinGet → Run workflow**
 with the tag.
+
+The fork must be up to date with `microsoft/winget-pkgs`, or `wingetcreate`
+gives up. `cargo xtask release` syncs it with the maintainer's `gh` login after
+pushing the tag, and `winget.yml` again before submitting. The workflow alone
+is not always enough: GitHub refuses a token without the `workflow` scope when
+winget-pkgs changed its own workflows, and `WINGET_TOKEN` should not have that
+scope (it would allow editing the workflows of every public repository of its
+owner). Running the workflow with **sync_only** checks the token and the fork
+without submitting anything.
 
 ### The manifests
 
@@ -107,7 +115,8 @@ winget validate --manifest $env:TEMP\pairee-winget
 
 If a release is published while the first pull request is still open, the
 workflow opens a second new-package pull request for the newer version;
-close the older one.
+close the older one. If a version was already submitted by hand, do not approve
+the `release` environment of its run afterwards: it would submit it again.
 
 ---
 
@@ -128,6 +137,7 @@ directly; Windows only).
 | `wingetcreate submit failed` / `Bad credentials` | Token expired or without `public_repo`. | New classic token, update the secret, rerun the workflow. |
 | `wingetcreate.exe does not match its pinned SHA-256` | The download changed. | Check the release on github.com/microsoft/winget-create; update `WINGETCREATE_VERSION` and `WINGETCREATE_SHA256` together (SHA-256 from `wingetcreate.exe.txt`). |
 | `no WinGet manifests for X.Y.Z` | The tag has no `manifests/f/FittyAr/Pairee/X.Y.Z/`. | Releases made with `cargo xtask release` move the folder; otherwise create it from the previous one. |
+| `The forked repository could not be synced` | The fork is behind and `WINGET_TOKEN` may not bring in workflow changes. | `gh repo sync FittyAr/winget-pkgs --branch master`, then rerun the workflow. |
 | `Needs-CLA` label | CLA not signed. | Reply `@microsoft-github-policy-service agree`. |
 | `Error-Hash-Mismatch` | The installer changed after the `.sha256` was published. | Never replace release assets; publish a new version. |
 | `Manifest-Validation-Error` | Schema problem. | `winget validate --manifest <folder>` locally (see above). |

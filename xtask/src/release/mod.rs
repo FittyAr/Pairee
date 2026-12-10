@@ -108,6 +108,7 @@ pub fn run(args: &[String]) -> Result {
     }
     branch::push(&branch, &tag)?;
     ui::ok(&format!("pushed {tag}"));
+    ci::sync_winget_fork();
     ci::ensure_release_started(&tag);
     Ok(())
 }

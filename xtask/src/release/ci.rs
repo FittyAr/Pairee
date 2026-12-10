@@ -147,3 +147,27 @@ pub fn ensure_release_started(tag: &str) {
         ));
     }
 }
+
+/// Brings the maintainer's fork of winget-pkgs up to date, where `winget.yml`
+/// opens its pull request. `WINGET_TOKEN` has only `public_repo`, and GitHub
+/// refuses it when winget-pkgs changed its own workflows; the login of `gh`
+/// has the `workflow` scope. Never fails the release, which is out by now.
+pub fn sync_winget_fork() {
+    if !gh_ready() {
+        return;
+    }
+    let Ok(owner) = cmd::output("gh", &["api", "user", "--jq", ".login"]) else {
+        return;
+    };
+    let fork = format!("{owner}/winget-pkgs");
+    // No fork yet: the first submission creates it.
+    if !cmd::quietly(Command::new("gh").args(["repo", "view", &fork])) {
+        return;
+    }
+    ui::step(&format!("Updating {fork} for the WinGet submission"));
+    if cmd::run("gh", &["repo", "sync", &fork, "--branch", "master"]).is_err() {
+        ui::warn(&format!(
+            "run `gh repo sync {fork} --branch master` before approving the release"
+        ));
+    }
+}
