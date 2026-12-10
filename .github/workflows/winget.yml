@@ -27,6 +27,11 @@ on:
         description: Release tag (vX.Y.Z)
         required: true
         type: string
+      sync_only:
+        description: Only bring the fork up to date (checks WINGET_TOKEN); submits nothing
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -54,7 +59,41 @@ jobs:
             exit 1
           fi
 
+      # wingetcreate syncs the fork before it submits and gives up when it
+      # cannot ("The forked repository could not be synced"). Done here first
+      # to say why: GitHub refuses a token without the `workflow` scope when
+      # the new commits of winget-pkgs change its workflows.
+      - name: Bring the winget-pkgs fork up to date
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          SYNC_ONLY: ${{ inputs.sync_only }}
+        run: |
+          set -euo pipefail
+          owner=$(gh api user --jq .login)
+          fork="${owner}/winget-pkgs"
+          scopes=$(gh api -i user | tr -d '\r' | sed -n 's/^x-oauth-scopes: *//Ip')
+          echo "WINGET_TOKEN scopes: ${scopes:-none listed}"
+          if ! gh api "repos/${fork}" --silent 2> /dev/null; then
+            echo "::notice::${fork} does not exist yet: it is created on the first submission."
+            exit 0
+          fi
+          behind=$(gh api "repos/${fork}/compare/microsoft:master...${owner}:master" --jq .behind_by)
+          echo "${fork} is ${behind} commits behind."
+          if answer=$(gh api -X POST "repos/${fork}/merge-upstream" -f branch=master 2>&1); then
+            echo "::notice::${fork} is up to date (it was ${behind} commits behind)."
+            exit 0
+          fi
+          echo "$answer"
+          hint="${fork} could not be synced. Run 'gh repo sync ${fork} --branch master' and rerun this workflow; a WINGET_TOKEN with the 'workflow' scope avoids it (docs/winget-submission-guide.md)."
+          if [ "$SYNC_ONLY" = "true" ]; then
+            echo "::error::${hint}"
+            exit 1
+          fi
+          echo "::warning::${hint}"
+
       - name: Is FittyAr.Pairee in winget-pkgs?
+        if: ${{ !inputs.sync_only }}
         id: package
         shell: bash
         env:
