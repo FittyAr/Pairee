@@ -1,7 +1,10 @@
 name: Publish to WinGet
 
-# Called by release.yml once a release is public; run it by hand to retry a
-# submission. Opens a pull request on microsoft/winget-pkgs from the fork of
+# Called by release.yml once a release is public; also starts when a release is
+# published by hand on GitHub instead of by approving release.yml (a release
+# published with GITHUB_TOKEN does not fire that event, so it never runs
+# twice). Run it by hand to retry a submission. A version that already has an
+# open pull request, or is already in winget-pkgs, is not submitted again. Opens a pull request on microsoft/winget-pkgs from the fork of
 # the WINGET_TOKEN owner (created on first use):
 #   - FittyAr.Pairee is not in winget-pkgs yet: a new-package pull request
 #     with the manifests of manifests/f/FittyAr/Pairee/<version>/ at the tag,
@@ -11,6 +14,8 @@ name: Publish to WinGet
 #     already in winget-pkgs.
 # docs/winget-submission-guide.md has the one-time setup (token, fork, CLA).
 on:
+  release:
+    types: [published]
   workflow_call:
     inputs:
       tag:
@@ -48,6 +53,11 @@ jobs:
   publish:
     name: Submit to microsoft/winget-pkgs
     runs-on: windows-latest
+    if: >-
+      github.event_name != 'release' ||
+      (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v'))
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
     steps:
       - name: Require the WinGet token
         shell: bash
@@ -93,8 +103,30 @@ jobs:
           fi
           echo "::warning::${hint}"
 
-      - name: Is FittyAr.Pairee in winget-pkgs?
+      - name: Was this version submitted already?
         if: ${{ !inputs.sync_only }}
+        id: submitted
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          if gh api "repos/microsoft/winget-pkgs/contents/manifests/f/FittyAr/Pairee/${version}" --silent 2> /dev/null; then
+            echo "::notice::FittyAr.Pairee ${version} is already in winget-pkgs."
+            echo "already=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Both tools end the title with "FittyAr.Pairee version X.Y.Z".
+          url=$(gh search prs --repo microsoft/winget-pkgs --state open --match title "FittyAr.Pairee" \
+            --json title,url --jq "[.[] | select(.title | endswith(\"FittyAr.Pairee version ${version}\")) | .url][0] // empty")
+          if [ -n "$url" ]; then
+            echo "::notice::FittyAr.Pairee ${version} already has an open pull request: ${url}"
+            echo "already=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Is FittyAr.Pairee in winget-pkgs?
+        if: ${{ !inputs.sync_only && steps.submitted.outputs.already != 'true' }}
         id: package
         shell: bash
         env:
@@ -122,7 +154,7 @@ jobs:
         uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
           identifier: FittyAr.Pairee
-          release-tag: ${{ inputs.tag }}
+          release-tag: ${{ env.TAG }}
           installers-regex: '^pairee-setup-[0-9.]+-(x64|arm64)\.exe$'
           token: ${{ secrets.WINGET_TOKEN }}
 
@@ -131,7 +163,7 @@ jobs:
         if: steps.package.outputs.exists == 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ env.TAG }}
           persist-credentials: false
 
       - name: Install Rust toolchain
@@ -145,7 +177,6 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
@@ -175,7 +206,6 @@ jobs:
         env:
           # Read by wingetcreate; keeps the token off the command line.
           WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
-          TAG: ${{ inputs.tag }}
         run: |
           $version = $env:TAG.TrimStart('v')
           & (Join-Path $env:RUNNER_TEMP 'wingetcreate.exe') submit --no-open `

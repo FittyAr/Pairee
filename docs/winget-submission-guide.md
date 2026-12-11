@@ -19,6 +19,11 @@ Pairee in both locales. The first-submission workflow reads the manifests from
 the release tag, so a change on the default branch won't fix a rerun for a tag
 that already exists.
 
+`winget.yml` runs by itself on every release: `release.yml` calls it when the
+`release` environment is approved, and publishing the draft by hand on GitHub
+starts it too. A version already in winget-pkgs, or with an open pull request,
+is not submitted again.
+
 Once a release is published, `winget.yml` chooses one of two paths:
 
 | Package in winget-pkgs? | What `winget.yml` does |
@@ -115,8 +120,7 @@ winget validate --manifest $env:TEMP\pairee-winget
 
 If a release is published while the first pull request is still open, the
 workflow opens a second new-package pull request for the newer version;
-close the older one. If a version was already submitted by hand, do not approve
-the `release` environment of its run afterwards: it would submit it again.
+close the older one.
 
 ---
 
