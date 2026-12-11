@@ -1,9 +1,9 @@
 //! Basic utility bindings for plugins (M0).
 //!
 //! Exposes the cross-platform `target_os` / `target_family` strings, the
-//! UNIX epoch time, and a fast non-cryptographic string hash (xxhash-style
-//! via the standard library's `DefaultHasher` for portability — a faster
-//! algorithm can be substituted later without changing the API).
+//! UNIX epoch time, and a non-cryptographic string hash (SipHash,
+//! the standard library's `DefaultHasher`: the same text may hash
+//! differently in a build made with another Rust version).
 //!
 //! All functions in this module are synchronous and side-effect-free.
 
@@ -42,8 +42,8 @@ pub fn bind(lua: &mlua::Lua) -> mlua::Result<mlua::Table> {
         })?,
     )?;
 
-    // `pairee.hash(str)` — 64-bit non-cryptographic hash of a string,
-    // returned as a hex-encoded lowercase string.
+    // `pairee.utils.hash(str)` — 64-bit non-cryptographic hash (SipHash) of a
+    // string, returned as a hex-encoded lowercase string.
     utils.set(
         "hash",
         lua.create_function(|_lua, s: mlua::LuaString| {

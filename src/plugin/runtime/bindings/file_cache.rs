@@ -1,4 +1,4 @@
-//! Lua binding for `pairee.file_cache({file, skip})`.
+//! Lua binding for `pairee.file_cache(file, skip?)` (positional arguments).
 //!
 //! Returns a stable cache path for `(file, skip)`, so previewers can
 //! generate derived content once and reuse it across invocations. The
