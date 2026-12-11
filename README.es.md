@@ -114,6 +114,17 @@ Pairee ofrece binarios precompilados de forma automática mediante GitHub Action
 #### Prerrequisitos
 Asegúrese de tener instalado [Rust](https://www.rust-lang.org/tools/install) **1.99 o superior** (edition 2024 / MSRV en `Cargo.toml`).
 
+El soporte de SSH compila su propio OpenSSL, que necesita un compilador de C y Perl:
+
+* **Linux:** `pkg-config`, `make`, Perl y un compilador de C (`build-essential` en Debian/Ubuntu, `base-devel` en Arch).
+* **macOS:** las herramientas de línea de comandos de Xcode (`xcode-select --install`).
+* **Windows:** las herramientas de compilación de MSVC y [Strawberry Perl](https://strawberryperl.com/) (el Perl de Git para Windows no puede configurar OpenSSL). Instálelo e indíquelo a la compilación una sola vez:
+  ```powershell
+  winget install StrawberryPerl.StrawberryPerl
+  [Environment]::SetEnvironmentVariable('OPENSSL_SRC_PERL', 'C:\Strawberry\perl\bin\perl.exe', 'User')
+  ```
+  Abra una terminal nueva después. Para compilar para ARM64 (`--target aarch64-pc-windows-msvc`) también hace falta el componente "MSVC ARM64 build tools" de Visual Studio.
+
 #### Compilar y Ejecutar
 ```bash
 # Clonar el repositorio

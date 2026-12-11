@@ -9,10 +9,10 @@ Use this skill when you need to introduce new settings, update default configura
 
 ## Structure of Settings
 
-Pairee manages configuration settings inside `src/config/settings.rs`. The settings structure is serialized/deserialized using TOML.
+Pairee manages configuration settings inside `src/config/settings/`. The settings structure is serialized/deserialized using TOML.
 
 ### Step 1: Add Fields to `Settings` Struct
-Locate `Settings` in `src/config/settings.rs` and add the new configuration fields. Ensure proper serde annotations (e.g. `#[serde(default)]` or `#[serde(skip_serializing_if = "Option::is_none")]`):
+Locate `Settings` in `src/config/settings/mod.rs` and add the new configuration fields. Ensure proper serde annotations (e.g. `#[serde(default)]` or `#[serde(skip_serializing_if = "Option::is_none")]`):
 
 ```rust
 #[derive(Debug, Clone, Serialize, Deserialize)]

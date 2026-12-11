@@ -1,5 +1,7 @@
 # Settings audit (config dialog vs. runtime)
 
+> **Status: Historical.** A snapshot of the code when it was written; it is not kept up to date.
+
 Audit of every `Settings` / `ConfirmationSettings` field, checking whether
 anything outside `src/config/settings/` and the configuration dialog
 (`src/app/input_popup/config_dialog/`, `src/ui/popup/config_dialog/`)

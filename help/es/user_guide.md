@@ -88,7 +88,7 @@ Para solventar esta limitación, se han implementado diferentes alternativas:
 Puede presionar **`Ctrl+Alt+k`** (acción "Ciclar modificadores de la barra de teclas", `cycle_fkeys_modifiers`; asignada en el preset Norton y en los presets Neovim y yazi, que heredan sus teclas, y sin tecla en Standard, donde puede asignarla en la lista de atajos) para rotar visualmente los estados de la barra de teclas F inferior (`Ctrl+p` no hace esto: en Norton cambia al panel inactivo, y `Ctrl+P` abre la paleta de comandos):
 * **Primera pulsación**: Bloquea la barra en la vista de **CONTROL** (ej. F3: Nombre, F4: Extensión).
 * **Segunda pulsación**: Bloquea la barra en la vista de **ALT** (ej. F3: Ver, F4: Editar).
-* **Tercera pulsación**: Bloquea la barra en la vista de **SHIFT** (ej. F1: Comprimir, F6: renombrado múltiple).
+* **Tercera pulsación**: Bloquea la barra en la vista de **SHIFT** (ej. F1: Comprimir, F6: renombrar).
 * **Cuarta pulsación**: Restaura la vista por defecto de la barra.
 
 Las filas del panel muestran siempre lo que el mapa de teclas activo asigna a `F1`…`F12` con cada modificador.
@@ -141,14 +141,14 @@ A continuación, se detalla cómo configurarlo según su software de conexión:
 Pairee cuenta con un potente motor de plugins integrado basado en el lenguaje de scripting Lua. Los plugins se ejecutan dentro de un entorno seguro y aislado (sandbox) para proteger la integridad de su sistema de archivos.
 
 ### 4.1 Abrir el Gestor de Plugins
-Puede acceder al gestor de plugins seleccionando **Barra de menú → Archivos → Comandos plugin**. La tecla `F11` ya no está enlazada a esta acción en el mapa de teclas por defecto.
+Puede acceder al gestor de plugins seleccionando **Barra de menú → Archivos → Comandos plugin**. Su tecla es `F11` (el preset Estándar no le asigna ninguna).
 
 La ventana emergente presenta dos pestañas principales entre las que puede cambiar presionando la tecla **`Tab`**:
 
 ---
 
 #### Pestaña 1: Plugins Instalados
-Muestra una lista con todos los plugins que se han cargado y están instalados localmente.
+Muestra una lista con todos los plugins instalados localmente, también los desactivados.
 
 ##### Indicadores de Estado (Badges):
 * **`[M]` (Copiado a mano):** La carpeta del plugin se copió a mano en la carpeta de plugins (como indica la sección "Probar su complemento localmente" de la guía de plugins), así que no está en `plugins.lock`. Se carga como cualquier otro plugin, empieza como no confiable (aislado) hasta que le dé confianza con `t`, y se puede activar, desactivar y desinstalar; no tiene origen en el registro, así que no se puede anclar y nunca se actualiza (`p` y `u` lo explican). Pairee no lo agrega a `plugins.lock`: ese archivo sólo lista lo que Pairee instaló y verificó con hashes, y `pairee plugin verify` sigue informando esas carpetas como nunca verificadas.
@@ -168,7 +168,7 @@ La confianza corresponde al código en el que confió. Cuando el código de un p
 
 Los cambios de confianza, activación y Modo Seguro se guardan y se aplican al instante: Pairee recarga sus plugins con la nueva configuración. Si `config.toml` no se puede leer, los plugins se ejecutan en Modo Seguro hasta que se corrija. Las descargas del registro se comprueban con las firmas minisign del registro: un archivo sin una firma válida, o un índice de más de 30 días, se rechaza (`[security] registry_require_signature` y `registry_max_age_days` en `config.toml`).
 * **`p` / `P`:** Ancla (Pin) o desancla la versión actual del plugin en `plugins.lock`.
-* **`u`:** Actualiza el plugin seleccionado a la versión más reciente en segundo plano. Recibirá una notificación en la parte superior cuando finalice.
+* **`u`:** Actualiza el plugin seleccionado a la versión más reciente en segundo plano. Un cuadro de mensaje le avisa cuando termina (o por qué falló).
 * **`U`:** Actualiza todos los plugins instalados (que no estén anclados) de forma masiva en segundo plano.
 * **`Del` / `d` / `D`:** Desinstala por completo el plugin seleccionado y lo elimina de su disco. Si la carpeta del plugin es un enlace (una copia en desarrollo enlazada en la carpeta de plugins), sólo se borra el enlace.
 
@@ -181,28 +181,29 @@ Permite buscar e instalar nuevos complementos desde el repositorio central ofici
 * **`Ctrl+R`:** Vuelve a descargar el índice del registro (también tras un error).
 * **`/`:** Activa la edición del cuadro de búsqueda en la parte superior (el borde se iluminará en amarillo indicando que está listo para escribir).
 * **`Escribir caracteres` / `Backspace`:** Modifica el texto de su consulta de búsqueda.
-* **`Enter`:** Envía la consulta al repositorio remoto para actualizar la lista de resultados coincidentes. Al finalizar, la edición se cierra y vuelve a la navegación del listado.
-* **`i` / `I`:** Instala el plugin seleccionado del listado de resultados de búsqueda. El proceso se ejecuta en segundo plano y le mostrará un aviso tipo toast cuando se complete correctamente.
+* **`Enter`:** Termina la escritura y vuelve a la lista de resultados (la lista se filtra mientras escribe, con el índice ya descargado). `Esc`, en cambio, borra el texto.
+* **`i` / `I`:** Instala el plugin seleccionado del listado de resultados de búsqueda. El proceso se ejecuta en segundo plano y le mostrará un cuadro de mensaje cuando termine.
 
 ---
 
 ### 4.2 Desarrolladores de Plugins
-Si desea escribir sus propios complementos, auditar la arquitectura de seguridad o colaborar con el registro oficial, le invitamos a habilitar el **Modo Desarrollador** en el panel de Configuración (F9 -> Pestaña 4: Idioma y Plugins). Esto activará la tercera pestaña (**Herramientas de Desarrollo / Developer Tools**) en el Gestor de Plugins y le permitirá configurar su propio directorio de desarrollo personalizado (`plugins_dev_dir`; por defecto la carpeta `plugins-dev` junto a la carpeta de plugins, nunca la carpeta de plugins misma, para que *Instalar local* pueda copiar un plugin desde ella).
+Si desea escribir sus propios complementos, auditar la arquitectura de seguridad o colaborar con el registro oficial, le invitamos a habilitar el **Modo Desarrollador** en el panel de Configuración (`F9` → **Opciones → Configuración**, pestaña 4: Idioma y Plugins). Esto activará la tercera pestaña (**Herramientas de Desarrollo / Developer Tools**) en el Gestor de Plugins y le permitirá configurar su propio directorio de desarrollo personalizado (`plugins_dev_dir`; por defecto la carpeta `plugins-dev` junto a la carpeta de plugins, nunca la carpeta de plugins misma, para que *Instalar local* pueda copiar un plugin desde ella).
 
 #### Herramientas de Desarrollo Disponibles:
 * **Seleccionar Plugin Activo (Opción 0):** Abre un modal interactivo con la lista de plugins detectados en el sistema. Escanea tanto la carpeta de desarrollo (`plugins_dev_dir`) como las rutas actuales de los paneles activos (Panel 1 y Panel 2) en busca de un archivo `manifest.toml`, permitiéndole elegir con facilidad el plugin sobre el que desea trabajar.
-* **Inicializar plantilla (Opción 1):** Crea un esqueleto de plugin en su directorio de desarrollo con los archivos mínimos necesarios (`manifest.toml`, `main.lua` y traducciones en `lang/en.toml`). Al crearlo con éxito, se selecciona automáticamente en la Opción 0 y esta opción se deshabilita.
-* **Verificar (Lint) (Opción 2):** Escanea la carpeta del plugin seleccionado y realiza auditorías de seguridad e integridad sobre los archivos Lua y de manifiesto. Detecta llamadas a funciones potencialmente peligrosas (como ejecución de subprocesos externos u operaciones de red no declaradas).
+* **Inicializar plantilla (Opción 1):** Crea un esqueleto de plugin en su directorio de desarrollo con los archivos mínimos necesarios (`manifest.toml`, `main.lua` y traducciones en `lang/en.toml`). Después, selecciónelo en la Opción 0; mientras haya un plugin seleccionado, esta opción está deshabilitada.
+* **Verificar (Lint) (Opción 2):** Comprueba el manifiesto del plugin seleccionado, que exista `main.lua`, las llamadas que el sandbox no permite (`os.execute`, `io.open`, `dofile`...) y las teclas sugeridas que un preset ya usa. No comprueba la sintaxis Lua.
 * **Empaquetar (Opción 3):** Prepara un clon local temporal de la rama oficial `plugin-registry`, valida los archivos de metadatos, copia todos los componentes del plugin a la rama, añade/actualiza su entrada de catálogo en el archivo maestro `registry/index.toml` (solo metadata) e incrusta la lista de archivos con sus hashes SHA-256 en la copia de su manifiesto. Si no incluye un archivo de licencia, genera un archivo `LICENSE` MIT estándar y lo asocia automáticamente. Además, muestra claramente en pantalla la ruta del directorio de la caché local donde se empaquetó.
 * **Instalar plugin local en desarrollo (Opción 4):** Copia de inmediato su plugin en desarrollo a la carpeta de ejecución local de Pairee y lo registra en el archivo `plugins.lock`. Esto hace que aparezca al instante en su lista de "Plugins Instalados" (Pestaña 1) para que pueda probar sus funciones directamente en la interfaz.
 * **Enviar plugin (GitHub PR) (Opción 5):** Solicita una descripción del commit e inicia el proceso de envío.
    - **Con Token de GitHub:** Sube una rama nueva `plugin/<nombre>-<versión>` y abre una Pull Request contra `plugin-registry`: desde su fork de `FittyAr/Pairee` (creado automáticamente) o, si es dueño de ese repositorio o puede subir cambios a él, desde una rama nueva y sin usar del propio repositorio. Nunca sube a `plugin-registry`, `master` ni `main`, así que todo envío pasa por revisión.
    - **Sin Token de GitHub (Manual):** Realiza un commit git local en la carpeta temporal e indica exactamente qué comandos ejecutar en su terminal para realizar el push y abrir la Pull Request manualmente.
    - **Nota sobre Seguridad:** El token se muestra como `*` mientras lo escribe. Nunca se almacena en el disco ni en variables de entorno persistentes; solo se utiliza de forma transitoria en memoria durante la transacción de red.
+* **Abrir carpetas (Opciones 6 a 8):** Abren en el panel activo la carpeta del plugin (6), la del paquete (7) o la del envío (8).
 
 Para obtener guías técnicas en profundidad:
-* 📚 [**Guía de Desarrollo de Plugins en GitHub**](https://github.com/FittyAr/Pairee/blob/master/docs/plugin-dev-guide.md)
-* 🛠️ [**Diseño Técnico de la Arquitectura de Plugins**](https://github.com/FittyAr/Pairee/blob/master/docs/technical/plugin-system-design.md)
+* 📚 [**Guía de Desarrollo de Plugins en GitHub**](https://github.com/FittyAr/Pairee/blob/master/docs/plugin-dev-guide-es.md)
+* 🛠️ [**Diseño Técnico de la Arquitectura de Plugins**](https://github.com/FittyAr/Pairee/blob/master/docs/technical/plugin-system-design-es.md)
 * 📂 [**Especificación del Registro Central de Distribución**](https://github.com/FittyAr/Pairee/blob/master/docs/technical/plugin-registry-spec.md)
 
 ---
@@ -213,7 +214,7 @@ Para obtener guías técnicas en profundidad:
 Con **Restaurar la última sesión** (`restore_session`, **Opciones → Configuración → Interfaz**, activado por defecto) Pairee guarda la sesión en `session.toml` dentro de la carpeta de configuración al salir y la reabre en el siguiente inicio: todas las pestañas de ambos paneles (carpeta, archivo comprimido, vista, orden, filtro, nombre, bloqueo y el elemento bajo el cursor), la pestaña visible de cada lado, el lado activo, la visibilidad de los paneles y la Vista rápida.
 
 * Una carpeta que ya no existe abre su carpeta padre existente más cercana.
-* Las pestañas SFTP se guardan con el nombre de su perfil SSH (nunca la contraseña) y solo se reconectan cuando la pestaña se muestra. Si el perfil ya no existe o la conexión falla, la pestaña queda en su carpeta personal y un aviso explica el motivo. Las conexiones que no se abrieron desde un perfil se restauran como su carpeta personal.
+* Las pestañas remotas (SFTP, FTP, WebDAV, S3) se guardan con el nombre de su conexión guardada (nunca la contraseña) y solo se reconectan cuando la pestaña se muestra. Si la conexión ya no existe o falla, la pestaña queda en su carpeta personal y un aviso explica el motivo. Las conexiones que no estaban guardadas se restauran como su carpeta personal.
 * Un `session.toml` dañado se ignora (se guarda una copia como `session.toml.bak` y se registra un aviso).
 * **Guardar configuración** solo guarda los valores por defecto (vista, orden, visibilidad de paneles) que se usan cuando no hay sesión que restaurar.
 
@@ -222,7 +223,7 @@ Con **Restaurar la última sesión** (`restore_session`, **Opciones → Configur
 pairee [--cwd-file <archivo>] [--print-cwd] [--no-mouse] [--standalone] [<carpeta izquierda> [<carpeta derecha>]]
 ```
 * `<carpeta izquierda>` / `<carpeta derecha>` se abren en la pestaña visible de cada panel y tienen prioridad sobre las carpetas restauradas (las demás pestañas se conservan). Un archivo abre su carpeta con el cursor sobre él.
-* `--cwd-file <archivo>` escribe al salir la carpeta del panel activo en `<archivo>` (vacío en paneles SFTP), para que una función de la shell haga `cd` allí.
+* `--cwd-file <archivo>` escribe al salir la carpeta del panel activo en `<archivo>` (vacío en paneles remotos), para que una función de la shell haga `cd` allí.
 * `--print-cwd` imprime esa carpeta por la salida estándar al salir.
 * `--no-mouse` arranca sin capturar el ratón, diga lo que diga la configuración.
 * `--standalone` abre Pairee en una ventana de consola nueva y dedicada.
@@ -277,5 +278,5 @@ Para módulos más complejos y detallados, por favor consulte sus manuales espec
 * **Integración con Git:** Consulte el [Manual de Integración con Git](git_integration.md).
 * **Detalle de Ajustes de Configuración:** Consulte el [Manual de Ajustes de Configuración](configuration_details.md).
 * **Atajos de Teclado del Sistema:** Consulte la [Guía de Atajos de Teclado](keyboard_shortcuts.md).
-* **API Lua de Plugins:** Consulte la [Referencia de la API Lua de Plugins](plugins_es.md) para conocer el namespace `pairee.*` completo (incluyendo los nuevos `pairee.emit`, `pairee.confirm`, `pairee.input`, `pairee.which`, `pairee.notify`, `pairee.file_cache` y `pairee.utils.*` de la evolución M0 del sistema de plugins).
+* **API Lua de Plugins:** Consulte la [Referencia de la API Lua de Plugins](plugins.md) para conocer el namespace `pairee.*` completo (incluyendo los nuevos `pairee.emit`, `pairee.confirm`, `pairee.input`, `pairee.which`, `pairee.notify`, `pairee.file_cache` y `pairee.utils.*` de la evolución M0 del sistema de plugins).
 

@@ -44,7 +44,7 @@ the link, and moves a program still in `~/.local/bin` to the FittyAr folder
 already existed), so the installer appends a block between
 `# >>> pairee PATH >>>` and `# <<< pairee PATH <<<` that adds it when missing
 to `~/.profile`, `~/.bash_profile`/`~/.bash_login` (when present),
-`~/.bashrc`, `$ZDOTDIR/.zshrc`, `~/.kshrc`/`~/.mkshrc` and
+`~/.kshrc`/`~/.mkshrc` (when present), `~/.bashrc`, `$ZDOTDIR/.zshrc` and
 `~/.tcshrc`/`~/.cshrc` (each when present or the login shell's), and writes
 `$XDG_CONFIG_HOME/fish/conf.d/pairee.fish` when fish is installed. Run as
 root, it also links `/usr/local/bin/pairee`. `uninstall` removes the blocks,

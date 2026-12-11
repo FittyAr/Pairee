@@ -88,7 +88,7 @@ To resolve this limitation, we have implemented several options to ensure you ca
 You can press **`Ctrl+Alt+k`** (action "Cycle key bar modifiers", `cycle_fkeys_modifiers`; bound in the Norton preset and in the Neovim and yazi presets that inherit its keys, unbound in Standard, where you can assign it in the shortcuts list) to cycle the bottom F-key bar states manually (`Ctrl+p` is not this: it switches the inactive panel in Norton, and `Ctrl+P` opens the command palette):
 * **First Press**: Locks the bottom bar to show `CONTROL` functions (e.g. F3: Name, F4: Extension).
 * **Second Press**: Locks the bottom bar to show `ALT` functions (e.g. F3: View, F4: Edit).
-* **Third Press**: Locks the bottom bar to show `SHIFT` functions (e.g. F1: Pack, F6: multi-rename).
+* **Third Press**: Locks the bottom bar to show `SHIFT` functions (e.g. F1: Pack, F6: rename).
 * **Fourth Press**: Restores the default F-key layout.
 
 The panel rows always show what the active keymap binds to `F1`…`F12` with each modifier.
@@ -141,14 +141,14 @@ Here are the recommended third-party client configurations to enable this:
 Pairee features a built-in scripting engine based on the Lua programming language. To protect your system and file integrity, plugins run inside a secure, restricted sandbox execution environment.
 
 ### 4.1 Opening the Plugins Manager
-Open the Plugin Manager by selecting **Top Menu Bar → Files → Plugin commands**. `F11` is no longer bound to this action in the default keymap.
+Open the Plugin Manager by selecting **Top Menu Bar → Files → Plugin commands**. Its key is `F11` (the Standard preset gives it none).
 
 The popup modal consists of two main tabs, which you can cycle through by pressing the **`Tab`** key:
 
 ---
 
 #### Tab 1: Installed Plugins
-Lists all plugins currently loaded and active in your local Pairee setup.
+Lists all the plugins installed in your local Pairee setup, the disabled ones included.
 
 ##### Status Badges:
 * **`[M]` (Copied by hand):** The plugin folder was copied into the plugins folder by hand (as the plugin guide's "Testing your plugin locally" describes), so it is not in `plugins.lock`. It loads like any other plugin, starts untrusted (sandboxed) until you trust it with `t`, and can be enabled, disabled and uninstalled; it has no registry source, so it cannot be pinned and is never updated (`p` and `u` say so). Pairee does not add it to `plugins.lock`: that file only lists what Pairee installed and hashed, and `pairee plugin verify` keeps reporting such folders as never verified.
@@ -168,7 +168,7 @@ Trust belongs to the code you trusted. When a plugin's code comes from a differe
 
 Trust, enable and Secure Mode changes are saved and applied at once: Pairee reloads its plugins with the new settings. If `config.toml` cannot be read, plugins run in Secure Mode until it is fixed. Registry downloads are checked against the registry's minisign signatures: a file without a valid signature, or an index older than 30 days, is refused (`[security] registry_require_signature` and `registry_max_age_days` in `config.toml`).
 * **`p` / `P`:** Toggle version pinning in `plugins.lock`.
-* **`u`:** Update the selected plugin to the latest version in the background. A notification toast will display at the top once complete.
+* **`u`:** Update the selected plugin to the latest version in the background. A message box tells you when it is done (or why it failed).
 * **`U`:** Update all unpinned plugins in a batch background operation.
 * **`Del` / `d` / `D`:** Uninstall and permanently delete the selected plugin from your storage. For a plugin folder that is a link (a development copy linked into the plugins folder), only the link is removed.
 
@@ -181,24 +181,25 @@ Search and install new plugins directly from the official online Pairee registry
 * **`Ctrl+R`:** Download the registry index again (also after an error).
 * **`/`:** Activate search query editing mode (the search block borders will highlight yellow to indicate you can type).
 * **`Characters` / `Backspace`:** Modify the search input string.
-* **`Enter`:** Submit query, query remote index file, and return focus to the results list.
-* **`i` / `I`:** Install the highlighted search result plugin. Installation downloads and configures files in the background, showing a completion toast when done.
+* **`Enter`:** Ends typing and returns to the results list (the list is filtered as you type, from the index already downloaded). `Esc` clears the text instead.
+* **`i` / `I`:** Install the highlighted search result plugin. Installation downloads and configures files in the background, showing a message box when done.
 
 ---
 
 ### 4.2 Plugin Developers
-If you wish to write your own custom plugins, review safety rules, or submit to the official repository index, we invite you to enable **Developer Mode** in the Configuration panel (F9 -> Tab 4: Language & Plugins). This will activate a third tab (**Developer Tools**) in the Plugins Manager and let you specify a custom plugins development path (`plugins_dev_dir`; by default the `plugins-dev` folder beside the plugins folder, never the plugins folder itself, so *Install Local* can copy a plugin from it).
+If you wish to write your own custom plugins, review safety rules, or submit to the official repository index, we invite you to enable **Developer Mode** in the Configuration panel (`F9` → **Options → Configuration**, tab 4: Language & Plugins). This will activate a third tab (**Developer Tools**) in the Plugins Manager and let you specify a custom plugins development path (`plugins_dev_dir`; by default the `plugins-dev` folder beside the plugins folder, never the plugins folder itself, so *Install Local* can copy a plugin from it).
 
 #### Available Developer Tools:
 * **Select Active Plugin (Option 0):** Opens an interactive modal selection list displaying all detected development plugins. It scans the default development directory (`plugins_dev_dir`) as well as the active directories of Panel 1 and Panel 2 for a `manifest.toml` file, letting you easily select the active target.
-* **Initialize boilerplate (Option 1):** Generates a new plugin skeleton under your development directory containing baseline files (`manifest.toml`, `main.lua` and translations under `lang/en.toml`). On success, it auto-selects this plugin in Option 0 and disables this option.
-* **Audit (Lint) (Option 2):** Scans the selected plugin's directory and runs validation/security audits on manifest parameters and Lua syntax, checking for unsafe imports or undocumented operations.
+* **Initialize boilerplate (Option 1):** Generates a new plugin skeleton under your development directory containing baseline files (`manifest.toml`, `main.lua` and translations under `lang/en.toml`). Select it afterwards in Option 0; while a plugin is selected, this option is disabled.
+* **Audit (Lint) (Option 2):** Checks the selected plugin's manifest, that `main.lua` exists, calls the sandbox does not allow (`os.execute`, `io.open`, `dofile`...) and suggested keys that a preset already uses. It does not check the Lua syntax.
 * **Package (Option 3):** Prepares a local temporary clone of the official `plugin-registry` branch, validates metadata files, copies all plugin assets into the branch, appends/updates its index entry in the master `registry/index.toml` file (metadata only), and embeds the file list with SHA-256 hashes into the manifest copy. It also auto-assigns the MIT license and generates a license file if none is present. It also outputs the absolute path of the local registry cache where the plugin was packaged.
-* **Install local development plugin (Option 4):** Copies the active development plugin directly into Pairee's runtime directory and registers it in the lockfile (`plugins.lock`). This makes it appear instantly in the "Installed Plugins" list (Tab 0) so you can execute and test it locally.
+* **Install local development plugin (Option 4):** Copies the active development plugin directly into Pairee's runtime directory and registers it in the lockfile (`plugins.lock`). This makes it appear instantly in the "Installed Plugins" list (Tab 1) so you can execute and test it locally.
 * **Submit plugin (GitHub PR) (Option 5):** Prompts for a commit description and initiates the submission process.
    - **With GitHub Token:** Pushes a new branch `plugin/<name>-<version>` and opens a Pull Request against `plugin-registry`: from your fork of `FittyAr/Pairee` (made automatically), or, if you own that repository or may push to it, from a new, unused branch of the repository itself. It never pushes to `plugin-registry`, `master` or `main`, so every submission is reviewed.
    - **Without GitHub Token (Manual):** Performs a local git commit in the temporary folder and prints the exact commands you need to run in your terminal to push and open the Pull Request manually.
    - **Security Note:** The token is shown as `*` while typed. It is never stored on disk or in environment variables; it is only held in memory during the PR transaction.
+* **Open folders (Options 6 to 8):** Open the plugin folder (6), the package folder (7) or the submit folder (8) in the active panel.
 
 For technical deep-dives:
 * 📚 [**Plugin Developer Guide on GitHub**](https://github.com/FittyAr/Pairee/blob/master/docs/plugin-dev-guide.md)
@@ -213,7 +214,7 @@ For technical deep-dives:
 When **Restore last session** (`restore_session`, **Options → Configuration → Interface**, on by default) is enabled, Pairee saves the session to `session.toml` in the config folder on exit and reopens it at the next start: every tab of both panels (folder, archive, view, sort, filter, name, lock and the entry under the cursor), the tab shown on each side, the focused side, panel visibility and Quick View.
 
 * A folder that no longer exists opens its nearest existing parent folder.
-* SFTP tabs are saved by the name of their SSH preset (never a password) and only reconnect when the tab is shown. If the preset is gone or the connection fails, the tab stays on your home folder and a notice explains why. Connections that were not opened from a preset are restored as your home folder.
+* Remote tabs (SFTP, FTP, WebDAV, S3) are saved by the name of their saved connection (never a password) and only reconnect when the tab is shown. If the connection is gone or fails, the tab stays on your home folder and a notice explains why. Connections that were not saved are restored as your home folder.
 * A damaged `session.toml` is ignored (a copy is kept as `session.toml.bak` and a warning is logged).
 * **Save setup** only stores the defaults (view, sort, panel visibility) used when there is no session to restore.
 
@@ -222,7 +223,7 @@ When **Restore last session** (`restore_session`, **Options → Configuration �
 pairee [--cwd-file <file>] [--print-cwd] [--no-mouse] [--standalone] [<left folder> [<right folder>]]
 ```
 * `<left folder>` / `<right folder>` open in the shown tab of each panel, overriding the restored folders (other tabs are kept). A file opens its folder with the cursor on it.
-* `--cwd-file <file>` writes the folder of the focused panel to `<file>` on exit (empty for SFTP panels), so a shell function can `cd` there.
+* `--cwd-file <file>` writes the folder of the focused panel to `<file>` on exit (empty for remote panels), so a shell function can `cd` there.
 * `--print-cwd` prints that folder to standard output on exit.
 * `--no-mouse` starts without mouse capture, whatever the configuration says.
 * `--standalone` opens Pairee in a new, dedicated console window.
@@ -277,5 +278,5 @@ For complex modules, please consult their dedicated documentation guides:
 * **Git Integration:** See [Git Integration Reference Manual](git_integration.md).
 * **Detailed Configurations:** See [Configuration Settings Manual](configuration_details.md).
 * **Keyboard Shortcuts Cheatsheet:** See [Keyboard Shortcuts Guide](keyboard_shortcuts.md).
-* **Plugin Lua API:** See the [Plugin Lua API Reference](plugins_en.md) for the full `pairee.*` namespace (including the new `pairee.emit`, `pairee.confirm`, `pairee.input`, `pairee.which`, `pairee.notify`, `pairee.file_cache`, and `pairee.utils.*` from the M0 plugin system evolution).
+* **Plugin Lua API:** See the [Plugin Lua API Reference](plugins.md) for the full `pairee.*` namespace (including the new `pairee.emit`, `pairee.confirm`, `pairee.input`, `pairee.which`, `pairee.notify`, `pairee.file_cache`, and `pairee.utils.*` from the M0 plugin system evolution).
 

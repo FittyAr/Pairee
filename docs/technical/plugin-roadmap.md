@@ -1,6 +1,13 @@
 # Pairee Plugin System — Evolution Roadmap
 
-> **Internal Pairee design document. Enumerates the gaps in the current plugin system, specifies the new runtime surface (typed userdata, sync/async contexts, command builder, UI widgets, dialogs, utils), and lays out a phased implementation plan (M0–M5).**
+> **Status: Historical (implemented as of Lua API 1.3.0, Pairee 0.11.0).**  
+> Sections 1 to 9 and the appendices are the original plan, written against Pairee 0.6.1: their code, paths and names are the plan's, not today's. The current API is in [api/lua/v1.md](../api/lua/v1.md).
+>
+> **Still open:**
+> - `realtime` / `debounce` in `pairee.input` (accepted, no effect) and the `timeout` of `pairee.notify` (only logged).
+> - G10, more events: only `on_cd`, `on_hover`, `on_key` and `on_mouse` are sent. There is no `on_focus`.
+> - M5, removing the 1.0 API (`pairee.app.confirm` / `input`, `fs.list`, `fs.spawn`, the 1.0 widget forms).
+
 
 ---
 
@@ -42,12 +49,14 @@
 | M4 `km` | Covered by the existing `pairee.keymap` | `bindings/keymap.rs` |
 | M4 `cx` beyond `active` / `left` / `right` (`tabs`, `tasks`, `yanked`) | Done (plus `url` on every folder) | `bindings/cx.rs`, `manager/snapshot_build.rs` |
 | M4 `preview_code` / `preview_widget` | Done; `preview_code` numbers the lines and reuses the editor/viewer highlighter (`crate::syntax`, theme syntax colors, user's on/off and size limit) | `bindings/preview.rs` |
-| G11 settings form | Done: `c` / Enter in the Plugin Manager opens a schema-driven form; saved to `[settings.plugin_settings.<name>]`, plugins reloaded | `app/input_popup/plugin_menu/settings.rs`, `ui/popup/plugin_menu/settings.rs` |
+| G11 settings form | Done: `c` / Enter in the Plugin Manager opens a schema-driven form; saved to `[plugin_settings.<name>]`, plugins reloaded | `app/input_popup/plugin_menu/settings.rs`, `ui/popup/plugin_menu/settings.rs` |
 | Acceptance | `tests/plugin_acceptance/roadmap_api` (untrusted plugin over the new surface), `fzf` (Command with piped stdio; the test drives it with `sort`), `zoxide` (pure-Lua frecency over `on_cd` with sender checks and `pairee.state`), `code_preview` (`preview_code` with `Layout:split`, `Rect`, `Pad`, `Bar`, `Clear`, `Fill`, `:area`) | `src/plugin/acceptance.rs` |
 
 ---
 
 ## 1. Executive Summary
+
+*As of Pairee 0.6.1.*
 
 Pairee ships a working, sandboxed Lua plugin system built on `mlua`. The current surface (`pairee.app`, `pairee.fs`, `pairee.ui`, `pairee.ps`, `pairee.log`, `pairee.sync`) covers the basic use cases — previewers, hooks, commands, pub/sub, settings, i18n, F1 help, a developer TUI wizard, and a registry with SHA-256 distribution.
 
@@ -61,7 +70,7 @@ The reference material at `example/reference/` (a vendored third-party plugin sy
 
 ## 2. Current State Inventory
 
-This section lists everything the current Pairee plugin system actually exposes and routes, based on a full read of `src/plugin/`. Every entry cites the source file and line.
+*As of Pairee 0.6.1.* This section lists everything the plugin system exposed and routed then, based on a full read of `src/plugin/`. Every entry cites the source file and line.
 
 ### 2.1 Engine and lifecycle
 
@@ -150,17 +159,23 @@ Plugins receive a thin table and must derive everything else themselves. There i
 
 ### 3.2 No sync context / no live state — G2
 
+**Status (2026-12-11):** closed. `pairee.cx`, refreshed by `pairee.sync` and `--- @sync`.
+
 `src/plugin/runtime/bindings/sync.rs:8-56` is the only bridge. There is no global equivalent of a live context (call it `cx`). Plugins read `pairee.app.cwd()` (which reads from `_current_snapshot` set by `sync.rs:41`) but cannot iterate the panel, list selected files, get cursor position, read tasks progress, or query the other panel.
 
 This is the deepest single gap: every advanced UI feature (previewers that depend on the cursor, hooks that depend on selection, pluggable panels) is blocked.
 
 ### 3.3 No `Command` builder — G3
 
+**Status (2026-12-11):** closed. `pairee.Command` with streaming children (`bindings/process/`).
+
 `src/plugin/runtime/bindings/fs.rs:130-161` is a single `spawn(cmd, args)` that calls `tokio::process::Command::new(&cmd).args(&args).output().await` and returns `{stdout, stderr, status}`. No stdin, no env, no cwd, no streaming, no kill, no INHERIT/PIPED/NULL distinction. No `Child` object. No `Output`/`Status` userdata.
 
 This alone prevents the entire class of interactive plugins (fuzzy finders, history navigators, REPL integrations) that depend on bidirectional stdin/stdout control.
 
 ### 3.4 `fs.*` is sync-blocking and minimal — G4
+
+**Status (2026-12-11):** closed. `mkdir`, `remove`, `rename`, `copy`, `read_dir`, `file`, `cha` and remote URLs. I/O is still blocking, under `block_in_place` on the plugin worker.
 
 `src/plugin/runtime/bindings/fs.rs:43-127` uses `std::fs::read_to_string`, `std::fs::write`, `std::fs::metadata`, `std::fs::read_dir` — **synchronous I/O inside `create_function`/`create_async_function`**. These block the plugin worker thread (and indirectly the tokio runtime worker if scheduled on one). Missing: `mkdir`, `remove`, `rename`, `copy` (only `spawn_copy_task` exists, which is UI-bound), `read_dir({glob, limit, resolve})`, `Access`/`Fd` builder, typed errors.
 
@@ -172,9 +187,13 @@ This alone prevents the entire class of interactive plugins (fuzzy finders, hist
 
 ### 3.6 Pub/sub is local-only and shallow — G6
 
+**Status (2026-12-11):** closed for local messages (sender metadata, reserved names, size and queue limits). A bridge between computers is out of this design.
+
 `src/plugin/runtime/bindings/ps.rs:5-60` uses a per-VM Lua table `_callbacks` (line 8) to store subscriptions. Cross-plugin communication is achieved by Rust `emit_event` (`src/plugin/hooks.rs:4-17`) iterating all loaded plugins and calling each one's VM. There is no remote bridge, no serialization layer, no equivalent of a cross-instance delivery system, no `pub_to`. The `pairee.ps.unsub` (line 47-57) sets the event entry to `nil` but does not handle the case where multiple plugins subscribed to the same event.
 
 ### 3.7 `cd` and `set_focus` are the only action-dispatch entry points — G7
+
+**Status (2026-12-11):** closed. `pairee.emit` runs any keymap action; untrusted plugins only the non-destructive ones.
 
 `src/plugin/runtime/bindings/app.rs:31-73` registers only `cd(path)` and `set_focus(side)`. The `PluginRequest` enum (`src/plugin/manager.rs:42-85`) has 11 variants, but they are all read operations (Notify, Cd, SetFocus, Confirm, Input) or special-purpose (SpawnCopyTask, UpdatePluginWidget, PluginMenuLoaded, DevPluginScan, GetStateSnapshot). There is no `EmitAction(name, args)` variant that would let a plugin trigger any of Pairee's `Action` enum (defined in `src/keybindings/actions.rs`).
 
@@ -189,6 +208,8 @@ This alone prevents the entire class of interactive plugins (fuzzy finders, hist
 `src/plugin/registry.rs:17-29` defines only `PluginTaskRequest::{ Peek, ExecuteCommand, EmitEvent }`. `Preload` and `Seek` are documented in `docs/plugin-dev-guide.md:8` but not implemented. The `PreviewJob` (`registry.rs:10-15`) only carries `file_path, area_width, area_height, skip` — no `file` userdata, no `mime`.
 
 ### 3.10 Event coverage is thin — G10
+
+**Status (2026-12-11):** partly open. `on_cd`, `on_hover`, `on_key` and `on_mouse` are sent; the rest of the list is not.
 
 `docs/plugin-dev-guide.md:38` lists only `on_cd`, `on_hover`, `on_key`, `on_focus`. A richer set of internal events (`reveal`, `select`, `toggle`, `yank`, `paste`, `update_yanked`, `update_mimes`, `update_files`, `tasks:update_succeed`, `update_peeked`, `update_spotted`) is not exposed to plugins.
 
@@ -570,7 +591,7 @@ Pairee already has a documented public API (`pairee.app.*`, `pairee.fs.*`, `pair
 
 3. **Manifest migration**: bump `min_pairee` in any bundled plugins. No manifest schema change required; existing manifests continue to work because new fields are optional.
 
-4. **Documentation**: update `docs/plugin-dev-guide.md` and `docs/technical/plugin-system-design.md` to reflect the new API. The new `plugin-roadmap.md` (this document) is the migration reference. The Spanish version (`plugin-roadmap-es.md`) is also published for parity.
+4. **Documentation**: update `docs/plugin-dev-guide.md` and `docs/technical/plugin-system-design.md` to reflect the new API. The new `plugin-roadmap.md` (this document) is the migration reference.
 
 ---
 
@@ -790,4 +811,4 @@ The Pairee plugin system is, and will remain, an original design. Pairee's exist
 
 ---
 
-*Prepared by the Pairee maintainers as an internal design document. All `file:line` references are accurate as of Pairee 0.6.1 (current `main`). No external names are referenced in this document or in the proposed Pairee API.*
+*Prepared by the Pairee maintainers as an internal design document. All `file:line` references are from Pairee 0.6.1; many have moved since. No external names are referenced in this document or in the proposed Pairee API.*

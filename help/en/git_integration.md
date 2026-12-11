@@ -7,8 +7,8 @@ Pairee features a fully integrated Git dashboard that allows you to monitor and 
 ## 1. Opening the Git Dashboard & Menu Actions
 
 ### 1.1 Dashboard Shortcut
-* **Hotkey Shortcut:** Press **`Alt+G`** (or **`Alt+g`**) while inside any directory that belongs to a Git repository.
-* **Top Menu:** Select **`Left Panel`** (or **`Right Panel`**) -> **`Git panel`**.
+* **Hotkey Shortcut:** Press **`Ctrl+Alt+G`** (`Alt+G` in the Standard preset, also `Space g g` in Neovim) while inside any directory that belongs to a Git repository.
+* **Top Menu:** Select **`Left`** (or **`Right`**) -> **`Git panel`**.
 * The panel opens immediately and reads the repository in the background: the title shows "⟳ Loading…" until status, log, branches, stashes and tags arrive. After an operation (stage, commit, checkout, fetch…) and when you refresh the panel (`F5`, or `r` on the Status, Stash and Tags tabs; on the Log tab `r` reverts a commit and on the Branches tab it renames a branch) the panel keeps its current contents while it is reloaded. Older commits are fetched in the background as you scroll down the Log tab.
 * Local operations (stage, unstage, discard, add to `.gitignore`, diffs, commit, stash, branch, tag, checkout, merge, rebase, reset, cherry-pick, revert, remotes) also run in the background: the title shows "⟳ Working…" meanwhile, a second operation waits until the first one ends, and a failure opens an error message over the panel (`Esc` returns to it).
 
@@ -84,7 +84,7 @@ Lists all local branches and remote-tracking branches with ahead/behind commit c
     - On a local branch: switches to that branch.
     - On a remote branch: checks out by automatically creating a local branch tracking the remote.
   - **`n`**: Creates a new branch from HEAD.
-  - **`d` / `Delete`**: Deletes the selected branch (works for local branches and remote branches on origin, with confirmation).
+  - **`d` / `Delete`**: Deletes the selected branch (local branches and branches of any remote, with confirmation).
   - **`r`**: Renames the selected local branch.
   - **`b`**: Rebases the current branch onto the selected branch (with confirmation).
   - **`m`**: Merges the selected branch into the current branch (with confirmation).
@@ -135,11 +135,11 @@ Local changes that the operation would overwrite still make it fail before anyth
 From any dashboard tab:
 * **`f`**: Fetch updates from the upstream remote.
 * **`l`**: Pull changes (fetch + merge/fast-forward) from the upstream remote branch; conflicts leave the merge in progress (see 2.6).
-* **`u`**: Push local branch commits to the remote branch (automatically sets `--set-upstream` when needed).
+* **`u`**: Push local branch commits to the remote branch (automatically sets `--set-upstream` when needed). On the Tags tab `u` pushes the tags instead.
 
 ### 3.2 Multi-Remote Management Dialog (`R`)
 Pressing **`R`** in the Branches tab opens the Remote Management dialog:
-* View all configured remotes with their fetch and push URLs.
+* View all configured remotes with their URL.
 * **`a`**: Add a new remote (prompts for name and URL).
 * **`d` / `Delete`**: Remove the selected remote (with confirmation).
 

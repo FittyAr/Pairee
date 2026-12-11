@@ -8,7 +8,8 @@ es-co, es-cl, es-us): the languages of `lang/` and the `<Resource>` entries of
 `manifests/msix/AppxManifest.xml`. Before each release, add "What's new in
 X.Y.Z" and "Novedades de la X.Y.Z" (from `docs/CHANGELOG.md`): the
 Microsoft Store workflow copies them into every listing, by these exact
-headings (`microsoft-store-publishing.md`). Limits: description 10,000 characters,
+headings, once its secrets are set (`microsoft-store-publishing.md`); until
+then they are pasted by hand. Limits: description 10,000 characters,
 "What's new" 1,500, 20 features of 200 characters, 7 search terms of 30
 characters (21 words in all).
 
@@ -33,8 +34,8 @@ BUILT-IN TOOLS
 
 MAKE IT YOURS
 • Keyboard presets for Norton Commander / Far, Windows Explorer / VS Code / Total Commander, Neovim and yazi; any key can be changed from a searchable list.
-• Themes with semantic colors, full mouse support and a configuration dialog for every setting.
-• Lua plugins with a versioned API, a plugin manager and a signed plugin registry; Secure Mode sandboxes plugins you do not trust.
+• Themes with semantic colors, full mouse support and a configuration dialog.
+• Lua plugins with a versioned API, a plugin manager and a signed plugin registry; plugins you have not trusted run in a sandbox, and Secure Mode also restricts the trusted ones.
 • Interface and help in English and Spanish.
 
 Pairee is free and open source (GPL-3.0): https://github.com/FittyAr/Pairee. It runs in Windows Terminal or any console; type `pairee` to start it.
@@ -111,8 +112,8 @@ HERRAMIENTAS INCLUIDAS
 
 A TU MANERA
 • Esquemas de teclado de Norton Commander / Far, Explorador de Windows / VS Code / Total Commander, Neovim y yazi; cualquier tecla se cambia desde una lista con búsqueda.
-• Temas con colores semánticos, soporte completo de mouse y un diálogo de configuración para cada opción.
-• Plugins en Lua con una API versionada, administrador de plugins y un registro de plugins firmado; el Modo seguro aísla los plugins en los que no confías.
+• Temas con colores semánticos, soporte completo de mouse y un diálogo de configuración.
+• Plugins en Lua con una API versionada, administrador de plugins y un registro de plugins firmado; los plugins en los que no confías se ejecutan aislados, y el Modo seguro limita también a los de confianza.
 • Interfaz y ayuda en español e inglés.
 
 Pairee es libre y de código abierto (GPL-3.0): https://github.com/FittyAr/Pairee. Funciona en Windows Terminal o en cualquier consola; escribe `pairee` para iniciarlo.

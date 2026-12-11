@@ -17,7 +17,7 @@ Dentro del `main.lua` de un plugin, la tabla `pairee` es el único punto de entr
 | `pairee.which({cands, silent})` | Pide al usuario presionar una de varias teclas candidatas | Implementado (TUI) |
 | `pairee.cx` | Contexto vivo del panel (`active.cwd` / `url`, `hovered` File, `selected`; `tabs`, `tasks`, `yanked`) | Se rellena dentro de `pairee.sync`; `tabs` / `tasks` / `yanked` / `url` nuevos en 1.3 |
 | `pairee.notify({title, content, level, timeout})` | Muestra una notificación estructurada | Nuevo en M0 |
-| `pairee.file_cache({file, skip})` | Obtiene una ruta de caché estable para un par `(archivo, skip)` | Nuevo en M0 |
+| `pairee.file_cache(file, skip)` | Obtiene una ruta de caché estable para un par `(archivo, skip)` | Nuevo en M0 |
 | `pairee.utils.target_os()` | Devuelve `"linux"` / `"macos"` / `"windows"` / ... | Nuevo en M0 |
 | `pairee.utils.target_family()` | Devuelve `"unix"` / `"windows"` / `"wasm"` | Nuevo en M0 |
 | `pairee.utils.time()` | Devuelve el epoch UNIX actual en segundos (float) | Nuevo en M0 |
@@ -51,7 +51,7 @@ Dentro del `main.lua` de un plugin, la tabla `pairee` es el único punto de entr
 pairee.emit("cd", "/tmp")                        -- argumento string
 pairee.emit("cd", { path = "/tmp" })             -- argumento tabla
 pairee.emit("set_focus", "left")                 -- alias: "focus" también funciona
-pairee.emit("select", { url = f.url, state = true })
+pairee.emit("select_item")                       -- cualquier id de acción del mapa de teclas, sin argumentos
 ```
 
 `args` se convierte a un valor JSON (tabla Lua → objeto JSON, tabla Lua con índices enteros → array JSON, escalar → escalar JSON) y se reenvía al hilo principal. El despachador ejecuta la acción sincrónicamente en el hilo principal.
@@ -60,7 +60,7 @@ pairee.emit("select", { url = f.url, state = true })
 |---|---|---|---|
 | M0 | `"cd"` | `string` o `{path = string}` | Navega el panel activo a la ruta dada |
 | M0 | `"set_focus"` / `"focus"` | `string` o `{side = string}` | Cambia el foco a `"left"` o `"right"` |
-| Futuro | *cualquier otra acción* | según resolver | Loguea un aviso en M0; despachará a través del resolver en una fase posterior |
+| Estable | cualquier id de acción del mapa de teclas (`copy`, `go_to_tab_2`, `plugin.<nombre>.<comando>`) | ninguno | La ejecuta como una pulsación de tecla; los plugins untrusted solo pueden disparar acciones no destructivas (ver §9) |
 
 El despachador es fire-and-forget; `pairee.emit` no devuelve resultado.
 
@@ -79,7 +79,7 @@ local ok = pairee.confirm({
 })
 if not ok then return end
 
--- Input: devuelve una tabla { value, event } al enviar, o nil al cancelar.
+-- Input: devuelve una tabla { value, event }; event es 1 con Enter y 2 con Esc.
 local resultado = pairee.input({
     pos      = { "top-center", w = 60, h = 3 },
     title    = "Nuevo nombre de carpeta",
@@ -88,7 +88,7 @@ local resultado = pairee.input({
     realtime = false,
     debounce = 0.3,
 })
-if resultado then
+if resultado and resultado.event == 1 then
     print("usuario escribió:", resultado.value, "event:", resultado.event)
 end
 ```
@@ -151,12 +151,12 @@ La forma legacy `pairee.app.notify(title, msg, level)` sigue funcionando y respe
 
 ---
 
-## 6. `pairee.file_cache({file, skip})` — ruta de caché estable
+## 6. `pairee.file_cache(file, skip)` — ruta de caché estable
 
 Devuelve una ruta absoluta bajo `<caché de Pairee>/preview_cache/` que es única al par `(archivo, skip)`. Úsela para cachear salida costosa del previewer (conversiones de imagen, resultados de OCR, etc.) entre invocaciones.
 
 ```lua
-local cache = pairee.file_cache({ file = job.file.url, skip = job.skip })
+local cache = pairee.file_cache(job.file.url, job.skip)
 if cache then
     local f = io.open(cache, "r")
     if f then f:close() else -- genera el archivo de caché end
@@ -176,7 +176,7 @@ local now  = pairee.utils.time()           -- float segundos desde el epoch UNIX
 local hash = pairee.utils.hash("payload")  -- string hex de 16 caracteres
 ```
 
-`hash` no es criptográfico (usa el `DefaultHasher` de la librería estándar, basado en xxhash). Es estable entre ejecuciones del mismo binario de Pairee pero no es portable entre arquitecturas ni versiones de librería — no lo use para comparaciones sensibles a la seguridad.
+`hash` no es criptográfico (usa el `DefaultHasher` de la librería estándar, basado en SipHash). Es estable entre ejecuciones del mismo binario de Pairee pero no es portable entre arquitecturas ni versiones de librería — no lo use para comparaciones sensibles a la seguridad.
 
 ---
 
@@ -218,7 +218,7 @@ Cuando Secure Mode está activo (`secure_mode = true`, se alterna con `s` en el 
 - Se rechazan los argumentos que hacen que una herramienta declarada ejecute otro programa: `git -c core.sshCommand=…` (y otras claves de configuración que nombran programas, `alias.*`), `--upload-pack`, `--exec`, URLs `ext::`; `tar --to-command` / `--use-compress-program` / `-I`; `fd --exec`; `rg --pre`; `zip -TT`; `fzf --preview` y acciones de `--bind` que ejecutan comandos; `less +…`.
 - Las lecturas de archivos se restringen al workspace activo + los directorios de config y caché del usuario + las carpetas del plugin; las escrituras al workspace, la caché y la carpeta de datos del plugin (la carpeta de configuración de Pairee es de solo lectura).
 
-Consulte la sección `[sandbox]` en `docs/plugin-dev-guide-es.md` para la matriz completa.
+Consulte la sección 13, *Aislamiento (Sandboxing), Modo Confiable y Protección del Modo Seguro*, en `docs/plugin-dev-guide-es.md` para la matriz completa.
 
 ---
 
@@ -242,7 +242,7 @@ Consulte la sección `[sandbox]` en `docs/plugin-dev-guide-es.md` para la matriz
 | (sin equivalente) | `pairee.which({cands=..., silent=...})` | Overlay real de teclas |
 | (sin equivalente) | `pairee.cx.active.hovered` / `.selected` / `.cwd` | Userdata `File` dentro de `pairee.sync` |
 | `pairee.fs.spawn(cmd, args)` | `pairee.Command(cmd):arg(...):output()` | Child con streaming + PIPED |
-| (sin equivalente) | `pairee.file_cache({file=..., skip=...})` | M0 totalmente funcional |
+| (sin equivalente) | `pairee.file_cache(file, skip)` | M0 totalmente funcional |
 | (sin equivalente) | `pairee.utils.target_os / target_family / time / hash` | M0 totalmente funcional |
 
-Para el análisis de brechas completo y el roadmap a M1–M5, consulte [`docs/technical/plugin-roadmap-es.md`](../technical/plugin-roadmap-es.md).
+Para el análisis de brechas original y lo que sigue abierto, consulte [`docs/technical/plugin-roadmap.md`](../../docs/technical/plugin-roadmap.md) (en inglés).

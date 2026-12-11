@@ -143,14 +143,15 @@ pairee.app.hovered()                    -- table snapshot of hovered file
 ```lua
 pairee.confirm({ pos, title, body })    -- boolean (Y/Enter or N/Esc)
 pairee.input({ pos, title, value, obscure, realtime, debounce })
-                                        -- { value, event } or nil
+                                        -- { value, event }; event 1 = Enter, 2 = Esc
+                                        -- realtime and debounce: reserved, no effect yet
 pairee.which({ cands, silent })         -- 1-based index or nil
 ```
 
 ### `pairee.cx` — Panel context (inside `pairee.sync`)
 
 ```lua
-pairee.sync(function()
+local read = pairee.sync(function()
     local cwd = pairee.cx.active.cwd
     local hovered = pairee.cx.active.hovered  -- File userdata or nil
     if hovered then
@@ -159,6 +160,7 @@ pairee.sync(function()
     local selected = pairee.cx.active.selected -- File[]
     local url = pairee.cx.active.url            -- Url userdata of the folder
 end)
+read()   -- refreshes the snapshot, then runs the function
 ```
 
 `File` fields: `name`, `path`, `url`, `size`, `is_dir`, `is_symlink`, `mime`,
@@ -220,8 +222,8 @@ otherwise, and children are killed when their handle is dropped.
 
 ### `pairee.ui` — Widgets
 
-Widgets are userdata built with chained calls; `peek` returns one (see
-section 7). Every widget and text value takes the style methods `:style(s)`,
+Widgets are userdata built with chained calls; `peek` returns one, or a list of
+them (see section 7). Every widget and text value takes the style methods `:style(s)`,
 `:fg(color)`, `:bg(color)`, `:bold()`, `:dim()`, `:italic()`, `:underline()`,
 `:blink()`, `:reverse()`, `:hidden()`, `:crossed()` and `:reset()` (colors are
 theme names such as `"red"`, `"darkgray"` or `"#rrggbb"`).
@@ -248,9 +250,11 @@ ui.Layout():direction(ui.Layout.HORIZONTAL):margin(1)
 Constants: `ui.Align.{LEFT,CENTER,RIGHT}`, `ui.Wrap.{NO,YES,TRIM}`,
 `ui.Edge.{NONE,TOP,RIGHT,BOTTOM,LEFT,ALL}`,
 `ui.Border.{PLAIN,ROUNDED,DOUBLE,THICK}`, `ui.Layout.{HORIZONTAL,VERTICAL}`;
-`ui.Constraint.{Min,Max,Length,Percentage,Ratio,Fill}`. The layout is
-declarative: Pairee splits the preview area when it draws, so there is no
-`split(rect)`. The 1.0 forms (`ui.Gauge(ratio, label)`, `ui.Table(headers,
+`ui.Constraint.{Min,Max,Length,Percentage,Ratio,Fill}`. Pairee splits a
+`Layout` with children when it draws; `Layout:split(rect)` returns the
+rectangles instead, to place widgets yourself with `widget:area(rect)`.
+`job.area` is a `ui.Rect`, and `ui.Pad`, `ui.Pos`, `ui.Bar`, `ui.Clear` and
+`ui.Fill` complete the set (see [api/lua/v1.md](api/lua/v1.md)). The 1.0 forms (`ui.Gauge(ratio, label)`, `ui.Table(headers,
 rows)`, `ui.Span(text, color)`, tables with a `type` field) still work. A
 widget may hold at most 100 000 nodes and 8 MiB of text.
 
@@ -275,8 +279,9 @@ file.cha                                      -- the same for a File
 pairee.Error.custom("message")                -- err.kind, err.code, err.message
 ```
 
-`Path` and `Url` never touch the disk. Every `pairee.fs` function also accepts
-a `Path` or a local `Url`. The newer APIs (`fs.cha`, `clipboard`, `state`,
+`Path` and `Url` never touch the disk. `pairee.fs.mkdir`, `remove`, `rename`,
+`copy`, `file`, `read_dir` and `cha` also accept a `File`, a `Path` or a
+`Url`; the other functions take a string, so pass `tostring(path)`. The newer APIs (`fs.cha`, `clipboard`, `state`,
 `image`, `preview_code`, `preview_widget`) return `value, nil` on success and
 `nil` (or `false`), `Error` on failure; `err.kind` is an `std::io` kind such
 as `"NotFound"` or `"PermissionDenied"`. Older APIs keep throwing.
@@ -556,7 +561,6 @@ print(state.cwd)
 ```
 
 **Rules:**
-- `pairee.sync()` must be called at plugin load time (top-level or inside `setup`), not inside async callbacks.
 - The returned callable is safe to call from any async context.
 
 ### Annotations
@@ -598,6 +602,16 @@ end)
 
 Use namespaced event names (`your-plugin-name:event`) to avoid conflicts.
 
+The callback gets a second argument, `meta`, filled in by Pairee:
+`meta.from_host` is `true` for Pairee's own events (`on_cd`, `on_hover`,
+`on_key`, `on_mouse`); for a plugin's message, `meta.sender` is its name and
+`meta.trusted` its trust. Check them before acting on a message.
+
+Limits: an untrusted plugin cannot publish reserved names (`on_*`,
+`pairee.*`); a payload holds at most 1 MiB as JSON; `pub` raises an error
+while 64 messages are still being delivered; and an event for a plugin whose
+queue is full is dropped.
+
 ---
 
 ## 12. Debugging and Error Handling
@@ -617,12 +631,11 @@ pairee.log.error("Failed to parse row: " .. tostring(err))
 * These exceptions are intercepted and displayed in an error box in the UI indicating the plugin name, the file and line number, and the first line of the error message (also when `main.lua` fails while loading). To avoid a flood, a plugin gets at most one box every 10 seconds and the same message is not shown again for 5 minutes; no box is shown when the plugin itself called `pairee.notify` with level `"error"` or `"warn"` in the 10 seconds before.
 * A full backtrace is written to `app.log` to help you troubleshoot.
 
-### 12.3 CLI Debug Mode
-To run Pairee in debug mode and trace your plugin execution live, launch the executable from a separate terminal with:
+### 12.3 Following the Log Live
+Keep a second terminal open with the log while Pairee runs (the path on Linux):
 ```bash
-pairee --plugin-debug <plugin-name>
+tail -f ~/.cache/FittyAr/Pairee/app.log
 ```
-All calls to `pairee.log.*` and Lua runtime errors from that plugin will be output directly to stdout in the launching console.
 
 ---
 
@@ -636,7 +649,7 @@ By default, all plugins run in **Untrusted Mode** (`trusted = false`), which iso
 * **Banned Runtimes:** Global functions capable of dynamic script evaluation (`load`, `loadstring`, `dofile`, `loadfile`) are disabled.
 * **Require Isolation:** `require("lib.util")` loads `lib/util.lua` (or `lib/util/init.lua`) from the plugin's own folder, runs it once and caches the result in a table private to the plugin. It works for untrusted and trusted plugins alike (it does not need the `package` library). Module names are plain dotted identifiers (letters, digits, `_`, `-`); `..`, separators, symlinks and junctions cannot reach files outside the plugin folder.
 * **No Commands:** Any call to `pairee.fs.spawn()` will immediately throw a runtime error.
-* **Filesystem Jail:** `pairee.fs` can only read inside the plugin's own directory and its private data directory (`pairee.fs.data_dir()`: `<data>/pairee/plugin-data/<plugin name>`, created for you; data that older versions kept under `<name>.pairee` is moved there), and can only write inside the data directory. This applies whether or not Secure Mode is enabled; `..` segments and symlinks cannot escape it.
+* **Filesystem Jail:** `pairee.fs` can only read inside the plugin's own directory and its private data directory (`pairee.fs.data_dir()`: `<data>/FittyAr/Pairee/plugin-data/<plugin name>` on Linux, created for you; data that older versions kept under `<name>.pairee` is moved there), and can only write inside the data directory. This applies whether or not Secure Mode is enabled; `..` segments and symlinks cannot escape it.
 * **Preview exception:** `pairee.image.show`, `pairee.image.info` and `pairee.preview_code` also accept the file being previewed; they hand it to the host and return an opaque widget (or the image size), never its content. `pairee.image.precache` decodes pixels the plugin can read back, so it only takes sources inside the jail.
 * **Clipboard:** an untrusted plugin may write the clipboard but not read it (reading needs a trusted plugin outside Secure Mode).
 
@@ -660,7 +673,7 @@ When a plugin is explicitly trusted by the user, it runs in **Trusted Mode**:
 To prevent data exfiltration, users can enable a global **Secure Mode** in their settings. This mode acts as an overriding runtime firewall:
 * **Activation:** Configured in `config.toml` as `secure_mode = true` (or **Configuration → Language & Plugins → Secure Mode for all plugins**). This configuration is read-only at runtime and completely immutable from Lua.
 * **Restricted standard library:** a trusted plugin gets the same Lua libraries as an untrusted one plus `coroutine` and a clock-only `os` (`os.time`, `os.date`, `os.clock`, `os.difftime`): no `io`, `package`, `load` / `loadfile` / `dofile`, `os.execute`, `os.remove`, `os.rename`, `os.getenv` or `os.exit`, which would bypass the jail and the process allowlist below.
-* **Network & Socket Ban:** TCP/UDP socket creation and HTTP requests are completely disabled at the engine level for all plugins, including those with `trusted = true`.
+* **Network & Socket Ban:** Pairee has no socket or HTTP API, and network programs are on the deny list below, for trusted plugins as well. `pairee.fs` can still read the remote connections open in a panel.
 * **Process Allowlist:** In Secure Mode a trusted plugin may only spawn (`pairee.Command`, `pairee.fs.spawn`) programs it declares in its manifest:
   ```toml
   [permissions]
@@ -672,7 +685,7 @@ To prevent data exfiltration, users can enable a global **Secure Mode** in their
 * **Environment and working directory:** `Command:env` is limited to locale/terminal/colour variables and `Command:cwd` to folders inside the **write** jail (see `pairee.Command`), so a declared tool cannot be turned into a code runner through `GIT_SSH_COMMAND`, `LD_PRELOAD`, `PAGER` and similar variables, nor run inside Pairee's config folder. The paths the common options of `tar` (`-C`, `-f` when creating), `git` (`-C`, `--work-tree`, the `clone`/`init`/`worktree add` destination) and `zip` (the archive, `-b`) make the tool write are checked against the same jail. This is a best-effort list for those three tools: Pairee does not parse the paths of other declared tools (their read paths included), so declare only tools you need and keep them to the workspace.
 * **Arguments:** options that make a declared tool run another program are refused (Git config keys naming programs via `-c` or `git config`, `--upload-pack`, `--exec`, `--git-dir`, `rebase -x`, `difftool -x`, `grep -O`, `submodule foreach`, `bisect run`, `filter-branch`, `send-email`; `tar --to-command` / `-I`; `rg --pre`; `fd --exec`; `fzf --preview`; ...). `git` always runs with `-c safe.bareRepository=explicit` before the plugin's arguments.
 * **FS Sandboxing:** For trusted plugins, file **reads** (`pairee.fs`) are locked to the workspace, the user's config and cache directories, and the plugin's own and data directories. The workspace is the **local folder of the active panel** (it follows the user as they navigate), not the folder Pairee was launched from; the user's home folder and a filesystem root are never a workspace, so while the panel stands there a plugin only reaches its own, data and cache folders (and reads the config folder). **Writes** are limited to the workspace, the cache and the plugin's data directory: Pairee's config directory (`config.toml`, `keybindings.toml`, associations, the user menu, `plugins/`, `plugins.lock`) is read-only, so a plugin cannot switch Secure Mode off or trust itself. Nothing inside a `.git` folder is writable (its `config` and hooks run programs). Untrusted plugins keep their stricter jail (13.1).
-* **Fails closed:** if `config.toml` cannot be parsed, plugins run in Secure Mode until it is fixed (the startup error says so).
+* **Fails closed:** if `config.toml` cannot be parsed, plugins run in Secure Mode until it is fixed (the startup error says so). Running Pairee as root on Linux or macOS forces Secure Mode too.
 
 ### 13.4 Resource limits
 Every plugin has a memory cap (128 MiB untrusted, 512 MiB trusted) and a CPU watchdog: each call Pairee makes into the plugin (`main.lua`, `setup`, `entry`, `peek`, hook callbacks) may run for at most 10 seconds, time spent inside C functions such as `string.rep` included. The clock only runs while the plugin is executing: while a call waits for a dialog, `pairee.sync`, a sleep or a child process it is paused. A call over budget is aborted with `plugin aborted: exceeded its execution time limit`, and `pcall` cannot catch it; the next call starts with a fresh budget.
@@ -717,11 +730,12 @@ Run them from inside the plugin folder (they act on the current directory):
 The interactive TUI developer tools (accessible via **Top Menu Bar (F9) → Files → Plugin commands** → `Developer Tools` tab when developer mode is enabled) provide the following suite of utilities:
 
 * **Active Plugin Selection (Option 0):** Opens an interactive modal selection list displaying all detected development plugins. It lists all plugins found under `plugins_dev_dir` (the development folder, `plugins-dev` beside the plugins folder by default: `~/.config/FittyAr/Pairee/plugins-dev` on Linux) and also scans the active directories of Panel 1 and Panel 2 for a `manifest.toml` file, letting you choose the targeted plugin from the list with your keyboard.
-* **Initialize boilerplate (Option 1):** Guides the developer step-by-step to create a new plugin skeleton under your development directory. Upon successful creation, the new plugin is automatically set as the active plugin (Option 0) and Option 1 is disabled.
-* **Audit (Lint) (Option 2):** Scans the active plugin folder and performs syntax and security audits on Lua and manifest files.
+* **Initialize boilerplate (Option 1):** Guides the developer step-by-step to create a new plugin skeleton under your development directory. Select it afterwards in Option 0; while a plugin is active, Option 1 is disabled.
+* **Audit (Lint) (Option 2):** Scans the active plugin folder and checks the manifest, that `main.lua` exists, calls the sandbox does not allow and suggested keys that a preset already uses. It does not check the Lua syntax.
 * **Package (Option 3):** Prepares a local temporary clone of the `plugin-registry` branch, copies all plugin assets, builds/updates the registry index entries, and displays the exact absolute path where it was packaged in the registry cache.
 * **Install Local (Option 4):** Copies the active plugin to the local plugins runtime folder and registers it in `plugins.lock` for immediate TUI testing.
-* **Submit Plugin (GitHub PR) (Option 5):** Submission wizard that collects descriptions, git commits, and optional GitHub PATs to automatically push to a fork and open a Pull Request.
+* **Submit Plugin (GitHub PR) (Option 5):** Submission wizard that collects descriptions, git commits, and optional GitHub PATs to push a new branch (to the official repository if your account may push there, else to your fork) and open a Pull Request.
+* **Open folders (Options 6 to 8):** Open the plugin folder (6), the package folder (7) or the submit folder (8) in the active panel.
 
 ### 15.3 Publication Checks Troubleshooting Guide
 `pairee developer package`, `pairee developer submit` and the TUI **Package** / **Submit** options stop at the first failed check below. The message is shown as is (there are no error codes):
@@ -743,7 +757,7 @@ The interactive TUI developer tools (accessible via **Top Menu Bar (F9) → File
 | `file '...' cannot be published: ...` | A file name the installer would refuse: a Windows device name (`con`, `aux`, `nul`, `com1`...), a trailing dot or space, characters `<>"|?*`, or two names that differ only in case. | Rename the file. |
 | `the plugin is too large to publish: ...` | More than 1000 files, a file over 16 MiB, or more than 64 MiB in total. | Remove or shrink files. |
 
-Lua syntax, translation coverage and key alignment are not checked at packaging time: run `pairee developer lint` and test the plugin locally (section 14). `scripts/check_translations.py` only covers Pairee's own `lang/` files.
+Lua syntax, translation coverage and key alignment are not checked, neither at packaging time nor by `pairee developer lint`: test the plugin locally (section 14). `scripts/check_translations.py` only covers Pairee's own `lang/` files.
 
 ### 15.4 Plugin Template Branch (`plugin-template`)
 
@@ -876,7 +890,7 @@ git_path    = { type = "string", default = "git", description = "Custom Git exec
 max_depth   = { type = "integer", default = 3, description = "Max directory recursion depth" }
 ```
 
-The form shows the focused setting's `description` and default. Save checks every value against its type (an invalid one is named and focused); Defaults puts every field back to the schema default. Only values that differ from the defaults are stored, in `config.toml` under `[settings.plugin_settings.<plugin>]`, and the plugins are reloaded so the new values apply at once.
+The form shows the focused setting's `description` and default. Save checks every value against its type (an invalid one is named and focused); Defaults puts every field back to the schema default. Only values that differ from the defaults are stored, in `config.toml` under `[plugin_settings.<plugin>]`, and the plugins are reloaded so the new values apply at once.
 
 ### 18.2 Accessing Settings in Lua
 The resolved settings values are made available directly to your Lua script inside the read-only global table `pairee.settings`:

@@ -111,7 +111,7 @@ Un complemento es una carpeta que contiene un script Lua principal, un manifiest
 ~/.config/FittyAr/Pairee/plugins/
 └── my-plugin.pairee/       # <nombre>.pairee; name del manifiesto = "my-plugin"
     ├── main.lua              # Requerido — punto de entrada
-    ├── manifest.toml         # Requerido — metadatos y atajos de teclado
+    ├── manifest.toml         # Requerido — metadatos y comandos
     ├── utils.lua             # Submódulo opcional
     └── lang/                 # Archivos de localización opcionales
         ├── en.toml
@@ -143,14 +143,15 @@ pairee.app.hovered()                    -- snapshot tabla del archivo resaltado
 ```lua
 pairee.confirm({ pos, title, body })    -- boolean (S/Enter o N/Esc)
 pairee.input({ pos, title, value, obscure, realtime, debounce })
-                                        -- { value, event } o nil
+                                        -- { value, event }; event 1 = Enter, 2 = Esc
+                                        -- realtime y debounce: reservados, aún sin efecto
 pairee.which({ cands, silent })         -- índice 1-based o nil
 ```
 
 ### `pairee.cx` — Contexto del panel (dentro de `pairee.sync`)
 
 ```lua
-pairee.sync(function()
+local leer = pairee.sync(function()
     local cwd = pairee.cx.active.cwd
     local hovered = pairee.cx.active.hovered  -- userdata File o nil
     if hovered then
@@ -159,6 +160,7 @@ pairee.sync(function()
     local selected = pairee.cx.active.selected -- File[]
     local url = pairee.cx.active.url            -- userdata Url de la carpeta
 end)
+leer()   -- actualiza el snapshot y ejecuta la función
 ```
 
 Campos de `File`: `name`, `path`, `url`, `size`, `is_dir`, `is_symlink`,
@@ -223,7 +225,7 @@ se matan cuando se suelta su handle. `child:read(len)` devuelve como máximo
 ### `pairee.ui` — Widgets
 
 Los widgets son userdata que se construyen encadenando llamadas; `peek`
-devuelve uno (ver sección 7). Todo widget y todo texto acepta los métodos de
+devuelve uno, o una lista de ellos (ver sección 7). Todo widget y todo texto acepta los métodos de
 estilo `:style(s)`, `:fg(color)`, `:bg(color)`, `:bold()`, `:dim()`,
 `:italic()`, `:underline()`, `:blink()`, `:reverse()`, `:hidden()`,
 `:crossed()` y `:reset()` (los colores son nombres de tema como `"red"`,
@@ -251,9 +253,11 @@ ui.Layout():direction(ui.Layout.HORIZONTAL):margin(1)
 Constantes: `ui.Align.{LEFT,CENTER,RIGHT}`, `ui.Wrap.{NO,YES,TRIM}`,
 `ui.Edge.{NONE,TOP,RIGHT,BOTTOM,LEFT,ALL}`,
 `ui.Border.{PLAIN,ROUNDED,DOUBLE,THICK}`, `ui.Layout.{HORIZONTAL,VERTICAL}`;
-`ui.Constraint.{Min,Max,Length,Percentage,Ratio,Fill}`. El layout es
-declarativo: Pairee divide el área de vista previa al dibujar, por eso no hay
-`split(rect)`. Las formas de la 1.0 (`ui.Gauge(ratio, label)`,
+`ui.Constraint.{Min,Max,Length,Percentage,Ratio,Fill}`. Pairee divide un
+`Layout` con hijos al dibujar; `Layout:split(rect)` devuelve en cambio los
+rectángulos, para colocar los widgets usted mismo con `widget:area(rect)`.
+`job.area` es un `ui.Rect`, y `ui.Pad`, `ui.Pos`, `ui.Bar`, `ui.Clear` y
+`ui.Fill` completan el conjunto (ver [api/lua/v1.md](api/lua/v1.md)). Las formas de la 1.0 (`ui.Gauge(ratio, label)`,
 `ui.Table(headers, rows)`, `ui.Span(text, color)`, tablas con campo `type`)
 siguen funcionando. Un widget admite como mucho 100 000 nodos y 8 MiB de texto.
 
@@ -278,8 +282,9 @@ file.cha                                      -- lo mismo para un File
 pairee.Error.custom("mensaje")                -- err.kind, err.code, err.message
 ```
 
-`Path` y `Url` nunca tocan el disco. Toda función de `pairee.fs` acepta también
-un `Path` o una `Url` local. Las APIs nuevas (`fs.cha`, `clipboard`, `state`,
+`Path` y `Url` nunca tocan el disco. `pairee.fs.mkdir`, `remove`, `rename`,
+`copy`, `file`, `read_dir` y `cha` aceptan también un `File`, un `Path` o una
+`Url`; las demás funciones toman un string, así que pase `tostring(ruta)`. Las APIs nuevas (`fs.cha`, `clipboard`, `state`,
 `image`, `preview_code`, `preview_widget`) devuelven `valor, nil` si van bien y
 `nil` (o `false`), `Error` si fallan; `err.kind` es un tipo de `std::io` como
 `"NotFound"` o `"PermissionDenied"`. Las APIs anteriores siguen lanzando errores.
@@ -565,7 +570,6 @@ print(estado.cwd)
 ```
 
 **Reglas:**
-- `pairee.sync()` debe llamarse al cargar el complemento (en el nivel superior o dentro de `setup`), no dentro de callbacks asíncronos.
 - El callable devuelto es seguro para llamar desde cualquier contexto asíncrono.
 
 ### Anotaciones
@@ -607,6 +611,17 @@ end)
 
 Use nombres de eventos con espacio de nombres (`nombre-complemento:evento`) para evitar conflictos.
 
+El callback recibe un segundo argumento, `meta`, que rellena Pairee:
+`meta.from_host` es `true` en los eventos del propio Pairee (`on_cd`,
+`on_hover`, `on_key`, `on_mouse`); en el mensaje de un complemento,
+`meta.sender` es su nombre y `meta.trusted` su confianza. Compruébelos antes
+de actuar según un mensaje.
+
+Límites: un complemento no confiable no puede publicar nombres reservados
+(`on_*`, `pairee.*`); los datos ocupan como máximo 1 MiB en JSON; `pub` lanza
+un error mientras haya 64 mensajes por entregar, y un evento para un
+complemento con la cola llena se descarta.
+
 ---
 
 ## 12. Depuración y Control de Errores
@@ -623,15 +638,14 @@ pairee.log.error("Error al analizar la fila: " .. tostring(err))
 
 ### 12.2 Interceptación de Errores en Tiempo de Ejecución
 * Cualquier excepción en tiempo de ejecución (como errores de sintaxis, acceso a campos nil o división por cero) es capturada por el gestor de Lua de Pairee.
-* Estas excepciones se interceptan y muestran como una notificación visual de error en la UI que indica el nombre del complemento, el número de línea y el mensaje de error específico.
+* Estas excepciones se interceptan y se muestran en un cuadro de error que indica el nombre del complemento, el archivo y la línea, y la primera línea del mensaje (también cuando `main.lua` falla al cargarse). Para evitar una avalancha, un complemento muestra como mucho un cuadro cada 10 segundos y el mismo mensaje no se repite durante 5 minutos; no se muestra ninguno si el propio complemento llamó a `pairee.notify` con nivel `"error"` o `"warn"` en los 10 segundos anteriores.
 * Se escribe un rastreo de pila completo (backtrace) en `app.log` para ayudarle a depurar.
 
-### 12.3 Modo de Depuración de la CLI
-Para ejecutar Pairee en modo de depuración y rastrear la ejecución de su complemento en vivo, lance el ejecutable desde una terminal independiente con:
+### 12.3 Seguir el Registro en Vivo
+Deje abierta una segunda terminal con el registro mientras Pairee se ejecuta (la ruta en Linux):
 ```bash
-pairee --plugin-debug <nombre-complemento>
+tail -f ~/.cache/FittyAr/Pairee/app.log
 ```
-Todas las llamadas a `pairee.log.*` y los errores en tiempo de ejecución de Lua de ese complemento se enviarán directamente a la salida estándar (stdout) de la terminal desde la cual se inició el modo depuración.
 
 ---
 
@@ -645,7 +659,7 @@ Por defecto, todos los complementos se ejecutan en **Modo No Confiable** (`trust
 * **Funciones Dinámicas Prohibidas:** Las funciones globales que permiten la evaluación dinámica de código (`load`, `loadstring`, `dofile`, `loadfile`) están deshabilitadas.
 * **Aislamiento de Require:** `require("lib.util")` carga `lib/util.lua` (o `lib/util/init.lua`) de la carpeta del propio complemento, lo ejecuta una vez y guarda el resultado en una tabla privada del complemento. Funciona igual en complementos confiables y no confiables (no necesita la biblioteca `package`). Los nombres de módulo son identificadores con puntos (letras, dígitos, `_`, `-`); ni `..`, ni separadores, ni enlaces simbólicos o junctions pueden llegar a archivos fuera de la carpeta del complemento.
 * **Sin Comandos Externos:** Cualquier llamada a `pairee.fs.spawn()` generará inmediatamente un error de ejecución.
-* **Jaula del Sistema de Archivos:** `pairee.fs` solo puede leer dentro del directorio del propio complemento y de su directorio de datos privado (`pairee.fs.data_dir()`: `<datos>/pairee/plugin-data/<nombre del complemento>`, creado por Pairee; los datos que versiones anteriores guardaban en `<nombre>.pairee` se mueven ahí), y solo puede escribir dentro del directorio de datos. Esto se aplica tanto si el Modo Seguro está activo como si no; los segmentos `..` y los enlaces simbólicos no permiten escapar de ella.
+* **Jaula del Sistema de Archivos:** `pairee.fs` solo puede leer dentro del directorio del propio complemento y de su directorio de datos privado (`pairee.fs.data_dir()`: `<datos>/FittyAr/Pairee/plugin-data/<nombre del complemento>` en Linux, creado por Pairee; los datos que versiones anteriores guardaban en `<nombre>.pairee` se mueven ahí), y solo puede escribir dentro del directorio de datos. Esto se aplica tanto si el Modo Seguro está activo como si no; los segmentos `..` y los enlaces simbólicos no permiten escapar de ella.
 * **Excepción de vista previa:** `pairee.image.show`, `pairee.image.info` y `pairee.preview_code` aceptan también el archivo que se está previsualizando; se lo pasan al anfitrión y devuelven un widget opaco (o el tamaño de la imagen), nunca su contenido. `pairee.image.precache` decodifica píxeles que el complemento puede volver a leer, así que solo admite orígenes dentro de la jaula.
 * **Portapapeles:** un complemento no confiable puede escribir en el portapapeles pero no leerlo (leer requiere un complemento de confianza fuera del Modo Seguro).
 
@@ -669,7 +683,7 @@ Cuando un complemento es marcado explícitamente como confiable por el usuario, 
 Para evitar la filtración de datos, los usuarios pueden habilitar un **Modo Seguro** global en su configuración principal. Este modo actúa como un cortafuegos a nivel de motor:
 * **Activación:** Se configura en `config.toml` como `secure_mode = true` (o en **Configuración → Lenguaje y Plugins → Modo Seguro para todos los plugins**). Esta configuración es de solo lectura en tiempo de ejecución y completamente inmutable desde Lua.
 * **Biblioteca estándar restringida:** un complemento confiable recibe las mismas bibliotecas de Lua que uno no confiable, más `coroutine` y un `os` reducido al reloj (`os.time`, `os.date`, `os.clock`, `os.difftime`): sin `io`, `package`, `load` / `loadfile` / `dofile`, `os.execute`, `os.remove`, `os.rename`, `os.getenv` ni `os.exit`, que saltearían la jaula y la lista de procesos permitidos de abajo.
-* **Prohibición de Red y Sockets:** La creación de sockets TCP/UDP y las solicitudes HTTP están completamente deshabilitadas a nivel de motor para todos los complementos, incluso aquellos con `trusted = true`.
+* **Prohibición de Red y Sockets:** Pairee no tiene API de sockets ni HTTP, y los programas de red están en la lista de denegación de abajo, también para los complementos confiables. `pairee.fs` sí puede leer las conexiones remotas abiertas en un panel.
 * **Lista Permitida de Procesos:** En Modo Seguro, un complemento confiable solo puede ejecutar (`pairee.Command`, `pairee.fs.spawn`) los programas que declara en su manifiesto:
   ```toml
   [permissions]
@@ -681,7 +695,7 @@ Para evitar la filtración de datos, los usuarios pueden habilitar un **Modo Seg
 * **Entorno y directorio de trabajo:** `Command:env` se limita a variables de idioma/terminal/color y `Command:cwd` a carpetas dentro de la jaula de **escritura** (ver `pairee.Command`), para que una herramienta declarada no se convierta en un ejecutor de código mediante `GIT_SSH_COMMAND`, `LD_PRELOAD`, `PAGER` y variables similares, ni se ejecute dentro de la carpeta de configuración de Pairee. Las rutas que las opciones habituales de `tar` (`-C`, `-f` al crear), `git` (`-C`, `--work-tree`, el destino de `clone`/`init`/`worktree add`) y `zip` (el archivo, `-b`) hacen escribir a la herramienta se comprueban contra la misma jaula. Es una lista de mejor esfuerzo para esas tres herramientas: Pairee no analiza las rutas de otras herramientas declaradas (ni las de lectura), así que declare solo las herramientas que necesite y manténgalas dentro del espacio de trabajo.
 * **Argumentos:** se rechazan las opciones que hacen que una herramienta declarada ejecute otro programa (claves de configuración de Git que nombran programas con `-c` o `git config`, `--upload-pack`, `--exec`, `--git-dir`, `rebase -x`, `difftool -x`, `grep -O`, `submodule foreach`, `bisect run`, `filter-branch`, `send-email`; `tar --to-command` / `-I`; `rg --pre`; `fd --exec`; `fzf --preview`; ...). `git` siempre se ejecuta con `-c safe.bareRepository=explicit` antes de los argumentos del complemento.
 * **Sandboxing del Sistema de Archivos:** Para complementos confiables, las **lecturas** de archivos (`pairee.fs`) están restringidas al espacio de trabajo, a las carpetas de configuración y caché del usuario, y a los directorios propio y de datos del complemento. El espacio de trabajo es la **carpeta local del panel activo** (sigue al usuario mientras navega), no la carpeta desde la que se lanzó Pairee; la carpeta personal del usuario y la raíz de un sistema de archivos nunca son un espacio de trabajo, así que mientras el panel esté ahí el complemento solo alcanza sus carpetas propia, de datos y de caché (y lee la de configuración). Las **escrituras** se limitan al espacio de trabajo, la caché y el directorio de datos del complemento: la carpeta de configuración de Pairee (`config.toml`, `keybindings.toml`, asociaciones, el menú de usuario, `plugins/`, `plugins.lock`) es de solo lectura, así que un complemento no puede desactivar el Modo Seguro ni marcarse como confiable. Nada dentro de una carpeta `.git` se puede escribir (su `config` y sus hooks ejecutan programas). Los complementos no confiables mantienen su jaula más estricta (13.1).
-* **Falla cerrado:** si `config.toml` no se puede leer, los complementos se ejecutan en Modo Seguro hasta que se corrija (el error de inicio lo indica).
+* **Falla cerrado:** si `config.toml` no se puede leer, los complementos se ejecutan en Modo Seguro hasta que se corrija (el error de inicio lo indica). Ejecutar Pairee como root en Linux o macOS también fuerza el Modo Seguro.
 
 ### 13.4 Límites de recursos
 Cada complemento tiene un límite de memoria (128 MiB no confiable, 512 MiB confiable) y un watchdog de CPU: cada llamada que Pairee hace al complemento (`main.lua`, `setup`, `entry`, `peek`, callbacks de hooks) puede durar como máximo 10 segundos, incluido el tiempo dentro de funciones C como `string.rep`. El reloj solo corre mientras el complemento se ejecuta: mientras una llamada espera un diálogo, `pairee.sync`, una pausa o un proceso hijo, se detiene. Una llamada que se pasa del presupuesto se aborta con `plugin aborted: exceeded its execution time limit` y `pcall` no puede capturarlo; la siguiente llamada empieza con un presupuesto nuevo.
@@ -723,14 +737,15 @@ Se ejecutan desde dentro de la carpeta del complemento (actúan sobre el directo
   * **Orden:** el `name` y el `author` del plugin se comprueban antes de descargar, escribir o borrar nada.
 
 ### 15.2 Herramientas de Desarrollo en TUI y Asistente de PR
-Las herramientas interactivas de desarrollo en TUI (accesibles a través de **Barra de menú (F9) → Archivos → Comandos de plugins** → pestaña `Developer Tools` cuando el modo desarrollador está activo) ofrecen el siguiente conjunto de utilidades:
+Las herramientas interactivas de desarrollo en TUI (accesibles a través de **Barra de menú (F9) → Archivos → Comandos plugin** → pestaña `Herramientas de Desarrollo` cuando el modo desarrollador está activo) ofrecen el siguiente conjunto de utilidades:
 
 * **Seleccionar Plugin Activo (Opción 0):** Abre un modal interactivo con la lista de plugins detectados en el sistema. Enumera todos los plugins encontrados bajo `plugins_dev_dir` (la carpeta de desarrollo, `plugins-dev` junto a la carpeta de plugins por defecto: `~/.config/FittyAr/Pairee/plugins-dev` en Linux) y escanea las rutas actuales de los paneles activos (Panel 1 y Panel 2) en busca de un archivo `manifest.toml`, permitiéndole seleccionar su objetivo de desarrollo directamente con el teclado.
-* **Inicializar plantilla (Opción 1):** Guía paso a paso al desarrollador para crear un nuevo esqueleto de plugin en el directorio de desarrollo. Al completarse con éxito, el nuevo plugin se selecciona automáticamente en la Opción 0 y esta opción queda deshabilitada.
-* **Verificar (Lint) (Opción 2):** Escanea la carpeta del plugin activo y ejecuta comprobaciones de sintaxis y seguridad tanto en los archivos Lua como en el manifiesto.
+* **Inicializar plantilla (Opción 1):** Guía paso a paso al desarrollador para crear un nuevo esqueleto de plugin en el directorio de desarrollo. Después, selecciónelo en la Opción 0; mientras haya un plugin activo, la Opción 1 está deshabilitada.
+* **Verificar (Lint) (Opción 2):** Escanea la carpeta del plugin activo y comprueba el manifiesto, que exista `main.lua`, las llamadas que el sandbox no permite y las teclas sugeridas que un preset ya usa. No comprueba la sintaxis Lua.
 * **Empaquetar (Opción 3):** Prepara un clon local temporal de la rama `plugin-registry`, copia todos los recursos del plugin, construye/actualiza las entradas de catálogo en el archivo maestro de índice y muestra en pantalla la ruta absoluta exacta de la caché local donde se empaquetó.
 * **Instalar localmente (Opción 4):** Copia el plugin activo directamente al directorio local de plugins de Pairee y lo registra en `plugins.lock` para poder probarlo de forma inmediata en la interfaz.
-* **Enviar plugin (GitHub PR) (Opción 5):** Asistente que recopila descripciones, realiza commits git locales y opcionalmente utiliza un token PAT de GitHub para subir los cambios a un fork y abrir una Pull Request de forma automatizada.
+* **Enviar plugin (GitHub PR) (Opción 5):** Asistente que recopila descripciones, realiza commits git locales y opcionalmente utiliza un token PAT de GitHub para subir una rama nueva (al repositorio oficial si su cuenta puede hacerlo; si no, a su fork) y abrir una Pull Request.
+* **Abrir carpetas (Opciones 6 a 8):** Abren en el panel activo la carpeta del plugin (6), la del paquete (7) o la del envío (8).
 
 ### 15.3 Guía de Resolución de Problemas de las Comprobaciones de Publicación
 `pairee developer package`, `pairee developer submit` y las opciones **Package** / **Submit** de la TUI se detienen en la primera comprobación que falla. El mensaje se muestra tal cual (no hay códigos de error):
@@ -740,7 +755,7 @@ Las herramientas interactivas de desarrollo en TUI (accesibles a través de **Ba
 | `No se encontró manifest.toml en el directorio actual...` | El comando se ejecutó fuera de la carpeta del complemento. | Entre primero (`cd`) en la carpeta del complemento. |
 | `Error al leer manifest.toml` / `Error al analizar manifest.toml` | El manifiesto no se puede leer, no es TOML válido o le faltan campos obligatorios. | Corrija la sintaxis TOML y los campos de la sección 20. |
 | `Nombre o autor de plugin no válido '...'` | `name` o `author` contiene algo distinto de letras, dígitos, `_` y `-`. | Renómbrelo; la carpeta del registro es `plugins/<shard>/<autor>/<nombre>/`. |
-| `icon.png no encontrado en la raíz del plugin...` | Falta `icon` en el manifiesto o el archivo no existe. La comprobación es sobre el campo `icon` del manifiesto (vale cualquier nombre; `icon.png` es solo la convención). | Agregue un PNG y apunta `icon` a él. |
+| `icon.png no encontrado en la raíz del plugin...` | Falta `icon` en el manifiesto o el archivo no existe. La comprobación es sobre el campo `icon` del manifiesto (vale cualquier nombre; `icon.png` es solo la convención). | Agregue un PNG y apunte `icon` a él. |
 | `'...' debe ser un archivo normal dentro de la carpeta del plugin...` | El `icon` o una captura está fuera de la carpeta del plugin (`../x.png`, una ruta absoluta), es un enlace o un archivo oculto: no se publicaría. | Ponga el archivo dentro de la carpeta del plugin. |
 | `el tamaño del icono debe ser de 256x256 o 512x512 píxeles` | El icono tiene otro tamaño. | Redimensiónelo a 256x256 o 512x512 exactos. |
 | `el formato de imagen del icono no es válido o está dañado` | El archivo no es una imagen legible. | Vuelva a exportarlo como PNG. |
@@ -752,7 +767,7 @@ Las herramientas interactivas de desarrollo en TUI (accesibles a través de **Ba
 | `el archivo '...' no se puede publicar: ...` | Un nombre que el instalador rechazaría: un nombre de dispositivo de Windows (`con`, `aux`, `nul`, `com1`...), un punto o espacio final, los caracteres `<>"|?*`, o dos nombres que solo difieren en mayúsculas. | Renombre el archivo. |
 | `el plugin es demasiado grande para publicarlo: ...` | Más de 1000 archivos, un archivo de más de 16 MiB o más de 64 MiB en total. | Quite o reduzca archivos. |
 
-La sintaxis Lua, la cobertura de traducciones y la alineación de claves no se comprueban al empaquetar: ejecute `pairee developer lint` y pruebe el complemento localmente (sección 14). `scripts/check_translations.py` solo cubre los archivos `lang/` del propio Pairee.
+La sintaxis Lua, la cobertura de traducciones y la alineación de claves no se comprueban, ni al empaquetar ni con `pairee developer lint`: pruebe el complemento localmente (sección 14). `scripts/check_translations.py` solo cubre los archivos `lang/` del propio Pairee.
 
 ### 15.4 Rama de Plantilla de Complementos (`plugin-template`)
 
@@ -820,7 +835,7 @@ git checkout master
    - Existe `main.lua`, los nombres de archivo son portables y se respetan los límites de tamaño.
 4. El empaquetado clona (o actualiza) la rama `plugin-registry` en una caché local, copia los archivos de código y genera las sumas de verificación y la entrada del índice. No verifica firmas: el registro firma después de la fusión. Un clon que aún guarda trabajo empaquetado y no enviado se conserva, no se reinicia.
 5. Ejecutar la opción "Enviar". El asistente le solicitará:
-   - **Descripción del Commit:** Una descripción detallada de los cambios o características. Pairee hace commit de la copia preparada del registro en la rama `plugin-registry` del clon (no se crea otra rama).
+   - **Descripción del Commit:** Una descripción detallada de los cambios o características. Pairee hace commit de la copia preparada del registro en la rama `plugin-registry` del clon; se sube como una rama nueva del repositorio remoto, nunca como `plugin-registry`.
    - **Token de GitHub (Opcional, se escribe sin eco en la CLI y como `*` en la TUI):** Si se suministra, Pairee lee su usuario a partir del token y siempre envía mediante una rama nueva, `plugin/<nombre>-<versión>`, y una Pull Request a `FittyAr/Pairee:plugin-registry`. Si es dueño de `FittyAr/Pairee` o puede subir cambios a él (GitHub no bifurca un repositorio en su dueño), la rama se crea en ese repositorio con el primer nombre libre (se agrega `-2`, `-3`...), sin reemplazar nunca una rama existente. Si no, Pairee hace un fork de `FittyAr/Pairee` en su cuenta (no hay que indicar la URL del fork), espera a que exista y sube la rama allí (reemplazando esa rama de su fork si un intento anterior la dejó). Una subida a `plugin-registry`, `master` o `main` se rechaza antes de enviar nada, y Pairee comprueba que GitHub aceptó la referencia. Si se omite, Pairee conserva el commit local e imprime los comandos para subir esa rama (a su fork, o a `FittyAr/Pairee` si es su dueño) y abrir la Pull Request por usted mismo.
 6. **Las firmas las pone el registro, no usted.** No incluya archivos `.minisig` en su Pull Request. Cuando se fusiona, el workflow de firma del registro firma su `manifest.toml` y un `index.toml` nuevo (con un número de serie y una fecha que Pairee comprueba para rechazar copias viejas o congeladas del índice) con la clave de Pairee. Los usuarios pueden instalar su plugin una vez publicado ese índice firmado.
 
@@ -884,7 +899,7 @@ git_path    = { type = "string", default = "git", description = "Ruta personaliz
 max_depth   = { type = "integer", default = 3, description = "Profundidad máxima de recursión" }
 ```
 
-El formulario muestra la `description` y el valor por defecto del ajuste enfocado. Guardar comprueba cada valor contra su tipo (uno inválido se nombra y recibe el foco); Predeterminados devuelve todos los campos al valor por defecto del esquema. Solo se guardan los valores distintos de los predeterminados, en `config.toml` bajo `[settings.plugin_settings.<complemento>]`, y los complementos se recargan para que los nuevos valores se apliquen de inmediato.
+El formulario muestra la `description` y el valor por defecto del ajuste enfocado. Guardar comprueba cada valor contra su tipo (uno inválido se nombra y recibe el foco); Predeterminados devuelve todos los campos al valor por defecto del esquema. Solo se guardan los valores distintos de los predeterminados, en `config.toml` bajo `[plugin_settings.<complemento>]`, y los complementos se recargan para que los nuevos valores se apliquen de inmediato.
 
 ### 18.2 Acceso a la Configuración en Lua
 Los valores de configuración resueltos se ponen a disposición de su script Lua dentro de la tabla global de solo lectura `pairee.settings`:
@@ -930,7 +945,7 @@ Habilita `show_hidden` en las opciones de Pairee para monitorear archivos ignora
 ```
 
 ### 19.2 Visualización en la Interfaz de Usuario
-Cuando los usuarios abren el menú de ayuda presionando `F1`, el sistema mostrará una pestaña o barra lateral llamada **"Ayuda de Complementos"** y listará todos los complementos activos que contengan archivos de ayuda válidos dentro de sus directorios `help/`. Al seleccionar su complemento, se mostrará su documentación markdown formateada (resuelta según el idioma activo del usuario o el idioma por defecto) directamente en el panel principal.
+Cuando los usuarios abren el menú de ayuda presionando `F1`, el sistema mostrará una pestaña o barra lateral llamada **"Ayuda de plugins"** y listará todos los complementos activos que contengan archivos de ayuda válidos dentro de sus directorios `help/`. Al seleccionar su complemento, se mostrará su documentación markdown formateada (resuelta según el idioma activo del usuario o el idioma por defecto) directamente en el panel principal.
 
 ---
 

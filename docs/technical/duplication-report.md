@@ -1,5 +1,7 @@
 # Code duplication report
 
+> **Status: Historical.** A snapshot of the code when it was written; it is not kept up to date.
+
 How duplicated code was measured, what was removed, and what is left.
 
 ## How it is measured

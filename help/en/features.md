@@ -11,13 +11,14 @@ Pairee utilizes a classic dual-panel layout for folder navigation and file manag
 ### 1.1 Panel Display Modes
 You can configure each panel independently to display files using different detail levels:
 * **Brief:** Displays file names only across multiple columns. Ideal for navigating directories with thousands of files.
-* **Medium:** Lists file name and file extension side-by-side.
-* **Full / Detailed:** Displays comprehensive filesystem metadata: Name, Extension, Size, Date Modified, Permissions (Unix octals), Owner, and hardlink counts.
+* **Medium:** Lists name, extension and size.
+* **Full:** Name, size and modification date.
+* **Detailed:** Name, permissions (`rwx`), owner and size.
 * **Wide:** Broad name listing with minimal details.
 * **Descriptions:** Renders file name along with description details loaded from `Descript.ion` lists.
-* **FileOwners:** Lists files alongside user/group names.
+* **FileOwners:** Lists files with their owner (Linux and macOS).
 * **FileLinks:** Lists files with hardlink count columns.
-* **AltFull:** User-configurable custom column structure.
+* **AltFull:** The same columns as Full.
 
 In every view a mark before the name tells what an entry is: `/` a folder, `~` a symbolic link to a folder, `@` a symbolic link to a file and `!` a broken link (its target is missing; local and SFTP panels), which is also shown in the error color. `Enter` or `F3` on a broken link says so in an error box instead of opening the viewer. With *Files highlighting* on, archives (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.tar.xz`, `.tbz2`, `.zst`...) are colored alike.
 
@@ -30,7 +31,7 @@ In every view a mark before the name tells what an entry is: `/` a folder, `~` a
 * **Directory Hotlist:** A custom bookmarks list for adding, deleting, and selecting your most visited folders.
 
 ### 1.3 Folder Tabs
-* **Tabs per panel:** each panel keeps its own list of tabs; every tab remembers its folder (local, SFTP or inside an archive), cursor, selection, view mode, sort order, filter and folder sizes. New tabs open next to the current one on the same folder (`Alt+T`), or on the folder under the cursor (`Alt+O`).
+* **Tabs per panel:** each panel keeps its own list of tabs; every tab remembers its folder (local, SFTP or inside an archive), cursor, selection, view mode, sort order, filter and folder sizes. New tabs open next to the current one on the same folder (`Ctrl+Alt+T` in Norton, `Ctrl+T` in Standard), or on the folder under the cursor (`Ctrl+Alt+O` in Norton, `Alt+O` in Standard).
 * **Tab bar:** shown above a panel with more than one tab (or always, see **Options → Configuration → Panel**). Titles are the folder name (`host:folder` on SFTP panels), shortened with `…` when space is short, numbered for `Alt+1` … `Alt+9`. Click to switch, middle-click to close.
 * **Background loading:** a tab keeps loading while you look at another one; its listing lands in that tab, never in the one on screen.
 * **Locked tabs:** **Left/Right → Tabs → Lock tab** pins a tab to its folder; entering another folder from it opens a new tab instead, and closing it (**Close tab**, `Ctrl+Alt+W` in Norton, or a middle click on it) asks first. **Rename tab** gives a tab a fixed title.
@@ -68,14 +69,15 @@ File operations in Pairee are asynchronous, running on a background worker queue
 
 ### 2.2 Copy & Move/Rename
 * **Background Processing:** Both copy and move tasks run asynchronously, showing real-time progress bars, byte transfer counts, file names, and percentages.
-* **Overwrite Resolution:** If a file exists at the target path, Pairee prompts with Ask (prompt dialogue), Overwrite, Skip, or Append.
+* **Overwrite Resolution:** If a file exists at the target path, the *Already existing files* option decides: Ask, Overwrite, Skip, Overwrite older or Rename. With Ask, a dialog offers `o` overwrite, `a` overwrite older, `s` skip and `r` rename copy (the incoming file gets a free name), uppercase for all the files, and `x` to cancel the job.
+* **Tags:** When the job ends, the entries it copied or moved are no longer tagged; the ones that failed or were skipped stay tagged, so they can be tried again.
 * **Symbolic Links Options:**
-  - *Smartly copy:* Copies the symlink pointer if the destination supports it; otherwise, copies the physical target data.
   - *Copy link:* Copies the symlink pointer itself.
   - *Copy target:* Resolves the symlink and copies the target data.
+  - *Skip links:* Leaves links out.
 
 ### 2.2.1 Multi-Rename Tool
-Press `Shift+F6` (or **Files → Multi-Rename**) to rename every selected item (or the one under the cursor) in one go. The dialog shows a live preview table (old name, new name, status) that updates while you type; nothing is renamed until you press **Rename**.
+Press `Ctrl+Shift+F6` (`Ctrl+Shift+M` in the Standard preset; or **Files → Multi-Rename**) to rename every selected item (or the one under the cursor) in one go. The dialog shows a live preview table (old name, new name, status) that updates while you type; nothing is renamed until you press **Rename**.
 * **Name and extension masks:** `[N]` name without extension, `[N2-5]` characters 2 to 5, `[N3]` the 3rd character, `[N2-]` from the 2nd to the end, `[N2,3]` 3 characters from the 2nd, `[E]` extension (same ranges), `[P]` parent folder name, `[C]` counter, `[Y]` `[M]` `[D]` `[h]` `[m]` `[s]` modification date and time. Any other text is copied as is; an empty extension mask drops the dot.
 * **Counter:** start value, step (may be negative) and minimum number of digits (zero-padded).
 * **Search & replace:** applied to the whole new name; plain text by default, or a regular expression (`$1`, `${name}` in the replacement) when *Regular expression* is ticked. *Ignore case* works for both.
@@ -85,13 +87,13 @@ Press `Shift+F6` (or **Files → Multi-Rename**) to rename every selected item (
 
 ### 2.3 Secure Wipe & Deletion
 * **Normal Delete:** Moves files/folders to the system recycle bin or deletes them permanently depending on your settings (*Delete to Recycle Bin* in Settings › System, off by default). The confirmation says which: *Move … to the trash?* or *Permanently delete …? This cannot be undone.*
-* **Secure Wipe:** Overwrites file sectors with random byte buffers before removal, rendering the data completely unrecoverable by forensic tools.
+* **Secure Wipe:** Overwrites the file's content several times with fixed patterns (0x00, 0xFF, 0x55 and zeros) before removing it, which makes recovery much harder; on SSDs it cannot be guaranteed.
 
 ### 2.4 Creating Links
 * Easily create symbolic links or hard links mapping a source file or directory to a specific destination path.
 
 ### 2.4.1 Undo and Redo of File Operations
-`Alt+Backspace` (or **Files → Undo**) reverses the last file operation and `Ctrl+Y` (**Files → Redo**) repeats it. The menu shows what will be reversed, e.g. *Undo: Move (3 items)*. Pairee keeps the last 50 operations of the session in memory.
+`Alt+Backspace` (`Ctrl+Z` in Standard, `u` in Neovim; or **Files → Undo**) reverses the last file operation and `Alt+Shift+Backspace` or `Ctrl+Alt+Y` (`Ctrl+Y` in Standard, `Ctrl+R` in Neovim; or **Files → Redo**) repeats it. The menu shows what will be reversed, e.g. *Undo: Move (3 items)*. Pairee keeps the last 50 operations of the session in memory.
 * **What can be undone:** rename and multi-rename (also on SSH/SFTP panels), move (`F6`, same or another drive), copy (the new copies are deleted; a copy that overwrote an existing file is never deleted), make folder, create link, and send to trash (the items are restored from the Recycle Bin / trash on Windows and Linux).
 * **What cannot:** permanent delete, secure wipe, copy/move/delete on SSH panels, and sending to the trash on macOS. The journal still lists them; undoing one tells you so and removes it from the history.
 * **Safety checks:** before anything runs, a confirmation lists the entries that will be reversed. Each one is checked first: the file must still exist with the same size and date, and its original location must be free. Entries that changed are listed as skipped and left alone; nothing is ever overwritten. Undo and redo run through the same paths as the original operation (Transfer Engine jobs, the rename executor), so progress, cancel and the job log work as usual.
@@ -161,19 +163,18 @@ Pairee features a robust multitasking screens architecture. You can spawn severa
   1. *Options:* direction (`Space` or `→` cycles, `←` goes back) — **Left → Right** (copy new and changed files to the right; a newer file on the right is not overwritten by default), **Right → Left**, **Both ways** (the newer file wins; same-time conflicts are skipped) or **Mirror Left → Right** (also deletes what exists only on the right); compare file contents with the transfer hash algorithm (same-size files are then equal only when their contents match); ignore hidden files; and a filter mask in the copy-filter syntax (`*.rs;*.toml` include, `!target` exclude, `;`-separated). `Enter` on any of them compares. Swap the panels (`Ctrl+U`) to mirror the other way.
   2. *Review:* after the comparison (background, `Esc` cancels) every difference is listed with its status, size and planned action, plus totals of files and bytes to copy or delete. Keys: `→`/`>` copy to the right, `←`/`<` copy to the left, `Del`/`D` delete (items on one side only), `S` skip, `Space` cycles the allowed actions, `Tab` changes the direction (resetting the default actions), `E` shows/hides equal files, `Enter` applies, `Esc` goes back to the options.
   3. *Apply:* plans that delete anything ask for an explicit confirmation (`Y`/`Enter`, `N`/`Esc`). The copies and deletes run as ordinary Transfer Engine jobs (progress, pause, cancel and log in the transfer panel); copies overwrite the target and keep the source modification time, and deletions follow the "delete to recycle bin" setting. Local folders and folders inside archives can be synchronized (zip, tar and 7z archives accept copies and deletions); SFTP panels cannot.
-* **Folder sizes:** `Space` or `F3` on a folder, or `Alt+S` / **Commands → Folder sizes** (selected folders, or every folder when none is selected), computes the folder's total size in the background; tagging a folder (`Insert`, a click) measures it too. The size column shows it (a folder without a single byte keeps `<DIR>` rather than "0 B") until you change directory; when the folder is reread (`Ctrl+R`, after an operation or an automatic refresh) folders whose modification time changed are measured again. `Esc` stops the calculation. Symbolic links are not followed, hard links are counted once (Linux/macOS) and folders that could not be read completely are marked with `+`. Works on local and SFTP panels.
-* **Disk usage view:** `Alt+D` / **Commands → Disk usage** scans the current folder (cancellable with `Esc`, with live progress) and lists its contents largest first with a percentage and a bar. `Enter`/`→` opens a subfolder, `←`/`Backspace` goes back, `Del`/`F8` deletes the highlighted item through the regular delete confirmation (the item leaves the list when the delete job finishes, also on SFTP panels, without a rescan), `r`/`F5` rescans. The result is cached: reopening the view on the same folder is instant.
+* **Folder sizes:** `Space` or `F3` on a folder, or `Ctrl+Alt+S` (`Alt+S` in Standard) / **Commands → Folder sizes** (selected folders, or every folder when none is selected), computes the folder's total size in the background; tagging a folder (`Insert`, a click) measures it too. The size column shows it (a folder without a single byte keeps `<DIR>` rather than "0 B") until you change directory; when the folder is reread (`Ctrl+R`, after an operation or an automatic refresh) folders whose modification time changed are measured again. `Esc` stops the calculation. Symbolic links are not followed, hard links are counted once (Linux/macOS) and folders that could not be read completely are marked with `+`. Works on local and SFTP panels.
+* **Disk usage view:** `Ctrl+Alt+D` (`Alt+D` in Standard) / **Commands → Disk usage** scans the current folder (cancellable with `Esc`, with live progress) and lists its contents largest first with a percentage and a bar. `Enter`/`→` opens a subfolder, `←`/`Backspace` goes back, `Del`/`F8` deletes the highlighted item through the regular delete confirmation (the item leaves the list when the delete job finishes, also on SFTP panels, without a rescan), `r`/`F5` rescans. The result is cached: reopening the view on the same folder is instant.
 * **Branch view:** `Ctrl+Alt+X` (`Ctrl+Shift+B` in the Standard preset, as in Total Commander) / **Commands → Branch view** lists every file below the current folder in one flat list, each named by its path relative to the folder (the title shows `[branch]` and counts the files while they are read in the background). Sorting, filters, quick search, selection, viewing, editing, copying (the files land flat in the target), moving, renaming (in their own folder) and deleting work as usual. Links are listed but not entered; hidden folders are entered only while hidden files are shown. The action again, or leaving the folder, returns to the normal listing. Works on local, SFTP and archive panels. It is kept in the saved session and refreshes itself when files change in any subfolder (with auto-refresh on).
 * **Jump to a frequent folder:** `Ctrl+Alt+Z` (`z` in the yazi preset) / **Commands → Jump to folder** lists the folders you visited, the most frequent and recent first (frecency, as zoxide ranks them); typing filters them fuzzily and `Enter` goes there. On the command line, `z <words>` jumps straight to the best folder matching all the words (the last one should match the folder's own name), and a bare `z` opens the list. Folders that no longer exist on a local disk are left out of the list and forgotten (folders on network shares are kept unchecked). The ranking is kept in `frecency.toml` next to the configuration (at most 500 folders, written atomically) only while "Save folders history" is on.
 * **Compare files:** `Ctrl+Alt+C` / **Commands → Compare files** compares the two files selected in the panel, or the file under the cursor in each panel, outside Git. Text files (any encoding the viewer detects) show a line diff, unified or side by side with line numbers (`Tab` switches); binary and very large files show whether they are identical, with their sizes and BLAKE3 hashes. The Git diff view uses the same viewer.
 * **Find duplicates:** `Ctrl+Alt+U` / **Commands → Find duplicates** searches the selection (or the current folder) for files with the same contents: choose the smallest size, the hash algorithm and whether to follow symbolic links (off by default; when on, a file reached through a link and its own path counts once and links looping back are skipped); hard links count once. The search runs in the background with its progress; results are grouped with each group's size and wasted space. `Space` marks a file, `n` / `o` / `f` mark every copy but the newest / oldest / first of each group, `u` unmarks all, `Del`/`F8` deletes the marked files and `t` sends them to the trash (through the usual confirmation; deleted files leave the list), `Enter` shows the file in the panel.
-* **OS Task Manager:** Displays a table of active system processes with PIDs, names, and memory consumption, read again every two seconds while it is open (the filter and the cursor stay). Allows process termination using `Delete` or `Alt+Delete`.
+* **OS Task Manager:** Displays a table of active system processes with PIDs, names, and memory consumption, read again every two seconds while it is open (the filter and the cursor stay). `Del` or `k` ends the process and `r` restarts it; both ask first: `Enter` asks it to end (SIGTERM), `F` forces it (SIGKILL) and `Esc` cancels. `/` filters the list.
 * **Folder tree:** `Alt+F10` (and `F10` in the Copy / Move dialog) shows the folders below the current one (or the destination), three levels deep; files are not listed. `Enter` goes to the folder under the cursor (or makes it the destination); `Backspace` or `Enter` on `..` show the tree of the folder above, up to the root.
 * **File Descriptions:** Supports editing and saving file description tags to hidden `Descript.ion` lists (`Ctrl+Z` in the Norton preset and in the Neovim and yazi presets that inherit it; in the Standard preset the action "Describe file" has no key until you assign one in the shortcuts list).
 * **File Associations:** Map file extensions (e.g., `*.py`) to custom launch commands.
-* **Custom User Commands Menu:** Define custom shell commands or script execution shortcuts to run on highlighted or tagged files. The popup is bound to `F2` and ships with a small set of built-in shortcuts (Refresh, Toggle hidden, Swap panels, Task list, Git panel, **Create folder**, new tab, open in a new tab, close tab, Quick filter, Help, Edit).
+* **Custom User Commands Menu:** Define custom shell commands or script execution shortcuts to run on highlighted or tagged files. The popup opens with `F2` (in the Standard preset, from **Commands → User menu**) and ships with a small set of built-in shortcuts (Refresh, Toggle hidden, Swap panels, Task list, Git panel, **Create folder**, new tab, open in a new tab, close tab, Quick filter, Help, Edit).
 * **Drive Select Panel:** (`Alt+F1` / `Alt+F2` in the Norton preset, or **Commands → Hotplug devices**) Displays the drives to switch panel paths: the drive letters on Windows; on Linux the main folders plus the disks mounted below `/media`, `/run/media` and `/mnt` (USB drives, extra disks) and mounted network shares (NFS, SMB, SSHFS); on macOS also the volumes in `/Volumes`. The list is read again every two seconds while it is open, so a drive plugged in or mounted meanwhile appears in it.
-* **System Info Panel:** Overlay window displaying current OS distribution name, machine hostname, logged-in username, available system RAM, and environment parameters.
 
 ---
 
@@ -183,7 +184,7 @@ Pairee features a fully integrated auto-update system that determines how your a
 
 ### 6.1 Interactive Notification & Releases Popup
 * **Automatic Checks:** If enabled, Pairee checks the latest GitHub releases in the background at startup.
-* **Update Badge:** If a new release is available, a yellow `▲ UPDATE` indicator badge appears at the top right of the screen (next to the clock).
+* **Update Badge:** If a new release is available, a yellow `▲ UPDATE` indicator badge appears over the last cell (`F12`) of the function-key bar at the bottom.
 * **Release Notes Viewer:** Clicking on the badge or selecting `Check for updates` from the `F9 (Options)` menu opens the Update dialog. This popup fetches and formats the release notes / changelog directly from GitHub and shows the release size.
 
 ### 6.2 Platform & Package-Manager Actions
@@ -192,7 +193,7 @@ Pairee checks 13 different installation paths to apply updates correctly:
   - **Linux / macOS (tar.gz):** Downloads and performs an atomic binary replacement in the active run path. A restart is prompted. Run as root (`sudo pairee`), Pairee only replaces a program that root owns, such as the copy the Linux installer made for `sudo`; your own copy is updated without sudo, so its files stay yours.
   - **Windows (ZIP):** Downloads the release and replaces the executable in place: Windows cannot overwrite a running program but can rename it, so the running `pairee.exe` is renamed aside, the new one takes its name (the old one is put back if that fails) and the leftover is removed on a later start. A restart is prompted.
   - **Windows (Inno Setup):** Downloads the installer and executes it silently in the background (`/VERYSILENT`).
-* **Package Managers:** If Pairee detects it was installed via a package manager (e.g., `apt`, `dnf`/`rpm`, `pacman`, `nix`, `snap`, `flatpak` on Linux, or `winget`, `scoop`, `chocolatey` on Windows), it displays the exact console command required to update Pairee (e.g., `winget upgrade FittyAr.Pairee` or `sudo apt-get install --only-upgrade pairee`). You can easily view this command to run it in your shell.
+* **Package Managers:** If Pairee detects it was installed via a package manager (e.g., `apt`, `dnf`/`rpm`, `pacman`, `nix`, `snap`, `flatpak` on Linux, or `winget`, `scoop`, `chocolatey` or the Microsoft Store on Windows), it displays the exact console command required to update Pairee (e.g., `winget upgrade FittyAr.Pairee` or `sudo apt-get install --only-upgrade pairee`). You can easily view this command to run it in your shell.
 
 ### 6.3 Secure Signature Verification
 To prevent running compromised binaries, Pairee's built-in downloader fetches the release asset into memory and checks it twice before installing anything from that same buffer: the SHA-256 hash against the release's `.sha256` file, and the minisign signature (`.minisig` file) against the Pairee release key pinned in the binary, whose signed comment must name that very file. Both checks are mandatory: if either file is missing or does not match, the update is refused.
@@ -205,9 +206,9 @@ Pairee supports a Lua-based plugin system that allows extending the file manager
 
 ### 7.1 Plugin Manager
 
-Open the Plugin Manager via **Top Menu Bar → Files → Plugin commands**. `F11` is no longer bound to this action in the default keymap. It has three tabs:
+Open the Plugin Manager via **Top Menu Bar → Files → Plugin commands**. Its key is `F11` (the Standard preset gives it none). It has three tabs:
 
-- **Installed:** Lists all loaded plugins with version, trust badge, and available updates. Use `Enter` to toggle trust/pin, `D` to uninstall.
+- **Installed:** Lists all installed plugins with version, trust badge, and available updates. Use `Enter` (or `c`) to edit its settings, `t` to trust it, `e` to enable or disable it, `p` to pin it and `D` to uninstall it.
 - **Registry:** Search the online plugin registry and install plugins in the background.
 - **Developer Tools:** Available when `plugins_developer_mode = true` in settings. Provides the initialization wizard, lint, package, and submit tools.
 
@@ -235,14 +236,14 @@ my-plugin.pairee/
 
 The file contents above come from a **dedicated orphan git branch** (`plugin-template`) in the Pairee repository — it is never shown in any plugin list. Pairee locates the local repository automatically by walking up from the binary's path. You can also set `PAIREE_REPO_DIR=/path/to/pairee` as an environment variable to override this.
 
-If the repository is not available (e.g. installed as a standalone binary), files are generated from built-in defaults as a fallback.
+If the repository is not available (e.g. installed as a standalone binary), the template branch is cloned from GitHub, which needs an Internet connection.
 
 ### 7.4 Developer Tools Commands
 
 | Action | Description |
 |--------|-------------|
 | **Init** | Create a new plugin from the template |
-| **Lint** | Check all dev plugins for manifest validity and unsafe Lua calls |
+| **Lint** | Check the active dev plugin: manifest, unsafe Lua calls and key conflicts with the presets |
 | **Package** | Scan files, generate SHA-256 hashes, and output registry entry |
 | **Submit** | Package and commit the plugin, then open a Pull Request against `plugin-registry` from a new `plugin/<name>-<version>` branch: in `FittyAr/Pairee` if your account may push there, otherwise in your fork (made automatically). It never pushes to `plugin-registry`, `master` or `main`. Without a GitHub token it prints the commands to do it by hand |
 

@@ -17,7 +17,7 @@ Inside a plugin's `main.lua`, the table `pairee` is the only public entry point.
 | `pairee.which({cands, silent})` | Prompt the user to press one of several candidate keys | Implemented (TUI) |
 | `pairee.cx` | Live panel context (`active.cwd` / `url`, `hovered` File, `selected`; `tabs`, `tasks`, `yanked`) | Filled inside `pairee.sync`; `tabs` / `tasks` / `yanked` / `url` new in 1.3 |
 | `pairee.notify({title, content, level, timeout})` | Show a structured notification | New in M0 |
-| `pairee.file_cache({file, skip})` | Get a stable cache path for a `(file, skip)` pair | New in M0 |
+| `pairee.file_cache(file, skip)` | Get a stable cache path for a `(file, skip)` pair | New in M0 |
 | `pairee.utils.target_os()` | Return `"linux"` / `"macos"` / `"windows"` / ... | New in M0 |
 | `pairee.utils.target_family()` | Return `"unix"` / `"windows"` / `"wasm"` | New in M0 |
 | `pairee.utils.time()` | Return the current UNIX epoch in seconds (float) | New in M0 |
@@ -51,7 +51,7 @@ Inside a plugin's `main.lua`, the table `pairee` is the only public entry point.
 pairee.emit("cd", "/tmp")                        -- string arg
 pairee.emit("cd", { path = "/tmp" })             -- table arg
 pairee.emit("set_focus", "left")                 -- alias: "focus" also works
-pairee.emit("select", { url = f.url, state = true })
+pairee.emit("select_item")                       -- any keymap action id, without args
 ```
 
 `args` is converted to a JSON value (Lua table → JSON object, integer-indexed Lua table → JSON array, scalar → JSON scalar) and forwarded to the main thread. The dispatcher runs the action synchronously on the main thread.
@@ -60,7 +60,7 @@ pairee.emit("select", { url = f.url, state = true })
 |---|---|---|---|
 | M0 | `"cd"` | `string` or `{path = string}` | Navigate the active panel to the given path |
 | M0 | `"set_focus"` / `"focus"` | `string` or `{side = string}` | Switch focus to `"left"` or `"right"` |
-| Future | *any other action* | per resolver | Logs a warning in M0; will dispatch through the resolver in a later phase |
+| Stable | any keymap action id (`copy`, `go_to_tab_2`, `plugin.<name>.<command>`) | none | Runs it like a key press; untrusted plugins may fire only non-destructive actions (see §9) |
 
 The dispatcher is fire-and-forget; `pairee.emit` does not return a result.
 
@@ -79,7 +79,7 @@ local ok = pairee.confirm({
 })
 if not ok then return end
 
--- Input: returns a table { value, event } on submit, or nil on cancel.
+-- Input: returns a table { value, event }; event is 1 on Enter and 2 on Esc.
 local result = pairee.input({
     pos      = { "top-center", w = 60, h = 3 },
     title    = "New folder name",
@@ -88,7 +88,7 @@ local result = pairee.input({
     realtime = false,
     debounce = 0.3,
 })
-if result then
+if result and result.event == 1 then
     print("user typed:", result.value, "event:", result.event)
 end
 ```
@@ -151,12 +151,12 @@ The legacy `pairee.app.notify(title, msg, level)` still works and honours `level
 
 ---
 
-## 6. `pairee.file_cache({file, skip})` — stable cache path
+## 6. `pairee.file_cache(file, skip)` — stable cache path
 
 Returns an absolute path under `<Pairee cache>/preview_cache/` that is unique to the `(file, skip)` pair. Use this to cache expensive previewer output (image conversions, OCR results, etc.) across invocations.
 
 ```lua
-local cache = pairee.file_cache({ file = job.file.url, skip = job.skip })
+local cache = pairee.file_cache(job.file.url, job.skip)
 if cache then
     local f = io.open(cache, "r")
     if f then f:close() else -- generate the cache file end
@@ -176,7 +176,7 @@ local now  = pairee.utils.time()           -- float seconds since UNIX epoch
 local hash = pairee.utils.hash("payload")  -- 16-char hex string
 ```
 
-`hash` is non-cryptographic (uses the standard library's `DefaultHasher`, which is xxhash-based). It is stable across runs of the same Pairee binary but is not portable across architectures or even library versions — do not use it for security-sensitive comparisons.
+`hash` is non-cryptographic (uses the standard library's `DefaultHasher`, which is SipHash-based). It is stable across runs of the same Pairee binary but is not portable across architectures or even library versions — do not use it for security-sensitive comparisons.
 
 ---
 
@@ -218,7 +218,7 @@ When Secure Mode is active (`secure_mode = true`, toggled with `s` in the Plugin
 - Arguments that make a declared tool run another program are refused: `git -c core.sshCommand=…` (and other config keys that name programs, `alias.*`), `--upload-pack`, `--exec`, `ext::` URLs; `tar --to-command` / `--use-compress-program` / `-I`; `fd --exec`; `rg --pre`; `zip -TT`; `fzf --preview` and `--bind` actions that run commands; `less +…`.
 - File reads are restricted to the active workspace + the user's config and cache directories + the plugin's folders; writes to the workspace, the cache and the plugin's data folder (Pairee's config folder is read-only).
 
-See the `[sandbox]` section in `docs/plugin-dev-guide.md` for the full matrix.
+See section 13, *Sandboxing, Trusted Mode, and Secure Mode Protection*, in `docs/plugin-dev-guide.md` for the full matrix.
 
 ---
 
@@ -242,7 +242,7 @@ See the `[sandbox]` section in `docs/plugin-dev-guide.md` for the full matrix.
 | (no equivalent) | `pairee.which({cands=..., silent=...})` | Real key-prompt overlay |
 | (no equivalent) | `pairee.cx.active.hovered` / `.selected` / `.cwd` | `File` userdata inside `pairee.sync` |
 | `pairee.fs.spawn(cmd, args)` | `pairee.Command(cmd):arg(...):output()` | Streaming Child + PIPED stdio |
-| (no equivalent) | `pairee.file_cache({file=..., skip=...})` | M0 fully functional |
+| (no equivalent) | `pairee.file_cache(file, skip)` | M0 fully functional |
 | (no equivalent) | `pairee.utils.target_os / target_family / time / hash` | M0 fully functional |
 
-For the full gap analysis and roadmap to M1–M5, see [`docs/technical/plugin-roadmap.md`](../technical/plugin-roadmap.md).
+For the original gap analysis and what is still open, see [`docs/technical/plugin-roadmap.md`](../../docs/technical/plugin-roadmap.md).

@@ -1,15 +1,16 @@
-# testing Pairee over SSH in Docker (Bottom Bar Modifiers)
+# Testing Pairee over SSH in Docker (Bottom Bar Modifiers)
 
 This guide explains how to build, run, and test the **Pairee** file manager over SSH inside a Debian Docker container. Specifically, we will verify the bottom bar's functionality, which changes dynamically depending on the modifier keys (`Ctrl` and `Alt`).
 
 ---
 
 ## 1. Why SSH and X11 Forwarding are Required
-Standard SSH and terminal protocols do not transmit key-release events or the raw states of modifier keys (like holding down `Ctrl` or `Alt`). They only send escape codes when a complete key combination (like `Ctrl+C` or `Alt+A`) is pressed.
+Most terminals, and SSH with them, do not transmit key-release events or the raw states of modifier keys (like holding down `Ctrl` or `Alt`). They only send escape codes when a complete key combination (like `Ctrl+C` or `Alt+A`) is pressed.
 
-To support live updating of the bottom bar, Pairee implements two mechanisms:
+To support live updating of the bottom bar, Pairee implements three mechanisms:
 1. **Dynamic X11 Polling (Linux)**: When run over an SSH session with **X11 Forwarding** enabled, Pairee queries the host's physical keyboard status using X11's `XQueryKeymap`. This allows the interface to update instantly when you hold down `Ctrl` or `Alt`.
-2. **Manual Override**: When X11 is not available, the action "Cycle key bar modifiers" (`Ctrl+Alt+K` in the Norton preset, or from the command palette) cycles the bottom bar states manually (`None` -> `Control` -> `Alt` -> `Shift` -> `None`).
+2. **Kitty keyboard protocol**: terminals that support it (kitty, foot, Ghostty, WezTerm...) do report modifier presses and releases, over SSH too, and need nothing else.
+3. **Manual Override**: When neither is available, the action "Cycle key bar modifiers" (`Ctrl+Alt+K` in the Norton preset, or from the command palette) cycles the bottom bar states manually (`None` -> `Control` -> `Alt` -> `Shift` -> `None`).
 
 ---
 
@@ -86,7 +87,7 @@ Once logged into the container via SSH:
    ```bash
    cargo build
    ```
-   *(Note: Build outputs are stored in `target-linux/` to prevent interference with your local Windows cargo builds).*
+   *(Note: the container sets `CARGO_TARGET_DIR=/workspace/target-linux`, so the build does not mix with your local Windows one. SSH logins may not inherit it: check it with `echo $CARGO_TARGET_DIR` and export it if it is empty).*
 3. Run the application:
    ```bash
    cargo run
@@ -100,7 +101,7 @@ Once logged into the container via SSH:
    - *Result*: The bottom bar's keys must immediately change to show `Ctrl` functions (`F3: Name`, `F4: Extens`, etc.).
    - *Result*: Releasing the `Ctrl` key must immediately return the bottom bar to its default state.
 3. **Press and hold** the physical `Alt` key.
-   - *Result*: The bottom bar's keys must immediately change to show `Alt` functions (`F3: View`, `F4: Edit`, etc.).
+   - *Result*: The bottom bar's keys must immediately change to show `Alt` functions (`F3: View`, `F7: Find`, etc.).
    - *Result*: Releasing the `Alt` key must immediately return the bottom bar to its default state.
 
 #### Test Case 2: Manual Modifier Cycle (X11 disabled / Default SSH)

@@ -54,14 +54,15 @@ nombre salta al archivo.
 
 **De Total Commander,** porque Pairee tiene dos paneles: `F3` ve, `F4` edita,
 `F5` copia y `F6` mueve al otro panel, `F7` crea una carpeta, `F8` borra,
-`Ctrl+M` es el renombrado múltiple y `Ctrl+U` intercambia los paneles.
+`Ctrl+Shift+M` es el renombrado múltiple y `Ctrl+U` intercambia los paneles.
 
 **Cambia.** `F5` copia en vez de actualizar: las carpetas se actualizan solas
 y `Ctrl+R` relee. Buscar siguiente es `Ctrl+G`, porque `F3` ve. `F10` abre la
 barra de menú. Las pestañas usan `Ctrl+Tab`, así que las pantallas (editor,
 visor) usan `F12` y `Ctrl+F12`. `Ctrl+Shift` + una letra necesita un terminal
 que la informe; cada una de esas acciones tiene otra tecla (`Ctrl+Alt+F`
-busca archivos, `F7` crea una carpeta, `Alt+C` copia la ruta).
+busca archivos, `F7` crea una carpeta, `Alt+C` copia la ruta; el renombrado
+múltiple está también en **Archivos**).
 
 ---
 

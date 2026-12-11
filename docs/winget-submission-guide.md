@@ -11,7 +11,8 @@
 
 `FittyAr.Pairee` is **not yet in** [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs).
 The open new-package pull request is
-[#502057](https://github.com/microsoft/winget-pkgs/pull/502057) (0.15.0). It
+[#502057](https://github.com/microsoft/winget-pkgs/pull/502057) (0.15.0): it
+passed the validation and waits for a moderator (2026-12-11). It
 replaces #452771, closed unmerged; the 0.6.0 ones (#394315 and #394525) failed
 on a missing MSVC runtime. `Policy-Test-1.2` rejects third-party brand names
 (`Targeted Brand`): keep `ShortDescription` and the search tags focused on
@@ -68,8 +69,8 @@ without submitting anything.
 Validate a generated set locally (Windows):
 
 ```powershell
-gh release download v0.11.0 --pattern 'pairee-setup-*.exe.sha256' --dir $env:TEMP\pairee-dist
-cargo xtask winget-manifests v0.11.0 $env:TEMP\pairee-dist $env:TEMP\pairee-winget
+gh release download v0.15.0 --pattern 'pairee-setup-*.exe.sha256' --dir $env:TEMP\pairee-dist
+cargo xtask winget-manifests v0.15.0 $env:TEMP\pairee-dist $env:TEMP\pairee-winget
 winget validate --manifest $env:TEMP\pairee-winget
 ```
 

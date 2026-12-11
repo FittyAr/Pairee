@@ -35,9 +35,10 @@ terminals that report it), from the menu (`F9`) **Options → Keyboard
 shortcuts...**, or from **Options → Configuration → Interface → Keyboard
 shortcuts…**.
 
-It shows every command of the panels, the editor, the viewer and the lists in
-dialogs (`Tab` switches between them), grouped by category, with the commands
-that have no key and those of your plugins. Marks before a row:
+It shows every command of the panels, the editor, the viewer, the terminal
+screens, the command line and the lists in dialogs (`Tab` switches between
+them), grouped by category, with the commands that have no key and those of
+your plugins. Marks before a row:
 
 | Mark | Meaning |
 | :--- | :--- |
@@ -85,8 +86,8 @@ unrelated words do not match.
   command palette and the shortcuts list (Neovim: `!`, `:`, `Space ?`).
 - **Quick search** (Norton): `Alt` + a letter searches by name; keep typing,
   `↑`/`↓` move between matches, `Esc` closes.
-- **Contexts**: the panels, the editor, the viewer and the lists in dialogs
-  have keys of their own. Help, the screens list, the command palette and
+- **Contexts**: the panels, the editor, the viewer, the terminal screens, the
+  command line and the lists in dialogs have keys of their own. Help, the screens list, the command palette and
   the shortcuts list work everywhere.
 
 ---
@@ -200,8 +201,8 @@ single undo step. With *Regular expression* the pattern uses the Rust
 highlighted until `Esc`.
 
 The editor keeps the file's line endings (LF or CRLF), final newline and
-UTF-8 BOM. Files that are not valid UTF-8 or larger than 64 MiB are not
-opened (use the viewer instead). Copy and cut use the system clipboard; when
+UTF-8 BOM. Files in other encodings are edited and saved in their own; binary
+files and files larger than 64 MiB are not opened (use the viewer instead). Copy and cut use the system clipboard; when
 it is not available (over SSH or on a headless Linux session) Pairee keeps
 the text in its own clipboard, so copy and paste still work between editor
 screens.

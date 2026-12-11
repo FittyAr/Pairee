@@ -1,6 +1,6 @@
 # Manual de Ajustes de Configuración
 
-Este manual proporciona una descripción exhaustiva de todas las opciones de configuración disponibles en el Diálogo de Configuración de Pairee (`F2 -> Opciones -> Configuración` o `Comandos -> Configuración`).
+Este manual describe, campo por campo, las opciones disponibles en el Diálogo de Configuración de Pairee (`F9 -> Opciones -> Configuración`; también `Ctrl+,` en el preset Estándar).
 
 Teclas: `Tab` pasa de la lista de pestañas a los ajustes y vuelve, `↑`/`↓` mueven, `Espacio` o `Enter` marcan una casilla o editan un valor, y `←`/`→` recorren un selector `< valor >` hacia atrás y hacia adelante. `F9` guarda, `Esc` cancela.
 
@@ -19,9 +19,9 @@ Esta pestaña controla el procesamiento de archivos, el registro del historial, 
   - *Descripción:* Cuando una copia o un movimiento reemplaza un archivo existente, el archivo anterior se envía antes a la papelera, de modo que deshacer la operación lo recupera. Desactívelo para reemplazar los archivos directamente (`transfer_trash_replaced` en `config.toml`; activado por defecto).
 
 ### Funciones opcionales
-* **SSH / SFTP:** muestra Conectar SSH en los menús de panel.
-* **Plugins Lua:** carga plugins al arrancar y muestra Comandos plugin.
-* **Vista previa de imágenes:** decodifica PNG/JPEG en F3 y vista rápida.
+* **SSH / SFTP:** muestra Conectar SSH en los menús de panel y permite conectarse. Desconectar sigue funcionando si ya hay una sesión abierta.
+* **Plugins Lua:** carga plugins al arrancar y muestra Comandos plugin. Si se desactiva, los plugins no se cargan hasta el siguiente inicio tras volver a activarlo.
+* **Vista previa de imágenes:** decodifica PNG/JPEG en F3 y vista rápida. Desactivada, las imágenes se muestran como texto/hexadecimal.
 
 ### Historial
 * **Save commands history (Guardar historial de comandos):**
@@ -32,7 +32,7 @@ Esta pestaña controla el procesamiento de archivos, el registro del historial, 
   - *Descripción:* Almacena las rutas de archivos recientemente consultados o editados.
 
 ### Entorno y Registro
-* **Use Windows registered types (Usar tipos registrados de Windows):**
+* **Use Windows registered types (Usar tipos registrados de Windows)** (solo se muestra en Windows):
   - *Descripción:* (Solo Windows; no aparece en otros sistemas) Consulta el registro del shell de Windows para determinar las asociaciones y descripciones por defecto.
 * **Automatic update env variables (Actualizar variables de entorno automáticamente):**
   - *Descripción:* Recarga variables del sistema (como PATH) dinámicamente si se detectan cambios.
@@ -73,7 +73,7 @@ Controla las columnas del listado, filtros y actualizaciones.
 * **Allow reverse sort modes (Permitir modos de orden inverso)** (`allow_reverse_sort`, desactivado por defecto):
   - *Descripción:* Volver a elegir el modo de orden que el panel ya usa (`Ctrl+F3`...`Ctrl+F11`, **Izquierda/Derecha → Ordenar por**) invierte el orden; elegirlo otra vez vuelve al orden ascendente, y elegir otro modo ordena por él en orden ascendente. Las carpetas quedan arriba de los archivos en los dos sentidos. Desactivado, elegir el modo actual no cambia nada. El orden siempre se puede invertir con la casilla *Orden inverso* de **Modos de orden** (`Ctrl+F12`).
 * **Show sort mode letter (Mostrar letra de ordenamiento):**
-  - *Descripción:* Renderiza una letra identificativa del criterio activo (ej. `n` para Nombre, `s` para Tamaño) en la barra de estado.
+  - *Descripción:* Renderiza una letra identificativa del criterio activo (ej. `N▲` para Nombre, `S▼` para Tamaño invertido) en el título del panel.
 
 ### Actualizaciones e Información
 * **Actualizar paneles automáticamente al cambiar las carpetas** (`auto_refresh`, activado por defecto):
@@ -87,9 +87,9 @@ Controla las columnas del listado, filtros y actualizaciones.
 * **Disable panel update object count (Desactivar recuento de objetos):**
   - *Descripción:* Se aplica literalmente: las carpetas con más objetos que este valor (0 = sin límite) no se releen automáticamente, ni tras las operaciones ni con el refresco automático (no se observan ni se sondean). `Ctrl+R` siempre relee.
 * **Show files total information (Mostrar info total de archivos):**
-  - *Descripción:* Muestra el número total de bytes y archivos seleccionados en la línea de estado.
+  - *Descripción:* Muestra el total de archivos, carpetas y bytes del panel en una línea debajo de él.
 * **Show free size (Mostrar espacio libre):**
-  - *Descripción:* Imprime el espacio libre disponible en el disco en la cabecera de la ventana.
+  - *Descripción:* Muestra el espacio libre del disco en una línea debajo del panel.
 
 ### Apariencia
 * **Show column titles (Mostrar títulos de columnas):**
@@ -112,12 +112,12 @@ Configura aspectos visuales, redibujado de terminal y flujos de trabajo rápidos
 * **Soporte de ratón:** `Automático` (por defecto) captura el ratón cuando el terminal lo reporta (no en la consola VT de Linux ni con `TERM=dumb`), `Activado` captura siempre y `Desactivado` nunca, dejándole al terminal su selección de texto. La variable de entorno `PAIREE_MOUSE=0|1` fuerza la detección y `--no-mouse` desactiva la captura en esa ejecución. La acción **Soltar ratón** (`toggle_mouse_capture`, sin atajo por defecto) le devuelve el ratón al terminal hasta volver a usarla; además, la mayoría de terminales seleccionan texto con `Shift` + arrastre aunque Pairee capture. Las configuraciones viejas con `mouse_support = true/false` siguen funcionando.
   * **Clic derecho en un archivo:** lo marca (y arrastrar marca un rango) o abre el menú contextual.
   * **Intervalo de doble clic (ms):** pausa máxima entre los dos clics de un doble clic (de 250 a 900).
-* **Show bottom F-keys bar (Mostrar barra de teclas F):** Toggles la barra inferior de accesos F1-F10.
+* **Show bottom F-keys bar (Mostrar barra de teclas F):** Muestra u oculta la barra inferior de accesos F1-F12.
 * **Always show the menu bar (Mostrar barra de menú siempre):** Mantiene visible el menú superior.
 * **Restore last session (Restaurar la última sesión):** Guarda al salir las pestañas, carpetas, el lado activo, la visibilidad de los paneles y la Vista rápida en `session.toml` y los reabre al iniciar (las carpetas indicadas en la línea de comandos tienen prioridad). Las pestañas SFTP se reconectan desde su perfil al mostrarse. Activado por defecto.
 
 ### Atajos de teclado
-* **Preajuste de atajos:** Alterna los presets Norton / Standard / Neovim / yazi (y sus propios archivos de preset). Una línea de estado indica si el preset (más `custom_bindings`) cargó bien.
+* **Preajuste de atajos:** Alterna los presets Norton / Standard / Neovim / yazi (y sus propios archivos de preset). Una línea de estado indica si el preset (más sus cambios en `keybindings.toml`) cargó bien.
 * **Ver problemas del mapa de teclas:** Lista acordes rechazados, duplicados y avisos. Los alias Far `Gray+` / `Gray-` / `Gray*` se traducen a `Plus` / `-` / `*`.
 
 ### Flujo de Trabajo
@@ -247,7 +247,7 @@ Las definiciones incorporadas están en la carpeta [`syntax`](https://github.com
 ## 📂 Pestaña 6: Ajustes de Colores
 
 ### Configuración del Tema
-* **Theme (Tema):** Carga perfiles gráficos (Slate, Blue, High Contrast).
+* **Theme (Tema):** Elija el tema de colores: `slate` (predeterminado) o `classic_blue`. Para un tema propio, ponga `theme = "<nombre>"` en `config.toml`.
 * **Color groups / Highlighting:** Permite personalizar la paleta de colores para los elementos de interfaz y coloreado personalizado de extensiones. Los grupos `syntax_*` (comment, string, keyword, constant, function, type_name, operator, tag) colorean el resaltado de sintaxis del editor y del visor; en un archivo de tema son la tabla `[syntax]`, y un tema sin ella usa los colores predeterminados. Los grupos `ui_*` son los colores semánticos de diálogos, etiquetas de estado y barras de progreso (la tabla `[ui]` de un archivo de tema; las entradas que falten conservan su valor predeterminado): `accent` (diálogos informativos, barras de progreso), `accent_alt`, `warning` (confirmaciones, ayudas de teclas, atajos), `warning_alt`, `danger` (diálogos destructivos, archivos eliminados, trabajos cancelados), `error` (mensajes de error, conflictos, trabajos fallidos), `success`, `success_alt` (trabajos completados), `muted` (ayudas, separadores, elementos inactivos y el fondo de la barra de menús y de teclas), `secondary` (detalles y registros), `info` (carpetas en listas), `link`, `special` (archivos sin seguimiento, código en las páginas de ayuda), `strong` (texto destacado), `badge_fg` (texto sobre etiquetas de color) y `alert_bg` (el diálogo de conflicto de archivos de las transferencias).
 
 ---
@@ -299,9 +299,9 @@ Un comando con la tecla de una entrada incorporada la reemplaza. Agregar comando
 
 ---
 
-## ⚙️ Archivo de Configuración (settings.toml)
+## ⚙️ Archivo de Configuración (config.toml)
 
-Algunos parámetros avanzados se pueden configurar directamente dentro del archivo `settings.toml` (ubicado en su directorio de configuración):
+Algunos parámetros avanzados se pueden configurar directamente dentro del archivo `config.toml` (ubicado en su directorio de configuración):
 
 ### Ajustes de Actualización Automática
 * **`auto_update_check`** (`bool`, por defecto: `true`):

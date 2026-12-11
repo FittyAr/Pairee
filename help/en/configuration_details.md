@@ -1,6 +1,6 @@
 # Configuration Settings Manual
 
-This manual provides an exhaustive, field-by-field description of all interactive options available in Pairee's Setup Dialog (`F2 -> Options -> Configuration` or `Commands -> Configuration`).
+This manual describes, field by field, the options available in Pairee's Setup Dialog (`F9 -> Options -> Configuration`; also `Ctrl+,` in the Standard preset).
 
 Keys: `Tab` switches between the tab list and the settings, `↑`/`↓` move, `Space` or `Enter` toggles a box or edits a value, and `←`/`→` step a `< value >` selector back and forth. `F9` saves, `Esc` cancels.
 
@@ -35,7 +35,7 @@ This tab controls file processing, history recording, escalation permissions, an
   - *Description:* Stores the paths of recently viewed or edited files in history lists.
 
 ### Environment & Registry
-* **Use Windows registered types:**
+* **Use Windows registered types** (shown on Windows only):
   - *Description:* (Windows only; not shown on other systems) Queries the system registry to load associations and descriptions.
 * **Automatic update env variables:**
   - *Description:* Updates terminal environment variables (like PATH) dynamically when modifications are made in the system.
@@ -76,7 +76,7 @@ Controls layout columns, directory display filters and updates.
 * **Allow reverse sort modes** (`allow_reverse_sort`, off by default):
   - *Description:* Choosing the sort mode the panel already uses again (`Ctrl+F3`...`Ctrl+F11`, **Left/Right → Sort by**) reverses the order; choosing it once more sorts ascending again, and choosing another mode sorts by it in ascending order. Folders stay above the files in either direction. Off, choosing the current mode changes nothing. The order can always be reversed with the *Reverse order* box of **Sort modes** (`Ctrl+F12`).
 * **Show sort mode letter:**
-  - *Description:* Displays a single letter indicator (e.g. `n` for Name, `s` for Size) in the status bar.
+  - *Description:* Displays a single letter indicator (e.g. `N▲` for Name, `S▼` for Size in reverse) in the panel title.
 
 ### Updates & Information
 * **Refresh panels automatically when folders change** (`auto_refresh`, on by default):
@@ -92,7 +92,7 @@ Controls layout columns, directory display filters and updates.
 * **Show files total information:**
   - *Description:* Renders aggregated counts and total bytes at the bottom status line.
 * **Show free size:**
-  - *Description:* Displays remaining free space on the current drive at the top panel header.
+  - *Description:* Displays the free space of the current drive on a line below the panel.
 
 ### Appearance
 * **Show column titles:**
@@ -115,12 +115,12 @@ Configures UI general appearance, terminal rendering, and modal workflow.
 * **Mouse:** `Auto` (default) captures the mouse when the terminal reports it (not on the Linux VT console or `TERM=dumb`), `On` always captures, `Off` never does and leaves the terminal its own text selection. The `PAIREE_MOUSE=0|1` environment variable overrides detection and `--no-mouse` turns capture off for one run. The **Release mouse** action (`toggle_mouse_capture`, unbound by default) hands the mouse back to the terminal until it is used again; most terminals also select text with `Shift` + drag while Pairee captures. Configs from older releases with `mouse_support = true/false` keep working.
   * **Right click on a file:** tag it (and drag to tag a range) or open the context menu.
   * **Double-click interval (ms):** longest pause between the two clicks of a double click (250 to 900).
-* **Show bottom F-keys bar:** Toggles the F1-F10 shortcuts line at the bottom.
+* **Show bottom F-keys bar:** Toggles the F1-F12 shortcuts line at the bottom.
 * **Always show the menu bar:** Toggles persistent visibility of the top menu bar.
 * **Restore last session:** Saves tabs, folders, the focused side, panel visibility and Quick View to `session.toml` on exit and reopens them at startup (folders given on the command line win). SFTP tabs reconnect from their preset when shown. On by default.
 
 ### Keybindings
-* **Keybindings preset:** Cycle the presets Norton / Standard / Neovim / yazi (and your own preset files). A status line shows whether the selected preset (plus your `custom_bindings`) loaded cleanly.
+* **Keybindings preset:** Cycle the presets Norton / Standard / Neovim / yazi (and your own preset files). A status line shows whether the selected preset (plus your changes in `keybindings.toml`) loaded cleanly.
 * **View keymap issues:** Opens the full list of rejected chords, duplicates, and warnings. Far-style `Gray+` / `Gray-` / `Gray*` aliases map to `Plus` / `-` / `*`.
 
 ### Workflow
@@ -250,7 +250,7 @@ The built-in definitions are in the [`syntax`](https://github.com/FittyAr/Pairee
 ## 📂 Tab 6: Colors Settings
 
 ### Theme Configuration
-* **Theme:** Apply color profiles (Slate, Blue, High Contrast).
+* **Theme:** Choose the color theme: `slate` (default) or `classic_blue`. For a theme of your own, set `theme = "<name>"` in `config.toml`.
 * **Color groups / Highlighting:** Edit specific color values for UI components and customized file extensions. The `syntax_*` groups (comment, string, keyword, constant, function, type_name, operator, tag) color the syntax highlighting of the editor and viewer; in a theme file they are the `[syntax]` table, and a theme without it uses the default colors. The `ui_*` groups are the semantic colors of dialogs, status labels and progress bars (the `[ui]` table of a theme file; missing entries keep their defaults): `accent` (informational dialogs, progress bars), `accent_alt`, `warning` (confirmations, key hints, hotkeys), `warning_alt`, `danger` (destructive dialogs, deleted files, cancelled jobs), `error` (error messages, conflicts, failed jobs), `success`, `success_alt` (completed jobs), `muted` (hints, separators, inactive items and the menu and key bar backgrounds), `secondary` (details and logs), `info` (folders in lists), `link`, `special` (untracked files, code in help pages), `strong` (emphasized text), `badge_fg` (text on colored labels) and `alert_bg` (the file conflict dialog of transfers).
 
 ---
@@ -302,9 +302,9 @@ A command whose key is the key of a built-in entry replaces that entry. Adding c
 
 ---
 
-## ⚙️ Configuration File Settings (settings.toml)
+## ⚙️ Configuration File Settings (config.toml)
 
-Some advanced parameters can be configured directly inside your `settings.toml` file (located in your configuration folder):
+Some advanced parameters can be configured directly inside your `config.toml` file (located in your configuration folder):
 
 ### Auto-Update Configurations
 * **`auto_update_check`** (`bool`, default: `true`):

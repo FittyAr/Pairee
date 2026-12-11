@@ -50,14 +50,15 @@ the shortcuts list, `Ctrl+Q` quits. Typing a name jumps to the file.
 
 **From Total Commander,** because Pairee has two panels: `F3` views, `F4`
 edits, `F5` copies and `F6` moves to the other panel, `F7` makes a folder,
-`F8` deletes, `Ctrl+M` is the multi-rename tool and `Ctrl+U` swaps the panels.
+`F8` deletes, `Ctrl+Shift+M` is the multi-rename tool and `Ctrl+U` swaps the panels.
 
 **Different.** `F5` copies instead of refreshing: folders refresh by
 themselves, and `Ctrl+R` rereads. Find next is `Ctrl+G`, since `F3` views.
 `F10` opens the menu bar. Folder tabs use `Ctrl+Tab`, so screens (editor,
 viewer) use `F12` and `Ctrl+F12`. `Ctrl+Shift` + a letter needs a terminal
 that reports it; each such action has another key (`Ctrl+Alt+F` finds files,
-`F7` makes a folder, `Alt+C` copies the path).
+`F7` makes a folder, `Alt+C` copies the path; the multi-rename tool is also in
+**Files**).
 
 ---
 

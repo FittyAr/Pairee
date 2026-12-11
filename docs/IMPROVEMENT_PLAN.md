@@ -1,6 +1,6 @@
 # Pairee — Plan de Mejora y Seguimiento
 
-> **Versión base:** 0.7.2 (indicadores actualizados a 0.11.0)  
+> **Versión base:** 0.7.2 (indicadores actualizados a 0.15.0)  
 > **Fecha de inicio:** 2026-08-12  
 > **Rama de trabajo:** `master`  
 > **Objetivo:** elevar calidad, arquitectura, CI, tests y DX sin archivos monolíticos, usando patrones de diseño modernos.
@@ -22,13 +22,13 @@ Actualizar este archivo **entre tarea y tarea**, junto con commit + push.
 
 | Indicador | Baseline (2026-08-12) | Actual |
 |-----------|----------------------|--------|
-| Fuentes Rust | ~316 archivos, ~44 700 LOC | **1006 archivos, ~138 800 LOC** (`src` + `tests`, 2026-10-14, v0.11.0) |
-| Tests | 115 unitarios; `tests/` vacío | **1949 tests** (1890 unitarios, incl. smoke TUI, + 59 de integración y xtask; `cargo test --workspace -- --list`, 2026-10-14) |
-| Binario release | ~15.6 MB | sin cambio de features |
+| Fuentes Rust | ~316 archivos, ~44 700 LOC | **1041 archivos, ~166 400 LOC** (`src` + `tests`, 2026-12-11, v0.15.0) |
+| Tests | 115 unitarios; `tests/` vacío | **2445 tests** (2385 unitarios, incl. smoke TUI, + 37 de integración y 23 de xtask; `cargo test --workspace -- --list` en Linux, 2026-12-11) |
+| Binario release | ~15.6 MB | ~34 MB en Linux x64 (~15 MB comprimido en la release 0.15.0) |
 | Idiomas UI | EN + ES | sin cambio |
 | Rama default | `master` | CI alineado a `master`/`main` |
 | Clippy crate-level | `#![allow(clippy::all)]` | **eliminado**; `-D warnings` OK; `too_many_lines` (100) activo, sin `allow` |
-| Duplicación (jscpd, ≥8 líneas) | 6.68 % (`dee133e`) | **0.73 %** (59 pares, ninguno > 15 líneas) |
+| Duplicación (jscpd, ≥8 líneas) | 6.68 % (`dee133e`) | **0.73 %** (59 pares, ninguno > 15 líneas; medida el 2026-10-08, sin repetir desde entonces) |
 | CI check branches | solo `main` (incorrecto) | **`master` + `main` + matrix OS** |
 
 ### Prioridades
@@ -39,8 +39,8 @@ Actualizar este archivo **entre tarea y tarea**, junto con commit + push.
 | P1 | Transfer Engine unificado + sin legacy progress | **Hecho** (Fase B) |
 | **P1** | **Input (`keybinds` / which-key) + scrollbars + anti-glitch TUI** | **Hecho** (Fase F; overlay which-key sobre `keybinds`) |
 | P1 | Partir God objects (`AppState`, `PopupType`) | **Hecho** (Fase C; `src/lib.rs`) |
-| P1 | Tests de integración + cobertura | **≥15 integration**; cobertura aún no medida |
-| P2 | Roadmap plugins (G1–G14) | En curso (D: diálogos + File/`cx`) |
+| P1 | Tests de integración + cobertura | **Hecho**: 83.5 % de líneas en CI (2026-12-11), con mínimo exigido del 68 % |
+| P2 | Roadmap plugins (G1–G14) | **Hecho** (API Lua 1.3.0). Queda abierto: `realtime` en `pairee.input`, más eventos (G10) y retirar la API 1.0 (M5) |
 | P3 | Feature flags, i18n extra, onboarding | **Hecho** (palette, onboarding, flags, threat, i18n, fuzz, macOS CI) |
 
 ---
@@ -100,9 +100,9 @@ Referencias internas: [`.agents/AGENTS.md`](../.agents/AGENTS.md), skill `rust-b
 
 - [x] Eliminar `#![allow(clippy::all)]` de `src/main.rs`
 - [x] Añadir `rustfmt.toml` y `clippy.toml` (sin monolitos de config)
-- [x] Declarar `rust-version` (MSRV `1.93`, requerido por `sevenz-rust2`) en `Cargo.toml`
+- [x] Declarar `rust-version` en `Cargo.toml` (entonces `1.93`, por `sevenz-rust2`; hoy `1.99`)
 - [x] Corregir lints hasta `cargo clippy --all-targets -- -D warnings`
-- [x] Actualizar README (MSRV, badge 1.93+)
+- [x] Actualizar README (MSRV y badge; hoy 1.99+)
 
 ### A.4 Documentación alineada a la realidad
 
@@ -165,7 +165,7 @@ Referencias internas: [`.agents/AGENTS.md`](../.agents/AGENTS.md), skill `rust-b
 
 ---
 
-## 6. Fase F — Input moderno, scrollbars y estabilidad TUI (P1) ⬅ **siguiente**
+## 6. Fase F — Input moderno, scrollbars y estabilidad TUI (P1) ✅ cerrada salvo el pase manual
 
 > Objetivo: simplificar atajos, mejorar discoverability, scrollbars correctos y eliminar glitches gráficos en Windows/Linux.  
 > Referencias de estudio: crates `keybinds`, `ratatui-which-key`, `tui-scrollbar`; y patrones del repo [xai-org/grok-build](https://github.com/xai-org/grok-build) (clon temporal de análisis, no se vendoría en Pairee).
@@ -271,7 +271,7 @@ Problema reportado: UI “funciona pero no termina de quedar bien”; **glitches
 | `shlex` | Parse seguro de comandos usuario (apply / user menu) | **P2 — hecho** (associations + CLI first token; apply sigue en shell con `%f` quoted) |
 | Terminal capability detection (brand, KKP unreliable) | Degradar features en conhost / tmux viejo | P2 |
 | Tests PTY e2e de render | Smoke resize + draw en CI (`TestBackend`; TUI-en-PTY aún no) | **P2 — smoke CI** |
-| PTY para `command &` / apply | Pipes (`stdout` capturado) | **Hecho** (capa PTY propia `src/terminal/pty`; no emulador VT) |
+| PTY para `command &` / apply | Pipes (`stdout` capturado) | **Hecho** (capa PTY propia `src/terminal/pty`; desde 0.13.0 la pantalla se emula con `vt100`) |
 | `xai-ratatui-inline` (viewport inline + scrollback nativo) | **No** copiar de entrada: es chat/REPL, no dual-panel fullscreen | Fuera de alcance |
 | Mermaid / markdown heavy stack | Solo si un día el help necesita más; hoy `pulldown-cmark` basta | Fuera / P3 |
 
@@ -302,11 +302,11 @@ Problema reportado: UI “funciona pero no termina de quedar bien”; **glitches
 | `ansi-to-tui` | **Sí** | pantalla Terminal (`command &`); SGR en viewport |
 | `nucleo` (fuzzy) | **Sí** (`nucleo-matcher`) | command palette |
 | `sevenz-rust2` | **Sí** | sustituye `sevenz-rust` 0.6 (RUSTSEC-2026-0245) |
-| `tracing` (+ subscriber) | Candidato | sustituir o complementar `simplelog` |
+| `tracing` (+ subscriber) | **Sí** | sustituyó a `simplelog` |
 | `arboard` | **Sí** | Copy path + comando de update al clipboard del SO |
-| `signal-hook` | Candidato Unix | SIGWINCH / graceful signals |
+| `signal-hook` | **Sí** (Unix) | señales del proceso |
 | `xai-ratatui-textarea` | No (interno monorepo) | Evaluar `tui-textarea` público si hace falta editor embebido |
-| `alacritty_terminal` | **No** | Emulador VT completo es otro producto; Pairee usa su capa PTY propia + líneas + `ansi-to-tui` |
+| `alacritty_terminal` | **No** | Pairee usa su capa PTY propia y, desde 0.13.0, `vt100` para emular la pantalla de los comandos |
 | `portable-pty` | **Reemplazado** | Capa PTY propia (`src/terminal/pty`: ConPTY / `posix_openpt`); 0.8 arrastraba `serial` (RUSTSEC-2017-0008) y duplicados |
 
 ### 6.6 Orden de implementación sugerido (F)
@@ -382,8 +382,8 @@ Basado en `docs/technical/plugin-roadmap.md` (G1–G14).
 | CI en rama default | No | Sí | **Sí (`master`/`main`)** |
 | Platforms en CI | Linux (mal cableado) | Linux + Windows | **Linux + Windows + macOS** |
 | Clippy crate allow all | Sí | No | **No** |
-| Tests | 115 unit | 115+ y ≥15 integration | **263 unit + 15 integration** |
-| Archivos >800 LOC | ≥2 | 0 | 0 archivos >500 LOC (popup/mod.rs ~446) |
+| Tests | 115 unit | 115+ y ≥15 integration | **2385 unit + 37 integration** (+ 23 de xtask) |
+| Archivos >800 LOC | ≥2 | 0 | **0** (el mayor, `src/fs/privileges.rs`, tiene 774; 18 archivos de `src`, pruebas incluidas, superan 500) |
 | Docs con status real | Desfasadas | Índice OK | **Índice + banners** |
 | Transfer dual path | Sí | Engine unificado | **Hecho (Fase B)** |
 | Command palette | No | Sí | **Sí** |
@@ -465,12 +465,12 @@ Bajo impacto │  [x Más idiomas pipeline ] [x macOS CI ]
 **Fase E cerrada** (onboarding, flags, threat model, i18n pipeline, fuzz parsers, CI macOS).  
 **Fase F:** keybinds, scrollbars, unicode-width, dirty draw, sync-update, less `clear()`, keyboard feature-detect, bracketed paste, TestBackend smoke, overlay which-key sobre el keymap actual, PTY real para Terminal/apply-command.  
 **Fase G (G.1–G.5):** backlog funcional cerrado salvo el pase manual en terminales reales; `clippy::too_many_lines` (100) activo sin excepciones y duplicación en 0.73 %.  
-Siguiente: **checklist TTY manual** (pase humano WT/conhost/Linux/macOS) y publicar `docs/UNRELEASED.md` en `docs/CHANGELOG.md`.  
-`ratatui-which-key` no se usa (no dual-keymap). `alacritty_terminal` no se usa (no emulador VT completo).
+Siguiente: **checklist TTY manual** (pase humano WT/conhost/Linux/macOS), lo único abierto de este plan.  
+`ratatui-which-key` no se usa (no dual-keymap). `alacritty_terminal` no se usa: los comandos se muestran con `vt100`.
 
 ---
 
-*Última actualización del progreso: 2026-10-08 (G.5: funciones ≤ 100 líneas con `clippy::too_many_lines`, duplicación 0.73 %).*
+*Última actualización del progreso: 2026-12-11 (indicadores de la 0.15.0; queda solo el pase manual en terminales).*
 
 ---
 
@@ -519,4 +519,4 @@ Reglas de cada tarea: worktree propio, commits incrementales, `docs/UNRELEASED.m
   - [x] etiqueta Shift+F6 en la barra de teclas F (filas Shift/Ctrl/Alt derivadas del mapa de teclas con una tabla acción → etiqueta)
   - [x] scroll con ratón en la vista previa del renombrado múltiple (`ScrollTargetId::MultiRenamePreview`; la rueda desplaza la vista bajo el puntero)
   - [x] selección por bloques con teclado en Windows Terminal (Alt+Shift+flechas lo intercepta la terminal): modo bloque `Ctrl+B` (Shift+flechas selecciona bloque) y `Ctrl+Alt+Shift`+flechas
-- [ ] Mover `docs/UNRELEASED.md` a la siguiente versión en `docs/CHANGELOG.md` cuando se publique
+- [x] Mover `docs/UNRELEASED.md` a la siguiente versión en `docs/CHANGELOG.md` cuando se publique (lo hace `cargo xtask release` en cada versión; última: 0.15.0)

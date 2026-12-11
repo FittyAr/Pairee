@@ -32,15 +32,13 @@ If you attempt to publish Pairee as a traditional `.exe` (Inno Setup) or `.msi` 
 
 ## Step 2 — MSIX Package Structure
 
-To package Pairee, you must create a directory (e.g., `target/msix_staging/`) containing the executable, resource folders, visual assets, and the package manifest:
+To package Pairee, you must create a directory (the script uses `target/msix_staging_<package name>/`) containing the executable, resource folders, visual assets, and the package manifest:
 
 ```text
-target/msix_staging/
+target/msix_staging_pairee-X.Y.Z-x64/
 ├── pairee.exe              (Release binary compiled for Windows)
 ├── lang/                   (Translations folder)
 ├── help/                   (Help documents)
-├── docs/                   (Technical documentation)
-├── keymaps/                (Keybinding configuration presets)
 ├── Assets/                 (Visual PNG assets)
 │   ├── Square150x150Logo.png
 │   ├── Square44x44Logo.png
@@ -85,20 +83,20 @@ updates to the Store (`InstallMethod::MsStore`) instead of replacing itself.
 
 ## Step 4 — Compiling the MSIX Package
 
-Use the **`MakeAppx.exe`** tool (included in the Windows SDK) to pack your staging directory into an MSIX file.
+`cargo xtask dev msix-package` does this step. By hand, use the **`MakeAppx.exe`** tool (included in the Windows SDK) to pack your staging directory into an MSIX file.
 
 1. Open the **Developer Command Prompt for VS 2022** (so all SDK binaries are automatically in your PATH).
 2. Navigate to your project directory.
 3. Run the pack command:
    ```cmd
-   MakeAppx.exe pack /d target\msix_staging /p target\pairee_0.6.1_x64.msix
+   MakeAppx.exe pack /d target\msix_staging_pairee-X.Y.Z-x64 /p target\pairee-X.Y.Z-x64.msix
    ```
 
 ---
 
 ## Step 5 — Local Testing (Optional but Recommended)
 
-Windows will not allow you to install a locally compiled MSIX package unless it is digitally signed. For local testing, you can sign it with a **free self-signed certificate**:
+Windows will not allow you to install a locally compiled MSIX package unless it is digitally signed. For local testing, you can sign it with a **free self-signed certificate** (`cargo xtask dev msix-cert`, `msix-sign` and `msix-install` do it for you). By hand:
 
 ### 1. Create a local self-signed certificate
 Run PowerShell as Administrator and execute:
@@ -122,9 +120,9 @@ Import-Certificate -FilePath target\pairee_test.cer `
 ### 3. Sign the package
 Open the Developer Command Prompt as Administrator and run `SignTool.exe`:
 ```cmd
-SignTool.exe sign /fd SHA256 /a /f target\pairee_test.cer target\pairee_0.6.1_x64.msix
+SignTool.exe sign /fd SHA256 /a /f target\pairee_test.cer target\pairee-X.Y.Z-x64.msix
 ```
-Now you can double-click `pairee_0.6.1_x64.msix` to install it locally and test its behavior!
+Now you can double-click `pairee-X.Y.Z-x64.msix` to install it locally and test its behavior!
 
 ---
 
@@ -135,18 +133,18 @@ Once you have validated the package locally, you are ready to upload the **unsig
 ### Option A — Direct Partner Center Upload
 1. Log in to [Microsoft Partner Center](https://partner.microsoft.com/dashboard).
 2. Select your app **Pairee** and click **Start new submission**.
-3. Under **Packages**, upload the `target/pairee_0.6.1_x64.msix` file.
+3. Under **Packages**, upload the `target/pairee-X.Y.Z-x64.msix` file.
 4. Fill in the store listings, upload screenshots, set age ratings, and select pricing (Free).
 5. Click **Submit to the Store**.
 
 ### Option B — Using the Microsoft Store Developer CLI
-The Release workflow does this for every release (see [Every release](#every-release)); by hand, with the `msstore` CLI:
+The Release workflow does this for every release once its secrets are set (see [Every release](#every-release)); by hand, with the `msstore` CLI:
 ```powershell
 # 1. Sign in to Partner Center with the Entra ID application (see One-time setup)
 msstore reconfigure --tenantId <tenant> --sellerId <seller> --clientId <client> --clientSecret <secret>
 
 # 2. Upload and submit the package
-msstore publish target\pairee_0.6.1_x64.msix --appId 9PBSDNBTP2JZ
+msstore publish target\pairee-X.Y.Z-x64.msix --appId 9PBSDNBTP2JZ
 ```
 
 During ingestion, the Microsoft Store will verify the identity matches your account, discard the temporary signature, and **re-sign the app with the official Microsoft Store root-trusted certificate**.
@@ -155,7 +153,12 @@ During ingestion, the Microsoft Store will verify the identity matches your acco
 
 ## Every release
 
-The Release workflow submits every published release to the Store by
+> [!NOTE]
+> **Not active yet (2026-12-11):** the `MSSTORE_*` secrets are not set, so the
+> job is skipped with a warning. 0.15.0 was submitted by hand in Partner
+> Center. Follow [One-time setup](#one-time-setup) to turn it on.
+
+With the secrets set, the Release workflow submits every published release to the Store by
 itself: after the `release` environment is approved and the release is
 public, its `msstore` job runs [`.github/workflows/msstore.yml`](../../.github/workflows/msstore.yml)
 (next to the WinGet job), which:

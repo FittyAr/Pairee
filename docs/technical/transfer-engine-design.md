@@ -3,9 +3,23 @@
 > **Rama histórica:** `feature/transfer-engine` (integrado en `master`)  
 > **Tipo:** Feature + Reforge del subsistema de copia/movimiento  
 > **Versión objetivo:** 0.7.x  
-> **Estado: Partial (Implemented core).** El motor vive en `src/fs/transfer/`.  
-> Aún coexiste un path legacy (`src/fs/ops_worker/`) para SSH/archivos comprimidos.  
+> **Estado: Histórico (implementado).** El motor vive en `src/fs/transfer/` y es el único camino para copiar y mover, también en paneles remotos. El sistema anterior (`ops_worker`) se eliminó.  
+> Este documento es el diseño original. La descripción vigente está en [architecture_es.md](./architecture_es.md).  
 > Seguimiento: [IMPROVEMENT_PLAN.md](../IMPROVEMENT_PLAN.md) Fase B.
+
+---
+
+## Qué se diseñó y no se implementó
+
+- Trabajos en paralelo: la cola ejecuta un trabajo por vez.
+- El diálogo Omitir / Reintentar / Cancelar ante un error de escritura, y la espera de reconexión de red.
+- Conservar el propietario de los archivos.
+- Quitar archivos de un trabajo pendiente o cambiar su destino.
+- Expulsar la unidad o ejecutar un script al terminar, desde la interfaz.
+- El pipeline de tres etapas: son dos, más una relectura para verificar.
+- El historial de carpetas en el diálogo y la normalización Unicode NFC/NFD de los nombres.
+
+Los nombres de tipos, opciones y teclas de abajo son los del diseño; el código puede usar otros.
 
 ---
 
@@ -1213,6 +1227,8 @@ pub enum TransferViewMode {
 - Cuando llega `JobCompleted`: mover job a `completed_jobs`, despachar siguiente
 - Cuando llega `ConflictDetected`: mostrar popup de resolución de conflicto
 
+> *(Histórico: la migración terminó; no existen ni la opción ni el sistema antiguo.)*
+
 **Compatibilidad backward:**
 - El sistema antiguo (`progress_rx`, `CopyProgress`, `BackgroundOpContext`) se mantiene temporalmente
 - Nueva flag `use_transfer_engine: bool` en Settings decide cuál usar
@@ -1484,7 +1500,7 @@ Transfer:                  Transfer options:         Hash:
 #### 8.2. Modificación de handlers de F5/F6
 
 **Cambio principal:**
-- Cuando `settings.transfer_engine_enabled == true`:
+- *(Histórico: la opción ya no existe.)* Cuando `settings.transfer_engine_enabled == true`:
   - F5 crea un `TransferJob` con `operation: Copy` y lo envía a `TransferEngine::submit_job()`
   - F6 crea un `TransferJob` con `operation: Move` y lo envía a `TransferEngine::submit_job()`
   - NO se crea `CopyProgress` popup (se usa la barra de transferencia)
@@ -1565,6 +1581,8 @@ Fase 6 (Semana 7-8): Testing de integración + Polish
 | Symlink handling | ✓ | ✓ | ✓ | Parcial |
 
 ## Apéndice D: Migración del Sistema Antiguo
+
+> *(Histórico: la migración terminó; no existen ni la opción ni el sistema antiguo.)*
 
 ### Plan de migración gradual:
 

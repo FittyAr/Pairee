@@ -7,8 +7,8 @@ Pairee cuenta con un panel de control de Git completamente integrado que le perm
 ## 1. Acceso a Git y Operaciones de Explorador
 
 ### 1.1 Atajos del Panel
-* **Atajo de Teclado:** Presione **`Alt+G`** (o **`Alt+g`**) dentro de cualquier directorio perteneciente a un repositorio Git.
-* **Menú Superior:** Seleccione **`Panel Izquierdo`** (o **`Panel Derecho`**) -> **`Panel Git`**.
+* **Atajo de Teclado:** Presione **`Ctrl+Alt+G`** (`Alt+G` en el preset Estándar, también `Espacio g g` en Neovim) dentro de cualquier directorio perteneciente a un repositorio Git.
+* **Menú Superior:** Seleccione **`Izquierda`** (o **`Derecha`**) -> **`Panel Git`**.
 * El panel se abre al instante y lee el repositorio en segundo plano: el título muestra "⟳ Cargando…" hasta que llegan el estado, el historial, las ramas, los stashes y las etiquetas. Tras una operación (preparar, commit, checkout, fetch…) y al refrescar el panel (`F5`, o `r` en las pestañas Estado, Stash y Etiquetas; en la pestaña Log `r` revierte un commit y en la de Ramas renombra una rama) el panel conserva su contenido mientras se recarga. Los commits más antiguos se cargan en segundo plano al desplazarse hacia abajo en la pestaña Log.
 * Las operaciones locales (preparar, quitar del área de preparación, descartar, añadir a `.gitignore`, diffs, commit, stash, ramas, etiquetas, checkout, merge, rebase, reset, cherry-pick, revert, remotos) también se ejecutan en segundo plano: mientras tanto el título muestra "⟳ Trabajando…", una segunda operación espera a que termine la primera y un fallo abre un mensaje de error sobre el panel (`Esc` vuelve a él).
 
@@ -18,7 +18,7 @@ Pairee cuenta con un panel de control de Git completamente integrado que le perm
 * **Detección Automática:** Pairee detecta el repositorio de cada carpeta local al navegar (rama en el título del panel, distintivos de estado).
 
 ### 1.3 Indicadores Visuales en los Paneles de Archivos
-* **Rama en el Título:** El encabezado del panel muestra la rama activa actual (ej. `[git: main]`, `[git: feature/xyz]` o `[git: (detached HEAD)]`).
+* **Rama en el Título:** El encabezado del panel muestra la rama activa actual (ej. `[git: main]`, `[git: feature/xyz]` o `[git: (HEAD desasociado)]`).
 * **Distintivos de Estado de Archivos:** Los archivos modificados en el árbol de trabajo se distinguen con insignias y colores:
   - `[M]` (Amarillo): Archivo modificado.
   - `[A]` (Verde): Archivo agregado / preparado (staged).
@@ -135,11 +135,11 @@ Los cambios locales que la operación sobrescribiría siguen haciendo que falle 
 Desde cualquier pestaña del panel:
 * **`f`**: Fetch de cambios desde el remoto upstream.
 * **`l`**: Pull de cambios (fetch + merge / fast-forward) desde la rama upstream; los conflictos dejan la fusión en curso (ver 2.6).
-* **`u`**: Push de commits locales al remoto (configura `--set-upstream` automáticamente si es necesario).
+* **`u`**: Push de commits locales al remoto (configura `--set-upstream` automáticamente si es necesario). En la pestaña de etiquetas, `u` sube las etiquetas.
 
 ### 3.2 Diálogo de Gestión de Remotos (`R`)
 Al presionar **`R`** en la pestaña de Ramas:
-* Visualice todos los remotos configurados junto con sus URLs de fetch y push.
+* Visualice todos los remotos configurados con su URL.
 * **`a`**: Agregar un nuevo remoto (solicita nombre y URL).
 * **`d` / `Delete`**: Eliminar el remoto seleccionado (con confirmación).
 

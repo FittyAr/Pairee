@@ -34,9 +34,9 @@ Estándar, `g?` en Neovim, `~` en yazi; `Ctrl+Shift+K` en todos si el terminal
 la envía), desde el menú (`F9`) **Opciones → Atajos de teclado...** o desde
 **Opciones → Configuración → Interfaz → Atajos de teclado…**.
 
-Muestra cada comando de los paneles, el editor, el visor y las listas de los
-diálogos (`Tab` cambia entre ellos), agrupados por categoría, incluidos los
-que no tienen tecla y los de sus plugins. Marcas delante de cada fila:
+Muestra cada comando de los paneles, el editor, el visor, las pantallas de
+terminal, la línea de comandos y las listas de los diálogos (`Tab` cambia
+entre ellos), agrupados por categoría, incluidos los que no tienen tecla y los de sus plugins. Marcas delante de cada fila:
 
 | Marca | Significado |
 | :--- | :--- |
@@ -85,8 +85,8 @@ cuentan.
   la lista de atajos (Neovim: `!`, `:`, `Espacio ?`).
 - **Búsqueda rápida** (Norton): `Alt` y una letra busca por nombre; siga
   escribiendo, `↑`/`↓` pasan de una coincidencia a otra, `Esc` cierra.
-- **Contextos**: los paneles, el editor, el visor y las listas de los diálogos
-  tienen sus propias teclas. La ayuda, la lista de pantallas, la paleta de
+- **Contextos**: los paneles, el editor, el visor, las pantallas de terminal, la
+  línea de comandos y las listas de los diálogos tienen sus propias teclas. La ayuda, la lista de pantallas, la paleta de
   comandos y la lista de atajos funcionan en todas partes.
 
 ---
@@ -204,8 +204,9 @@ sintaxis del crate `regex` de Rust y el reemplazo puede insertar grupos con
 coincidencias visibles quedan resaltadas hasta pulsar `Esc`.
 
 El editor conserva los finales de línea del archivo (LF o CRLF), el salto de
-línea final y el BOM UTF-8. Los archivos que no son UTF-8 válido o que
-superan 64 MiB no se abren (use el visor). Copiar y cortar usan el
+línea final y el BOM UTF-8. Los archivos en otras codificaciones se
+editan y se guardan en la suya; los binarios y los que superan 64 MiB no se
+abren (use el visor). Copiar y cortar usan el
 portapapeles del sistema; si no está disponible (por SSH o en una sesión
 Linux sin entorno gráfico) Pairee guarda el texto en su propio portapapeles,
 así que copiar y pegar siguen funcionando entre pantallas de editor.

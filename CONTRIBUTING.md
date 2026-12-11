@@ -60,7 +60,7 @@ Run them by hand with `cargo xtask lint`. Before submitting code, you must ensur
    ```
 3. **Unit Tests**: Run tests.
    ```sh
-   cargo test
+   cargo test --workspace
    ```
 4. **Dependency policy** (optional locally; required in CI): licenses, advisories, and crate sources.
    ```sh
@@ -68,7 +68,7 @@ Run them by hand with `cargo xtask lint`. Before submitting code, you must ensur
    ```
 5. **Fuzzing** (optional; nightly, Linux or macOS): the parsers of untrusted input
    (archives, keymaps, command line, ANSI output, multi-rename patterns, release
-   checksums) have [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) targets in
+   checksums, syntax definitions) have [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) targets in
    `fuzz/`. They call `src/fuzz_api.rs`, which `src/test_fuzz.rs` also drives with
    junk input on stable in every test run.
    ```sh
@@ -133,5 +133,6 @@ only after a fast-forward pull of that branch; otherwise it stops.
 
 The tag starts the Release workflow: it re-runs every check, builds and
 smoke-tests all targets, and creates a signed **draft** release. Approve the
-`release` environment in the Actions run to publish it; WinGet is submitted
-right after.
+`release` environment in the Actions run to publish it; WinGet and
+the Microsoft Store are submitted right after (the Store only when the
+`MSSTORE_*` secrets are set).
