@@ -14,6 +14,7 @@
 - **Hidden panels (Ctrl+O):** show what the last command printed, as Far's user screen, even after its terminal screen closed (*Show the last command's output behind hidden panels*, `show_last_output`).
 - **Git log:** branches and tags are named next to their commits (`git_log_refs`), an optional commit graph column (`git_log_graph`), and `d` shows the commit's author, date and whole message before its diff, as `git show` (`git_diff_commit_header`).
 - **Settings → Colors:** the theme is previewed on the whole screen while you go through the themes (`Esc` goes back to the one you had), and your own `themes/*.toml` are listed after the built-in ones.
+- **Settings → Colors → Terminal colors** (`color_depth`): detected by default; on a terminal without 24-bit color the exact theme colors become the nearest of its 256 or 16 colors.
 
 ### Improved
 
@@ -31,6 +32,8 @@
 - **Compare folders:** the differences are tagged in the right panel too (what exists only there, and what differs); *Folder compare tags both panels* (`compare_mark_both_panels`) turns it off.
 - **Find duplicates:** version-control folders (`.git`, `.hg`, `.svn`) are skipped by default (a checkbox in the options); a folder you selected is still searched.
 - **File information (Ctrl+L):** shown in the passive panel and following the cursor, as in Far (*File information in the passive panel*, `info_in_passive_panel`; off, the window as before). It now also shows permissions, owner and group on the local disk, the disk's free space and the kind of special files, with the date as the panel writes it.
+- **Colors:** the built-in `slate` theme now uses the Pairee palette (the blue of the logo on its navy) as exact `#RRGGBB` colors, so it looks alike in every terminal, with more contrast on borders, dim text and the cursor bar. The default file type colors are exact too, and none is yellow any more.
+- **Tagged files** have their own background (`marked_bg`, new and optional in theme files) and bold text, so they never pass for a file type of a similar color; the cursor over a tagged file is a bar of the tag color.
 
 ### Deprecated
 

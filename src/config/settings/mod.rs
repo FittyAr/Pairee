@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 mod confirmations;
 mod connection;
 mod defaults;
+mod display;
 mod git_view;
 #[cfg(test)]
 mod tests;
@@ -12,6 +13,7 @@ pub mod types;
 
 pub use confirmations::ConfirmationSettings;
 pub use connection::{Connection, RemoteKind};
+pub use display::DisplaySettings;
 pub use git_view::GitViewSettings;
 pub use transfer::TransferSettings;
 pub use types::{
@@ -110,6 +112,10 @@ pub struct Settings {
     pub onboarding_completed: bool,
     /// The name of the active theme
     pub theme: String,
+    /// What the screen shows besides the files, stored as flat keys
+    /// (`color_depth`, `special_file_marks`, `show_last_output`).
+    #[serde(flatten)]
+    pub display: DisplaySettings,
 
     // ── Panel view defaults ──────────────────────────────────────────────────
     /// Default view mode applied when the app starts
@@ -263,18 +269,10 @@ pub struct Settings {
     /// exists only there, and what differs), not only in the left one.
     #[serde(default = "default_true")]
     pub compare_mark_both_panels: bool,
-    /// Mark named pipes (`|`), sockets (`=`) and devices (`#`) before
-    /// their names, as `ls -F` does.
-    #[serde(default = "default_true")]
-    pub special_file_marks: bool,
     /// File information (Ctrl+L) takes the place of the passive panel, as
     /// in Far, instead of opening a window.
     #[serde(default = "default_true")]
     pub info_in_passive_panel: bool,
-    /// With both panels hidden (`Ctrl+O`), show what the last command
-    /// printed, as Far's user screen.
-    #[serde(default = "default_true")]
-    pub show_last_output: bool,
     /// Load and run Lua plugins
     #[serde(default = "default_true")]
     pub plugins_enabled: bool,

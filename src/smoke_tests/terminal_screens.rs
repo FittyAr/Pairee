@@ -190,7 +190,7 @@ fn a_failed_command_shows_its_exit_code() {
 fn hidden_panels_show_the_last_output() {
     for shown in [true, false] {
         let mut h = Harness::builder()
-            .settings(|s| s.show_last_output = shown)
+            .settings(|s| s.display.show_last_output = shown)
             .build();
         h.text("echo last-words").keys("Enter");
         let id = h.state.screens.active_id();

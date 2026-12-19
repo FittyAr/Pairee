@@ -32,49 +32,50 @@ En el **primer arranque** (config nueva) Pairee pregunta el preset de teclado: *
 Los archivos de tema se cargan desde `%APPDATA%/FittyAr/Pairee/config/themes/` (Windows), `~/.config/FittyAr/Pairee/themes/` (Linux) o `~/Library/Application Support/FittyAr/Pairee/themes/` (macOS) en formato TOML, un archivo por tema: `themes/<nombre>.toml` es el tema que se elige por nombre en los ajustes. Hay dos temas integrados, `slate` (el predeterminado) y `classic_blue`; un archivo con el mismo nombre reemplaza al integrado.
 
 ### Estructura de Propiedades de Tema
-Los colores son claves planas al principio del archivo. `name` y todos los colores siguientes son **obligatorios**: un archivo al que le falta alguno (o con un error de sintaxis) se ignora, se usa el tema integrado y se informa del error. Solo `[syntax]` y `[ui]` son opcionales, y cualquier entrada que falte dentro de ellas conserva su valor por defecto.
+Los colores son claves planas al principio del archivo. `name` y todos los colores siguientes son **obligatorios**: un archivo al que le falta alguno (o con un error de sintaxis) se ignora, se usa el tema integrado y se informa del error. Solo `marked_bg`, `[syntax]` y `[ui]` son opcionales, y cualquier entrada que falte dentro de ellas conserva su valor por defecto.
 ```toml
 name = "mi_tema"
 
-panel_bg = "Reset"          # Fondo del panel
-panel_fg = "White"          # Texto del panel
-panel_border = "DarkGray"   # Borde del panel
-selection_bg = "Blue"       # Fondo de la línea del cursor
-selection_fg = "White"      # Texto de la línea del cursor
-marked_fg = "Yellow"        # Elementos marcados
-header_bg = "Reset"         # Fondo del encabezado de ruta
-header_fg = "Cyan"          # Texto del encabezado de ruta
+panel_bg = "#0E1725"        # Fondo del panel ("Reset": el del terminal)
+panel_fg = "#E6EDF3"        # Texto del panel
+panel_border = "#4F86A8"    # Borde del panel
+selection_bg = "#1AA4D7"    # Fondo de la línea del cursor
+selection_fg = "#0E1725"    # Texto de la línea del cursor
+marked_fg = "#FFD75F"       # Elementos marcados, en negrita
+marked_bg = "#4A3D0C"       # Fondo de los elementos marcados (opcional, por defecto "Reset")
+header_bg = "#0E1725"       # Fondo del encabezado de ruta
+header_fg = "#1AA4D7"       # Texto del encabezado de ruta
 cli_bg = "Reset"            # Fondo de la línea de comandos
-cli_fg = "White"            # Texto de la línea de comandos
-fkey_num_fg = "White"       # Barra de teclas F: número
-fkey_text_fg = "Black"      # Barra de teclas F: etiqueta
-fkey_bg = "Cyan"            # Fondo de la barra de teclas F
-popup_bg = "Black"          # Fondo de los diálogos
-popup_fg = "White"          # Texto de los diálogos
-popup_border = "DarkGray"   # Borde de los diálogos
+cli_fg = "#E6EDF3"          # Texto de la línea de comandos
+fkey_num_fg = "#FFFFFF"     # Barra de teclas F: número
+fkey_text_fg = "#0E1725"    # Barra de teclas F: etiqueta
+fkey_bg = "#1AA4D7"         # Fondo de la barra de teclas F
+popup_bg = "#16233A"        # Fondo de los diálogos
+popup_fg = "#E6EDF3"        # Texto de los diálogos
+popup_border = "#4F86A8"    # Borde de los diálogos
 
 [syntax]                    # Resaltado del editor y del visor (opcional)
-comment = "DarkGray"
-string = "Green"
-keyword = "LightMagenta"
-constant = "LightRed"       # Números, true / false, escapes
-function = "LightYellow"
-type_name = "LightCyan"
-operator = "Gray"
-tag = "LightBlue"           # Etiquetas de marcado, títulos, enlaces
+comment = "#6E8394"
+string = "#7EE787"
+keyword = "#D2A8FF"
+constant = "#FF9E64"        # Números, true / false, escapes
+function = "#F5C542"
+type_name = "#56D4DD"
+operator = "#A9B8C6"
+tag = "#58A6FF"             # Etiquetas de marcado, títulos, enlaces
 
 [ui]                        # Colores semánticos de diálogos, etiquetas y barras de progreso (opcional)
-accent = "Cyan"
-warning = "Yellow"
-danger = "Red"
-error = "LightRed"
-success = "Green"
-muted = "DarkGray"
+accent = "#1AA4D7"
+warning = "#F5C542"
+danger = "#E5484D"
+error = "#FF6B6B"
+success = "#3FB950"
+muted = "#5C6F7E"
 # también: accent_alt, warning_alt, success_alt, secondary, info, link, special, strong, badge_fg, alert_bg
 ```
-Los valores mostrados son los del tema integrado `slate`. El significado de cada entrada de `[ui]` está en *Grupos de color* en la referencia de configuración, donde esos mismos colores también se editan desde Pairee.
+Los valores mostrados son los del tema integrado `slate`: el azul del logo de Pairee sobre su azul marino. Un archivo marcado tiene su propio fondo y texto en negrita, así nunca se confunde con un tipo de archivo de un color parecido, y el cursor sobre un archivo marcado es una barra del color de marca. El significado de cada entrada de `[ui]` está en *Grupos de color* en la referencia de configuración, donde esos mismos colores también se editan desde Pairee.
 
-Colores soportados: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `Gray`, `DarkGray`, `White`, las variantes `Light` (`LightRed`, `LightGreen`, `LightYellow`, `LightBlue`, `LightMagenta`, `LightCyan`), `Reset` (el color propio del terminal) y hexadecimal `#RRGGBB`. Los nombres no distinguen mayúsculas; un nombre desconocido se muestra como `Reset`.
+Colores soportados: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `Gray`, `DarkGray`, `White`, las variantes `Light` (`LightRed`, `LightGreen`, `LightYellow`, `LightBlue`, `LightMagenta`, `LightCyan`), `Reset` (el color propio del terminal) y hexadecimal `#RRGGBB`. Los nombres no distinguen mayúsculas; un nombre desconocido se muestra como `Reset`. Los colores con nombre son los propios del terminal, así que cada terminal los dibuja a su manera; los colores `#RRGGBB` se ven igual en todos, y en un terminal sin color de 24 bits pasan al más cercano de sus 256 o 16 colores (Ajustes → Colores → *Colores de la terminal*).
 
 ---
 

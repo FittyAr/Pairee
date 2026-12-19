@@ -1,9 +1,11 @@
 //! The theme with every color parsed once (when the theme loads or changes)
 //! and the styles dialogs share, so renderers never parse color strings.
 
+use crate::config::settings::types::ColorDepth;
 use crate::config::theme::Theme;
 use crate::git::status::StatusKind;
 use crate::syntax::SyntaxKind;
+use crate::ui::color_depth::adapt;
 use crate::ui::theme_apply::parse_color;
 use ratatui::style::{Color, Modifier, Style};
 
@@ -38,6 +40,20 @@ macro_rules! resolved_theme {
                     },
                     ui: UiPalette {
                         $($ui: parse_color(&theme.ui.$ui),)*
+                    },
+                }
+            }
+
+            /// Every color as a terminal of `depth` draws it.
+            pub fn adapted(self, depth: ColorDepth) -> Self {
+                let a = |color| adapt(color, depth);
+                Self {
+                    $($field: a(self.$field),)*
+                    syntax: SyntaxPalette {
+                        $($syntax: a(self.syntax.$syntax),)*
+                    },
+                    ui: UiPalette {
+                        $($ui: a(self.ui.$ui),)*
                     },
                 }
             }
@@ -132,29 +148,47 @@ mod tests {
             Style::default().fg(Color::Rgb(0, 0xAA, 0xAA))
         );
         let slate = ResolvedTheme::default();
-        assert_eq!(slate.syntax.comment, Color::DarkGray);
-        assert_eq!(slate.selection_bg, Color::Blue);
+        let brand = Color::Rgb(0x1A, 0xA4, 0xD7);
+        let navy = Color::Rgb(0x0E, 0x17, 0x25);
+        assert_eq!(slate.syntax.comment, Color::Rgb(0x6E, 0x83, 0x94));
+        assert_eq!(slate.selection(), Style::default().bg(brand).fg(navy));
+        // With 16 colors the palette falls back on the nearest ones.
+        let few = slate.adapted(ColorDepth::Ansi16);
         assert_eq!(
-            slate.selection(),
-            Style::default().bg(Color::Blue).fg(Color::White)
+            (few.selection_bg, few.panel_bg),
+            (Color::Cyan, Color::Black)
         );
     }
 
     #[test]
-    fn built_in_themes_keep_the_former_fixed_colors() {
-        for theme in [Theme::default(), Theme::classic_blue()] {
-            let ui = ResolvedTheme::new(&theme).ui;
-            assert_eq!(
-                [ui.accent, ui.danger, ui.success, ui.muted],
-                [Color::Cyan, Color::Red, Color::Green, Color::DarkGray]
-            );
-            assert_eq!((ui.badge_fg, ui.alert_bg), (Color::Black, Color::Black));
-        }
-        let slate = ResolvedTheme::default().ui;
+    fn classic_blue_keeps_the_terminal_colors() {
+        let ui = ResolvedTheme::new(&Theme::classic_blue()).ui;
         assert_eq!(
-            (slate.warning, slate.error),
-            (Color::Yellow, Color::LightRed)
+            [ui.accent, ui.danger, ui.success, ui.muted],
+            [Color::Cyan, Color::Red, Color::Green, Color::DarkGray]
         );
+        assert_eq!((ui.badge_fg, ui.alert_bg), (Color::Black, Color::Black));
+        let slate = ResolvedTheme::default().ui;
+        assert_eq!(slate.accent, Color::Rgb(0x1A, 0xA4, 0xD7));
+    }
+
+    /// Tagged files must read on their background, the cursor bar and
+    /// panel text on theirs, and the tag background differ from the panel.
+    #[test]
+    fn panel_colors_have_contrast() {
+        for theme in [Theme::default(), Theme::classic_blue()] {
+            let t = ResolvedTheme::new(&theme);
+            for (name, fg, bg) in [
+                ("marked", t.marked_fg, t.marked_bg),
+                ("cursor", t.selection_fg, t.selection_bg),
+                ("cursor on a tagged file", t.selection_fg, t.marked_fg),
+                ("panel", t.panel_fg, t.panel_bg),
+            ] {
+                let ratio = contrast(fg, bg);
+                assert!(ratio >= 4.5, "{}: {name} is {ratio:.1}:1", theme.name);
+            }
+            assert_ne!(t.marked_bg, t.panel_bg, "{}", theme.name);
+        }
     }
 
     /// Relative luminance (WCAG) of `color`; named colors as xterm draws
@@ -225,7 +259,7 @@ mod tests {
             assert_eq!(kind.label(), label);
         }
         assert_eq!(StatusKind::from_label("x"), None);
-        assert_eq!(theme.git_status(&StatusKind::Untracked), Color::Magenta);
-        assert_eq!(theme.git_status(&StatusKind::Renamed), Color::Cyan);
+        assert_eq!(theme.git_status(&StatusKind::Untracked), theme.ui.special);
+        assert_eq!(theme.git_status(&StatusKind::Renamed), theme.ui.accent);
     }
 }

@@ -242,6 +242,41 @@ impl StartFolder {
     }
 }
 
+/// How many colors the terminal draws (`color_depth`). Theme colors given
+/// as `#RRGGBB` are drawn exactly with `truecolor`, and as the nearest of
+/// the 256 or 16 terminal colors otherwise; `auto` asks the terminal.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ColorDepth {
+    TrueColor,
+    Ansi256,
+    Ansi16,
+    /// Unknown values read as `auto`.
+    #[default]
+    #[serde(other)]
+    Auto,
+}
+
+impl ColorDepth {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Auto => Self::TrueColor,
+            Self::TrueColor => Self::Ansi256,
+            Self::Ansi256 => Self::Ansi16,
+            Self::Ansi16 => Self::Auto,
+        }
+    }
+
+    pub fn label_key(self) -> &'static str {
+        match self {
+            Self::Auto => "col_depth_auto",
+            Self::TrueColor => "col_depth_truecolor",
+            Self::Ansi256 => "col_depth_256",
+            Self::Ansi16 => "col_depth_16",
+        }
+    }
+}
+
 /// Default of `left_start_folder`.
 pub fn default_left_start_folder() -> StartFolder {
     StartFolder::Home

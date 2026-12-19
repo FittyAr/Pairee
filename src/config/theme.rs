@@ -9,6 +9,10 @@ pub struct Theme {
     pub selection_bg: String,
     pub selection_fg: String,
     pub marked_fg: String,
+    /// Background of tagged files, so they stand apart from the colors of
+    /// the file types (theme files without it leave the background alone).
+    #[serde(default = "default_marked_bg")]
+    pub marked_bg: String,
     pub header_bg: String,
     pub header_fg: String,
     pub cli_bg: String,
@@ -29,8 +33,14 @@ pub struct Theme {
     pub ui: UiColors,
 }
 
+/// Default of `marked_bg` for theme files written before it existed.
+fn default_marked_bg() -> String {
+    "Reset".into()
+}
+
 /// Semantic colors shared by dialogs, status labels and progress bars.
-/// Built-in themes start from the defaults (`classic_blue` brightens two).
+/// The defaults are the Pairee palette of `slate`; `classic_blue` keeps
+/// the terminal's own colors ([`UiColors::terminal`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiColors {
@@ -71,6 +81,38 @@ pub struct UiColors {
 
 impl Default for UiColors {
     fn default() -> Self {
+        Self::from_list([
+            "#1AA4D7", "#7CC8F0", "#F5C542", "#FFE08A", "#E5484D", "#FF6B6B", "#3FB950", "#7EE787",
+            "#5C6F7E", "#A9B8C6", "#58A6FF", "#2481E6", "#D2A8FF", "#FFFFFF", "#0E1725", "#0E1725",
+        ])
+    }
+}
+
+impl UiColors {
+    /// The colors in field order.
+    fn from_list(c: [&str; 16]) -> Self {
+        Self {
+            accent: c[0].into(),
+            accent_alt: c[1].into(),
+            warning: c[2].into(),
+            warning_alt: c[3].into(),
+            danger: c[4].into(),
+            error: c[5].into(),
+            success: c[6].into(),
+            success_alt: c[7].into(),
+            muted: c[8].into(),
+            secondary: c[9].into(),
+            info: c[10].into(),
+            link: c[11].into(),
+            special: c[12].into(),
+            strong: c[13].into(),
+            badge_fg: c[14].into(),
+            alert_bg: c[15].into(),
+        }
+    }
+
+    /// The terminal's own named colors (each terminal draws them its way).
+    pub fn terminal() -> Self {
         Self {
             accent: "Cyan".into(),
             accent_alt: "LightCyan".into(),
@@ -111,14 +153,7 @@ pub struct SyntaxColors {
 impl Default for SyntaxColors {
     fn default() -> Self {
         Self::from_list([
-            "DarkGray",
-            "Green",
-            "LightMagenta",
-            "LightRed",
-            "LightYellow",
-            "LightCyan",
-            "Gray",
-            "LightBlue",
+            "#6E8394", "#7EE787", "#D2A8FF", "#FF9E64", "#F5C542", "#56D4DD", "#A9B8C6", "#58A6FF",
         ])
     }
 }
@@ -141,25 +176,27 @@ impl SyntaxColors {
 
 impl Default for Theme {
     fn default() -> Self {
-        // Modern slate/dark-mode theme as default
+        // The Pairee palette: the blue of the logo on its navy, as exact
+        // colors so it looks alike in every terminal (see `color_depth`).
         Self {
             name: "slate".to_string(),
-            panel_bg: "Reset".to_string(),
-            panel_fg: "White".to_string(),
-            panel_border: "DarkGray".to_string(),
-            selection_bg: "Blue".to_string(),
-            selection_fg: "White".to_string(),
-            marked_fg: "Yellow".to_string(),
-            header_bg: "Reset".to_string(),
-            header_fg: "Cyan".to_string(),
+            panel_bg: "#0E1725".to_string(),
+            panel_fg: "#E6EDF3".to_string(),
+            panel_border: "#4F86A8".to_string(),
+            selection_bg: "#1AA4D7".to_string(),
+            selection_fg: "#0E1725".to_string(),
+            marked_fg: "#FFD75F".to_string(),
+            marked_bg: "#4A3D0C".to_string(),
+            header_bg: "#0E1725".to_string(),
+            header_fg: "#1AA4D7".to_string(),
             cli_bg: "Reset".to_string(),
-            cli_fg: "White".to_string(),
-            fkey_num_fg: "White".to_string(),
-            fkey_text_fg: "Black".to_string(),
-            fkey_bg: "Cyan".to_string(),
-            popup_bg: "Black".to_string(),
-            popup_fg: "White".to_string(),
-            popup_border: "DarkGray".to_string(),
+            cli_fg: "#E6EDF3".to_string(),
+            fkey_num_fg: "#FFFFFF".to_string(),
+            fkey_text_fg: "#0E1725".to_string(),
+            fkey_bg: "#1AA4D7".to_string(),
+            popup_bg: "#16233A".to_string(),
+            popup_fg: "#E6EDF3".to_string(),
+            popup_border: "#4F86A8".to_string(),
             syntax: SyntaxColors::default(),
             ui: UiColors::default(),
         }
@@ -180,6 +217,7 @@ impl Theme {
             selection_bg: "#00AAAA".to_string(),
             selection_fg: "#000000".to_string(),
             marked_fg: "#FFFF55".to_string(),
+            marked_bg: "#000055".to_string(),
             header_bg: "#0000AA".to_string(),
             header_fg: "#55FFFF".to_string(),
             cli_bg: "#000000".to_string(),
@@ -198,7 +236,7 @@ impl Theme {
                 // Bright yellow hotkeys also read on the cyan selection bar.
                 warning: "#FFFF55".into(),
                 error: "#FF5555".into(),
-                ..UiColors::default()
+                ..UiColors::terminal()
             },
         }
     }
@@ -245,6 +283,7 @@ macro_rules! with_theme_colors {
             selection_bg,
             selection_fg,
             marked_fg,
+            marked_bg,
             header_bg,
             header_fg,
             cli_bg,
@@ -305,15 +344,16 @@ mod tests {
     #[test]
     fn color_props_cover_fields_in_order() {
         let mut theme = Theme::default();
-        assert_eq!(COLOR_PROPS.len(), 40);
-        assert_eq!(COLOR_PROPS[24].name, "ui_accent");
-        *(COLOR_PROPS[39].get_mut)(&mut theme) = "Red".into();
+        assert_eq!(COLOR_PROPS.len(), 41);
+        assert_eq!(COLOR_PROPS[25].name, "ui_accent");
+        *(COLOR_PROPS[40].get_mut)(&mut theme) = "Red".into();
         assert_eq!(theme.ui.alert_bg, "Red");
-        assert_eq!(COLOR_PROPS[16].name, "syntax_comment");
-        *(COLOR_PROPS[23].get_mut)(&mut theme) = "Blue".into();
+        assert_eq!(COLOR_PROPS[17].name, "syntax_comment");
+        *(COLOR_PROPS[24].get_mut)(&mut theme) = "Blue".into();
         assert_eq!(theme.syntax.tag, "Blue");
         assert_eq!(COLOR_PROPS[3].name, "selection_bg");
-        *(COLOR_PROPS[15].get_mut)(&mut theme) = "Red".into();
+        assert_eq!(COLOR_PROPS[6].name, "marked_bg");
+        *(COLOR_PROPS[16].get_mut)(&mut theme) = "Red".into();
         assert_eq!(theme.popup_border, "Red");
         assert_eq!((COLOR_PROPS[0].get)(&theme), &theme.panel_bg);
     }
@@ -323,19 +363,21 @@ mod tests {
         let mut table = toml::Table::try_from(Theme::classic_blue()).unwrap();
         table.remove("syntax");
         table.remove("ui");
+        table.remove("marked_bg");
         let theme: Theme = toml::from_str(&table.to_string()).unwrap();
         assert_eq!(theme.panel_bg, "#0000AA");
+        assert_eq!(theme.marked_bg, "Reset");
         assert_eq!(theme.syntax, SyntaxColors::default());
         assert_eq!(theme.ui, UiColors::default());
         let partial: UiColors = toml::from_str("accent = \"Red\"").unwrap();
         assert_eq!(
             (partial.accent.as_str(), partial.muted.as_str()),
-            ("Red", "DarkGray")
+            ("Red", "#5C6F7E")
         );
         let partial: SyntaxColors = toml::from_str("comment = \"Red\"").unwrap();
         assert_eq!(
             (partial.comment.as_str(), partial.string.as_str()),
-            ("Red", "Green")
+            ("Red", "#7EE787")
         );
     }
 

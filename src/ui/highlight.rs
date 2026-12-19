@@ -1,5 +1,7 @@
 use crate::app::state::Glob;
+use crate::config::settings::types::ColorDepth;
 use crate::fs::FileEntry;
+use crate::ui::color_depth::adapt;
 use crate::ui::theme_apply::parse_color;
 use ratatui::style::{Color, Style};
 
@@ -36,20 +38,22 @@ impl HighlightRule {
 /// Returns the built-in default highlight rules.
 pub fn default_highlight_rules() -> Vec<HighlightRule> {
     vec![
-        // Directories — bright cyan
-        HighlightRule::new(DIR_MASK, "LightCyan"),
-        // Source code — green
-        HighlightRule::new("*.{rs,py,js,ts,c,cpp,h,go,java,kt,rb,swift}", "LightGreen"),
-        // Archives — red / magenta
-        HighlightRule::new(ARCHIVE_MASK, "LightRed"),
-        // Images — yellow
-        HighlightRule::new("*.{jpg,jpeg,png,gif,bmp,svg,webp,ico}", "LightYellow"),
+        // Exact colors, so the types look alike in every terminal; none is
+        // yellow, the color of tagged files.
+        // Directories: the light blue of the logo
+        HighlightRule::new(DIR_MASK, "#7CC8F0"),
+        // Source code: green
+        HighlightRule::new("*.{rs,py,js,ts,c,cpp,h,go,java,kt,rb,swift}", "#7EE787"),
+        // Archives: red
+        HighlightRule::new(ARCHIVE_MASK, "#FF7B72"),
+        // Images: violet
+        HighlightRule::new("*.{jpg,jpeg,png,gif,bmp,svg,webp,ico}", "#D2A8FF"),
         // Documents
-        HighlightRule::new("*.{md,txt,pdf,doc,docx,odt}", "White"),
-        // Executables
-        HighlightRule::new("*.{sh,exe,bat,AppImage}", "LightGreen"),
-        // Config / data
-        HighlightRule::new("*.{toml,yaml,yml,json,ini,cfg,conf}", "Cyan"),
+        HighlightRule::new("*.{md,txt,pdf,doc,docx,odt}", "#FFFFFF"),
+        // Executables: deep green
+        HighlightRule::new("*.{sh,exe,bat,AppImage}", "#3FB950"),
+        // Config / data: teal
+        HighlightRule::new("*.{toml,yaml,yml,json,ini,cfg,conf}", "#56D4DD"),
     ]
 }
 
@@ -82,6 +86,15 @@ impl Highlighter {
             .map(|r| (Glob::new(&r.mask), parse_color(&r.color)))
             .collect();
         Self { dir, files }
+    }
+
+    /// Every color as a terminal of `depth` draws it.
+    pub fn adapted(mut self, depth: ColorDepth) -> Self {
+        self.dir = adapt(self.dir, depth);
+        for (_, color) in &mut self.files {
+            *color = adapt(*color, depth);
+        }
+        self
     }
 
     /// `base` with the foreground of the first rule matching `entry`
@@ -121,14 +134,20 @@ mod tests {
     #[test]
     fn test_dir_highlight() {
         let rules = default_highlight_rules();
-        assert_eq!(style(&rules, "my_dir", true).fg, Some(Color::LightCyan));
+        assert_eq!(
+            style(&rules, "my_dir", true).fg,
+            Some(Color::Rgb(0x7C, 0xC8, 0xF0))
+        );
         assert_eq!(style(&[], "my_dir", true).fg, Some(Color::Cyan));
     }
 
     #[test]
     fn test_rs_file_highlight() {
         let rules = default_highlight_rules();
-        assert_eq!(style(&rules, "main.rs", false).fg, Some(Color::LightGreen));
+        assert_eq!(
+            style(&rules, "main.rs", false).fg,
+            Some(Color::Rgb(0x7E, 0xE7, 0x87))
+        );
     }
 
     #[test]
@@ -139,7 +158,7 @@ mod tests {
         ] {
             assert_eq!(
                 style(&rules, name, false).fg,
-                Some(Color::LightRed),
+                Some(Color::Rgb(0xFF, 0x7B, 0x72)),
                 "{name}"
             );
         }

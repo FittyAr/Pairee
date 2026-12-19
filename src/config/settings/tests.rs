@@ -167,6 +167,7 @@ fn new_options_are_flat_keys_with_their_defaults() {
         "special_file_marks",
         "info_in_passive_panel",
         "show_last_output",
+        "color_depth",
     ] {
         assert!(table.remove(key).is_some(), "{key} is a top-level key");
     }
@@ -174,6 +175,7 @@ fn new_options_are_flat_keys_with_their_defaults() {
     let loaded: Settings = toml::from_str(&toml::to_string(&table).unwrap()).unwrap();
     assert!(loaded.git_view.log_graph && loaded.git_view.log_refs);
     assert!(loaded.git_view.commit_header);
-    assert!(loaded.compare_mark_both_panels && loaded.special_file_marks);
-    assert!(loaded.info_in_passive_panel && loaded.show_last_output);
+    assert!(loaded.compare_mark_both_panels && loaded.display.special_file_marks);
+    assert!(loaded.info_in_passive_panel && loaded.display.show_last_output);
+    assert_eq!(loaded.display.color_depth, super::types::ColorDepth::Auto);
 }

@@ -32,49 +32,50 @@ On the **first launch** (new config directory), Pairee asks which keyboard prese
 Themes are loaded from `%APPDATA%/FittyAr/Pairee/config/themes/` (Windows), `~/.config/FittyAr/Pairee/themes/` (Linux) or `~/Library/Application Support/FittyAr/Pairee/themes/` (macOS) in TOML format, one file per theme: `themes/<name>.toml` is the theme selected by name in the settings. Two themes are built in, `slate` (the default) and `classic_blue`; a file with the same name replaces the built-in one.
 
 ### Theme Properties Map
-The colors are flat keys at the top of the file. `name` and every color below are **required**: a file that misses one (or has a syntax error) is ignored, the built-in theme is used and the error is reported. Only `[syntax]` and `[ui]` are optional, and any entry missing inside them keeps its default.
+The colors are flat keys at the top of the file. `name` and every color below are **required**: a file that misses one (or has a syntax error) is ignored, the built-in theme is used and the error is reported. Only `marked_bg`, `[syntax]` and `[ui]` are optional, and any entry missing inside them keeps its default.
 ```toml
 name = "my_theme"
 
-panel_bg = "Reset"          # Panel background
-panel_fg = "White"          # Panel text
-panel_border = "DarkGray"   # Panel border frame
-selection_bg = "Blue"       # Cursor line background
-selection_fg = "White"      # Cursor line text
-marked_fg = "Yellow"        # Tagged (selected) items
-header_bg = "Reset"         # Path header background
-header_fg = "Cyan"          # Path header text
+panel_bg = "#0E1725"        # Panel background ("Reset": the terminal's own)
+panel_fg = "#E6EDF3"        # Panel text
+panel_border = "#4F86A8"    # Panel border frame
+selection_bg = "#1AA4D7"    # Cursor line background
+selection_fg = "#0E1725"    # Cursor line text
+marked_fg = "#FFD75F"       # Tagged (selected) items, in bold
+marked_bg = "#4A3D0C"       # Background of tagged items (optional, default "Reset")
+header_bg = "#0E1725"       # Path header background
+header_fg = "#1AA4D7"       # Path header text
 cli_bg = "Reset"            # Command line background
-cli_fg = "White"            # Command line text
-fkey_num_fg = "White"       # F-key bar: key number
-fkey_text_fg = "Black"      # F-key bar: label
-fkey_bg = "Cyan"            # F-key bar background
-popup_bg = "Black"          # Dialog background
-popup_fg = "White"          # Dialog text
-popup_border = "DarkGray"   # Dialog border
+cli_fg = "#E6EDF3"          # Command line text
+fkey_num_fg = "#FFFFFF"     # F-key bar: key number
+fkey_text_fg = "#0E1725"    # F-key bar: label
+fkey_bg = "#1AA4D7"         # F-key bar background
+popup_bg = "#16233A"        # Dialog background
+popup_fg = "#E6EDF3"        # Dialog text
+popup_border = "#4F86A8"    # Dialog border
 
 [syntax]                    # Editor and viewer highlighting (optional)
-comment = "DarkGray"
-string = "Green"
-keyword = "LightMagenta"
-constant = "LightRed"       # Numbers, true / false, escapes
-function = "LightYellow"
-type_name = "LightCyan"
-operator = "Gray"
-tag = "LightBlue"           # Markup tags, headings, links
+comment = "#6E8394"
+string = "#7EE787"
+keyword = "#D2A8FF"
+constant = "#FF9E64"        # Numbers, true / false, escapes
+function = "#F5C542"
+type_name = "#56D4DD"
+operator = "#A9B8C6"
+tag = "#58A6FF"             # Markup tags, headings, links
 
 [ui]                        # Semantic colors of dialogs, labels and progress bars (optional)
-accent = "Cyan"
-warning = "Yellow"
-danger = "Red"
-error = "LightRed"
-success = "Green"
-muted = "DarkGray"
+accent = "#1AA4D7"
+warning = "#F5C542"
+danger = "#E5484D"
+error = "#FF6B6B"
+success = "#3FB950"
+muted = "#5C6F7E"
 # also: accent_alt, warning_alt, success_alt, secondary, info, link, special, strong, badge_fg, alert_bg
 ```
-The values shown are those of the built-in `slate` theme. The meaning of each `[ui]` entry is listed under *Color groups* in the configuration reference, where the same colors can also be edited from inside Pairee.
+The values shown are those of the built-in `slate` theme: the blue of the Pairee logo on its navy. A tagged file has its own background and bold text, so it never looks like a file type of a similar color, and the cursor over a tagged file is a bar of the tag color. The meaning of each `[ui]` entry is listed under *Color groups* in the configuration reference, where the same colors can also be edited from inside Pairee.
 
-Supported colors: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `Gray`, `DarkGray`, `White`, the `Light` variants (`LightRed`, `LightGreen`, `LightYellow`, `LightBlue`, `LightMagenta`, `LightCyan`), `Reset` (the terminal's own color) and hexadecimal `#RRGGBB`. Names are not case sensitive; an unknown name is shown as `Reset`.
+Supported colors: `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `Gray`, `DarkGray`, `White`, the `Light` variants (`LightRed`, `LightGreen`, `LightYellow`, `LightBlue`, `LightMagenta`, `LightCyan`), `Reset` (the terminal's own color) and hexadecimal `#RRGGBB`. Names are not case sensitive; an unknown name is shown as `Reset`. Named colors are the terminal's own, so each terminal draws them its own way; `#RRGGBB` colors look the same everywhere, and on a terminal without 24-bit color they become the nearest of its 256 or 16 colors (Settings → Colors → *Terminal colors*).
 
 ---
 

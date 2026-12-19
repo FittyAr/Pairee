@@ -60,7 +60,7 @@ impl ListCtx<'_> {
     /// Name cell text, truncated to `width` columns when given.
     pub fn name(&self, entry: &FileEntry, width: Option<usize>) -> String {
         let git = self.git_status(entry);
-        let special = self.context.config.settings.special_file_marks;
+        let special = self.context.config.settings.display.special_file_marks;
         match width {
             Some(width) => entry_display_name_truncated(entry, width, git, special),
             None => entry_display_name(entry, git, special),
@@ -101,10 +101,20 @@ impl ListCtx<'_> {
         if self.is_dimmed(entry) {
             style = style.fg(theme.ui.muted);
         }
+        // Tagged files get their own background and bold text, so they
+        // never pass for a file type colored like the tag color.
         if is_selected {
-            style = style.fg(theme.marked_fg);
+            style = style
+                .fg(theme.marked_fg)
+                .bg(theme.marked_bg)
+                .add_modifier(Modifier::BOLD);
         }
         match (is_cursor, self.is_active) {
+            // The cursor on a tagged file: the tag color as the bar.
+            (true, true) if is_selected => style
+                .fg(theme.selection_fg)
+                .bg(theme.marked_fg)
+                .add_modifier(Modifier::BOLD),
             (true, true) => style.patch(theme.selection()).add_modifier(Modifier::BOLD),
             // The other panel's cursor drops the type colors (red on grey
             // is unreadable) but keeps the tag color.

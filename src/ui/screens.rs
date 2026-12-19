@@ -24,7 +24,7 @@ pub fn render_screen(
             } else if let Some(last) = state
                 .last_output
                 .as_ref()
-                .filter(|_| context.config.settings.show_last_output)
+                .filter(|_| context.config.settings.display.show_last_output)
             {
                 crate::ui::terminal_screen::render_last_output(
                     f,

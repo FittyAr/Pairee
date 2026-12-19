@@ -250,6 +250,13 @@ pub fn colors() -> Vec<Row> {
                 }
             },
         ),
+        cycle(
+            "col_color_depth",
+            0,
+            CycleFormat::Angle,
+            |s| t(s.display.color_depth.label_key()),
+            |s| s.display.color_depth = s.display.color_depth.next(),
+        ),
         action("col_groups", |_, context| {
             Some(PopupType::ColorGroupsDialog(ColorGroupsDialog {
                 cursor_idx: 0,

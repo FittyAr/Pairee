@@ -1,5 +1,6 @@
 pub mod cli;
 pub mod clock;
+pub mod color_depth;
 pub mod drag_label;
 pub mod fkeys;
 pub mod half_block_image;

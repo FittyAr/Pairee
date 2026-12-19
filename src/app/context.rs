@@ -25,13 +25,18 @@ impl AppContext {
     }
 
     /// The active theme with its colors parsed (once per theme change).
+    /// How many colors the terminal draws (the `color_depth` setting).
+    pub fn color_depth(&self) -> crate::config::settings::types::ColorDepth {
+        crate::ui::color_depth::effective(self.config.settings.display.color_depth)
+    }
+
     pub fn theme(&self) -> Arc<ResolvedTheme> {
-        self.render.theme(&self.config.theme)
+        self.render.theme(&self.config.theme, self.color_depth())
     }
 
     /// The user's "Files highlighting" rules, compiled once per change.
     pub fn highlighter(&self) -> Arc<Highlighter> {
         self.render
-            .highlighter(&self.config.settings.highlight_rules)
+            .highlighter(&self.config.settings.highlight_rules, self.color_depth())
     }
 }

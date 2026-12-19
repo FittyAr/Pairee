@@ -2,6 +2,7 @@
 //! the compiled highlight rules). Each is rebuilt only when its source
 //! changes, whatever code path changed it, and shared between frames.
 
+use crate::config::settings::types::ColorDepth;
 use crate::config::theme::Theme;
 use crate::ui::highlight::{HighlightRule, Highlighter};
 use crate::ui::resolved_theme::ResolvedTheme;
@@ -35,6 +36,11 @@ impl<S: ToOwned + PartialEq + ?Sized, D> Derived<S, D> {
             }
         }
     }
+
+    /// Forgets the value, so the next [`Derived::get`] builds it again.
+    fn clear(&self) {
+        *self.slot.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
 }
 
 /// The derived render values of an [`crate::app::context::AppContext`].
@@ -42,15 +48,33 @@ impl<S: ToOwned + PartialEq + ?Sized, D> Derived<S, D> {
 pub struct RenderCache {
     theme: Derived<Theme, ResolvedTheme>,
     highlighter: Derived<[HighlightRule], Highlighter>,
+    /// The color depth both were built for.
+    depth: Mutex<ColorDepth>,
 }
 
 impl RenderCache {
-    pub fn theme(&self, theme: &Theme) -> Arc<ResolvedTheme> {
-        self.theme.get(theme, ResolvedTheme::new)
+    /// `theme` parsed, its colors as a terminal of `depth` draws them.
+    pub fn theme(&self, theme: &Theme, depth: ColorDepth) -> Arc<ResolvedTheme> {
+        self.follow(depth);
+        self.theme
+            .get(theme, |theme| ResolvedTheme::new(theme).adapted(depth))
     }
 
-    pub fn highlighter(&self, rules: &[HighlightRule]) -> Arc<Highlighter> {
-        self.highlighter.get(rules, Highlighter::new)
+    /// `rules` compiled, their colors as a terminal of `depth` draws them.
+    pub fn highlighter(&self, rules: &[HighlightRule], depth: ColorDepth) -> Arc<Highlighter> {
+        self.follow(depth);
+        self.highlighter
+            .get(rules, |rules| Highlighter::new(rules).adapted(depth))
+    }
+
+    /// Rebuilds everything once the color depth changes.
+    fn follow(&self, depth: ColorDepth) {
+        let mut built_for = self.depth.lock().unwrap_or_else(|e| e.into_inner());
+        if *built_for != depth {
+            self.theme.clear();
+            self.highlighter.clear();
+            *built_for = depth;
+        }
     }
 }
 
@@ -77,9 +101,17 @@ mod tests {
     #[test]
     fn theme_follows_config_changes() {
         let cache = RenderCache::default();
-        let slate = cache.theme(&Theme::default());
-        let blue = cache.theme(&Theme::classic_blue());
+        let exact = ColorDepth::TrueColor;
+        let slate = cache.theme(&Theme::default(), exact);
+        let blue = cache.theme(&Theme::classic_blue(), exact);
         assert_ne!(*slate, *blue);
-        assert!(Arc::ptr_eq(&blue, &cache.theme(&Theme::classic_blue())));
+        assert!(Arc::ptr_eq(
+            &blue,
+            &cache.theme(&Theme::classic_blue(), exact)
+        ));
+        // Another color depth rebuilds it with the nearest colors.
+        let few = cache.theme(&Theme::classic_blue(), ColorDepth::Ansi16);
+        assert_eq!(few.panel_bg, ratatui::style::Color::Blue);
+        assert_eq!(blue.panel_bg, ratatui::style::Color::Rgb(0, 0, 0xAA));
     }
 }

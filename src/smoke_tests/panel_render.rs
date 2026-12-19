@@ -20,7 +20,10 @@ fn panel_uses_the_users_highlight_rules() {
     assert_eq!(h.cell_style(col, row).fg, Some(Color::Magenta));
     // The built-in rule for sources is gone: the user replaced the list.
     let (col, row) = h.locate("main.rs");
-    assert_ne!(h.cell_style(col, row).fg, Some(Color::LightGreen));
+    assert_ne!(
+        h.cell_style(col, row).fg,
+        Some(Color::Rgb(0x7E, 0xE7, 0x87))
+    );
 
     // Edited rules apply on the next frame.
     h.ctx.config.settings.highlight_rules = vec![HighlightRule::new("*.rs", "LightRed")];
@@ -33,7 +36,10 @@ fn theme_changes_reach_the_next_frame() {
     h.write("work/left/a.txt", "x");
     h.reread().focus("a.txt");
     let (col, row) = h.locate("a.txt");
-    assert_eq!(h.cell_style(col, row).bg, Some(Color::Blue));
+    assert_eq!(
+        h.cell_style(col, row).bg,
+        Some(Color::Rgb(0x1A, 0xA4, 0xD7))
+    );
     h.ctx.config.theme = crate::config::theme::Theme::classic_blue();
     assert_eq!(h.cell_style(col, row).bg, Some(Color::Rgb(0, 0xAA, 0xAA)));
 }
@@ -82,7 +88,7 @@ fn links_are_marked_and_tarballs_colored_as_archives() {
     let tgz = h.cell_style(col, row).fg;
     let (col, row) = h.locate("b.zip");
     assert_eq!(tgz, h.cell_style(col, row).fg);
-    assert_eq!(tgz, Some(Color::LightRed));
+    assert_eq!(tgz, Some(Color::Rgb(0xFF, 0x7B, 0x72)));
 }
 
 /// With the menu bar hidden, the clock sits over the top-right corner of
@@ -119,4 +125,36 @@ fn the_clock_shows_in_the_corner_while_the_menu_bar_is_hidden() {
     h.ctx.config.settings.interface_always_show_menu_bar = true;
     let row = first_row(&mut h);
     assert!(!row.contains('┐'), "the menu bar is the top row: {row:?}");
+}
+
+/// A tagged file has the tag color on its own background, in bold, so it
+/// never looks like a file type of a similar color; the cursor over it is
+/// a bar of the tag color.
+#[test]
+fn tagged_files_stand_apart_from_the_type_colors() {
+    use ratatui::style::Modifier;
+    let mut h = Harness::builder()
+        .settings(|s| s.highlight_rules = vec![HighlightRule::new("*.png", "Yellow")])
+        .build();
+    h.write("work/left/a.png", "x");
+    h.write("work/left/b.png", "x");
+    h.reread().focus("a.png");
+    h.keys("Insert");
+    let theme = h.ctx.theme();
+    let (col, row) = h.locate("a.png");
+    let tagged = h.cell_style(col, row);
+    assert_eq!(
+        (tagged.fg, tagged.bg),
+        (Some(theme.marked_fg), Some(theme.marked_bg))
+    );
+    assert!(tagged.add_modifier.contains(Modifier::BOLD));
+    let (col, row) = h.locate("b.png");
+    let cursor_row = row;
+    assert_eq!(h.cell_style(col, row).bg, Some(theme.selection_bg));
+    h.keys("Up");
+    let (col, row) = h.locate("a.png");
+    assert_ne!(row, cursor_row);
+    let under_cursor = h.cell_style(col, row);
+    assert_eq!(under_cursor.bg, Some(theme.marked_fg));
+    assert_eq!(under_cursor.fg, Some(theme.selection_fg));
 }
