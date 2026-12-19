@@ -14,9 +14,11 @@ Esta pestaña controla el procesamiento de archivos, el registro del historial, 
 
 ### Operaciones de Archivo
 * **Delete to Recycle Bin (Eliminar a la Papelera):**
-  - *Descripción:* Cuando está habilitado, los archivos eliminados se mueven a la papelera del sistema. Si está desactivado, se eliminan permanentemente.
+  - *Descripción:* Cuando está habilitado, los archivos eliminados se mueven a la papelera del sistema. Si está desactivado, se eliminan permanentemente. Activado por defecto; `Shift+Supr` (o la acción *Borrar definitivamente* de su mapa de teclas) siempre borra sin pasar por la papelera.
 * **Los archivos sobrescritos van a la papelera:**
   - *Descripción:* Cuando una copia o un movimiento reemplaza un archivo existente, el archivo anterior se envía antes a la papelera, de modo que deshacer la operación lo recupera. Desactívelo para reemplazar los archivos directamente (`transfer_trash_replaced` en `config.toml`; activado por defecto).
+* **Cerrar el Motor de transferencia cuando sus trabajos terminan sin errores** (`transfer_close_panel_when_done`, desactivado por defecto):
+  - *Descripción:* El Motor de transferencia expandido (abierto por usted o por un conflicto) vuelve a su barra cuando todos los trabajos terminaron sin errores y sin dejar archivos fuera. Desactivado, queda abierto hasta que lo cierre con `Esc`.
 
 ### Funciones opcionales
 * **SSH / SFTP:** muestra Conectar SSH en los menús de panel y permite conectarse. Desconectar sigue funcionando si ya hay una sesión abierta.
@@ -47,7 +49,7 @@ Esta pestaña controla el procesamiento de archivos, el registro del historial, 
 * **Sorting collation (Colación de orden):**
   - *Opciones:* `< linguistic >` (orden alfabético) o `< natural >` (como linguistic, pero los números dentro de los nombres se comparan numéricamente, igual que *Tratar dígitos como números*).
 * **Treat digits as numbers (Tratar dígitos como números):**
-  - *Descripción:* Aplica orden natural. Ej. `archivo2` aparecerá antes que `archivo10`.
+  - *Descripción:* Aplica orden natural. Ej. `archivo2` aparecerá antes que `archivo10`. Activado por defecto.
 * **Case sensitive sort (Sensible a mayúsculas/minúsculas):**
   - *Descripción:* Agrupa y ordena los archivos con nombres en mayúsculas por separado de los de minúsculas.
 * **Auto save setup (Autoguardar configuración):**
@@ -115,6 +117,7 @@ Configura aspectos visuales, redibujado de terminal y flujos de trabajo rápidos
 * **Show bottom F-keys bar (Mostrar barra de teclas F):** Muestra u oculta la barra inferior de accesos F1-F12.
 * **Always show the menu bar (Mostrar barra de menú siempre):** Mantiene visible el menú superior.
 * **Restore last session (Restaurar la última sesión):** Guarda al salir las pestañas, carpetas, el lado activo, la visibilidad de los paneles y la Vista rápida en `session.toml` y los reabre al iniciar (las carpetas indicadas en la línea de comandos tienen prioridad). Las pestañas SFTP se reconectan desde su perfil al mostrarse. Activado por defecto.
+* **El panel izquierdo abre / El panel derecho abre:** La carpeta que muestra cada panel al iniciar: *la carpeta personal*, *la carpeta donde se inicia Pairee* o *la última carpeta usada* (donde estaba el panel al cerrar Pairee; la carpeta personal la primera vez). Por defecto, el panel izquierdo abre la carpeta personal y el derecho la última usada (`left_start_folder` / `right_start_folder` = `home`, `launch` o `last`). La última carpeta se recuerda aunque *Restaurar la última sesión* esté desactivado. Las carpetas indicadas en la línea de comandos siempre tienen prioridad.
 
 ### Atajos de teclado
 * **Preajuste de atajos:** Alterna los presets Norton / Standard / Neovim / yazi (y sus propios archivos de preset). Una línea de estado indica si el preset (más sus cambios en `keybindings.toml`) cargó bien.

@@ -210,6 +210,48 @@ impl RightClick {
     }
 }
 
+/// The folder a panel shows when Pairee starts (`left_start_folder`,
+/// `right_start_folder`). Folders given on the command line always win.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum StartFolder {
+    /// The user's home folder.
+    Home,
+    /// The folder Pairee was started from.
+    Launch,
+    /// Where the panel was when Pairee last closed (home the first time).
+    #[serde(other)]
+    Last,
+}
+
+impl StartFolder {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Home => Self::Launch,
+            Self::Launch => Self::Last,
+            Self::Last => Self::Home,
+        }
+    }
+
+    pub fn label_key(self) -> &'static str {
+        match self {
+            Self::Home => "int_start_folder_home",
+            Self::Launch => "int_start_folder_launch",
+            Self::Last => "int_start_folder_last",
+        }
+    }
+}
+
+/// Default of `left_start_folder`.
+pub fn default_left_start_folder() -> StartFolder {
+    StartFolder::Home
+}
+
+/// Default of `right_start_folder`.
+pub fn default_right_start_folder() -> StartFolder {
+    StartFolder::Last
+}
+
 /// Narrowest share of the screen a panel keeps when the split moves (%).
 pub const PANEL_SPLIT_MIN: u16 = 15;
 

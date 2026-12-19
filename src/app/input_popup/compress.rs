@@ -46,6 +46,8 @@ fn submit(
     if !name.ends_with(".zip") {
         name.push_str(".zip");
     }
+    // Like copy and move: the tagged items are done with.
+    state.get_active_panel_mut().clear_selection();
     crate::app::transfer_submit::submit_simple(
         state,
         crate::fs::transfer::job::TransferOperation::Compress,

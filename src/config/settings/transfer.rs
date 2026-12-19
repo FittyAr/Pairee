@@ -55,6 +55,10 @@ pub struct TransferSettings {
     /// can bring it back.
     #[serde(rename = "transfer_trash_replaced", default = "default_true")]
     pub trash_replaced: bool,
+    /// The expanded Transfer Engine closes by itself once every job ended
+    /// without errors, conflicts left or files left out.
+    #[serde(rename = "transfer_close_panel_when_done", default)]
+    pub close_panel_when_done: bool,
 }
 
 impl Default for TransferSettings {
@@ -77,6 +81,7 @@ impl Default for TransferSettings {
             auto_report: false,
             report_format: default_transfer_report_format(),
             trash_replaced: true,
+            close_panel_when_done: false,
         }
     }
 }

@@ -13,12 +13,13 @@ pub use confirmations::ConfirmationSettings;
 pub use connection::{Connection, RemoteKind};
 pub use transfer::TransferSettings;
 pub use types::{
-    MouseMode, PluginConfig, RightClick, SecuritySettings, TabExpansion, clamp_panel_split,
-    default_auto_refresh_poll_secs, default_auto_refresh_ssh_poll_secs,
+    MouseMode, PluginConfig, RightClick, SecuritySettings, StartFolder, TabExpansion,
+    clamp_panel_split, default_auto_refresh_poll_secs, default_auto_refresh_ssh_poll_secs,
     default_compare_mtime_tolerance_secs, default_double_click_ms, default_git_log_limit,
-    default_panel_split, default_plugins_dev_dir, default_ssh_timeout_secs,
-    default_syntax_highlighting_max_kb, default_terminal_scrollback_lines, default_true,
-    default_viewer_codepage, upgrade_plugins_dev_dir,
+    default_left_start_folder, default_panel_split, default_plugins_dev_dir,
+    default_right_start_folder, default_ssh_timeout_secs, default_syntax_highlighting_max_kb,
+    default_terminal_scrollback_lines, default_true, default_viewer_codepage,
+    upgrade_plugins_dev_dir,
 };
 
 /// Keys older releases wrote under another name, still read through a
@@ -57,6 +58,24 @@ pub fn rename_old_keys(doc: &mut toml::Table) -> bool {
         }
     }
     both
+}
+
+impl Settings {
+    /// The start folder setting of `side`.
+    pub fn start_folder(&self, side: crate::app::state::ActivePanel) -> StartFolder {
+        match side {
+            crate::app::state::ActivePanel::Left => self.left_start_folder,
+            crate::app::state::ActivePanel::Right => self.right_start_folder,
+        }
+    }
+
+    /// Whether the folders of the last run are needed at startup: to
+    /// restore the session, or a side that opens where it was left.
+    pub fn uses_saved_session(&self) -> bool {
+        self.restore_session
+            || self.left_start_folder == StartFolder::Last
+            || self.right_start_folder == StartFolder::Last
+    }
 }
 
 /// User settings stored in `config.toml`.
@@ -167,6 +186,12 @@ pub struct Settings {
     /// Reopen the last session's tabs, layout and focused side at startup.
     #[serde(default = "default_true")]
     pub restore_session: bool,
+    /// Folder the left panel opens at startup.
+    #[serde(default = "default_left_start_folder")]
+    pub left_start_folder: StartFolder,
+    /// Folder the right panel opens at startup.
+    #[serde(default = "default_right_start_folder")]
+    pub right_start_folder: StartFolder,
 
     // ── Language & plugins settings (dialog tab 4) ───────────────────────────
     pub language: String,

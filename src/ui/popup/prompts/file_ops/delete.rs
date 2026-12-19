@@ -27,27 +27,7 @@ impl DialogView for ConfirmDelete {
         } else {
             "prompt_delete_title"
         });
-        let folders_count = *folders;
-        let files_count = paths.len().saturating_sub(folders_count);
-
-        let part_files = if files_count > 0 {
-            Some(t("delete_confirm_files").replacen("{}", &files_count.to_string(), 1))
-        } else {
-            None
-        };
-
-        let part_folders = if folders_count > 0 {
-            Some(t("delete_confirm_folders").replacen("{}", &folders_count.to_string(), 1))
-        } else {
-            None
-        };
-
-        let target_desc = match (part_files, part_folders) {
-            (Some(f), Some(d)) => format!("{}{}{}", f, t("delete_confirm_conjunction"), d),
-            (Some(f), None) => f,
-            (None, Some(d)) => d,
-            (None, None) => "0 items".to_string(),
-        };
+        let target_desc = target_text(paths, *folders);
 
         // A permanent deletion says so: the title alone was easy to miss.
         let message = if *to_trash {
@@ -89,6 +69,34 @@ impl DialogView for ConfirmDelete {
     }
 }
 
+/// What the question names: one item by its name, several by how many
+/// files and folders there are.
+fn target_text(paths: &[std::path::PathBuf], folders: usize) -> String {
+    if let [path] = paths {
+        let name = path.file_name().map_or_else(
+            || path.display().to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+        let key = if folders == 1 {
+            "delete_confirm_one_folder"
+        } else {
+            "delete_confirm_one_file"
+        };
+        return t(key).replacen("{}", &name, 1);
+    }
+    let files = paths.len().saturating_sub(folders);
+    let count = |key: &str, n: usize| (n > 0).then(|| t(key).replacen("{}", &n.to_string(), 1));
+    match (
+        count("delete_confirm_files", files),
+        count("delete_confirm_folders", folders),
+    ) {
+        (Some(f), Some(d)) => format!("{}{}{}", f, t("delete_confirm_conjunction"), d),
+        (Some(f), None) => f,
+        (None, Some(d)) => d,
+        (None, None) => String::new(),
+    }
+}
+
 /// `[Delete]  [Cancel]`, the focused one highlighted; Left + Enter deletes,
 /// Esc cancels.
 fn render_buttons(
@@ -125,7 +133,7 @@ mod tests {
         let mut h = Harness::new();
         h.mkdir("work/left/sub");
         h.reread().focus("sub").keys("@delete");
-        let folders = t("delete_confirm_folders").replacen("{}", "1", 1);
+        let folders = t("delete_confirm_one_folder").replacen("{}", "sub", 1);
         let shown: String = folders.chars().take(11).collect();
         h.assert_screen(&shown);
         // Redrawing does not look at the disk again.
@@ -153,12 +161,22 @@ mod tests {
         let mut h = Harness::new();
         h.write("work/left/a.txt", "x");
         h.reread().focus("a.txt").keys("@delete");
-        h.assert_screen("Permanently delete 1 file(s)?");
+        h.assert_screen("Permanently delete the file \"a.txt\"?");
         h.assert_screen("This cannot be undone.");
         h.keys("Esc");
         h.ctx.config.settings.delete_to_recycle_bin = true;
         h.keys("@delete");
-        h.assert_screen("Move 1 file(s) to the trash?");
+        h.assert_screen("Move the file \"a.txt\" to the trash?");
         h.assert_no_screen("Permanently");
+    }
+
+    #[test]
+    fn several_items_are_counted() {
+        let mut h = Harness::new();
+        h.write("work/left/a.txt", "x");
+        h.write("work/left/b.txt", "x");
+        h.mkdir("work/left/sub");
+        h.reread().focus("sub").keys("Insert*3 @delete");
+        h.assert_screen("2 file(s) and 1 folder(s)");
     }
 }

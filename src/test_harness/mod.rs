@@ -95,6 +95,11 @@ impl Harness {
             onboarding_completed: true,
             auto_update_check: false,
             plugins_enabled: false,
+            // A deletion in a test never reaches the user's real trash.
+            delete_to_recycle_bin: false,
+            // A restarted run reopens its own folders, never the real home.
+            left_start_folder: crate::config::settings::StartFolder::Last,
+            right_start_folder: crate::config::settings::StartFolder::Last,
             ..Settings::default()
         };
         Builder {

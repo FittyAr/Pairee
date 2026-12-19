@@ -77,11 +77,13 @@ pub fn handle_transfer_event(
                 Some(popup) => show_failure(state, popup),
                 // Nothing failed, but the job left out what the user did
                 // not ask to skip: it is not a plain success.
-                None => {
-                    if let Some(notice) = left_out_notice(&results) {
-                        state.dialogs.replace(PopupType::warning(notice));
+                None => match left_out_notice(&results) {
+                    Some(notice) => state.dialogs.replace(PopupType::warning(notice)),
+                    None if context.config.settings.transfer.close_panel_when_done => {
+                        close_panel_when_idle(state);
                     }
-                }
+                    None => {}
+                },
             }
             let Some(transfer) = state.transfer.as_mut() else {
                 return;
@@ -131,6 +133,25 @@ pub fn handle_transfer_event(
             effects.refresh_needed = true;
         }
         _ => {}
+    }
+}
+
+/// Folds the expanded Transfer Engine back into its bar once every job
+/// has ended (`transfer_close_panel_when_done`).
+fn close_panel_when_idle(state: &mut AppState) {
+    use crate::app::state::TransferViewMode;
+    let Some(transfer) = state.transfer.as_mut() else {
+        return;
+    };
+    let idle = transfer
+        .engine
+        .queue
+        .get_all()
+        .iter()
+        .all(TransferJob::is_terminal);
+    if idle && transfer.view_mode == TransferViewMode::Expanded {
+        transfer.view_mode = TransferViewMode::Minimized;
+        state.dialogs.remove_all::<TransferPanel>();
     }
 }
 

@@ -142,3 +142,30 @@ fn a_finished_copy_untags_what_it_copied() {
     h.wait_until("the untagging", |h| tagged(h).is_empty());
     assert_eq!(h.read("work/right/same.txt"), b"new");
 }
+
+#[test]
+fn the_transfer_engine_closes_when_done_only_if_asked() {
+    for close in [false, true] {
+        let mut h = Harness::builder()
+            .settings(|s| s.transfer.close_panel_when_done = close)
+            .build();
+        h.write("work/left/same.txt", "new");
+        h.write("work/right/same.txt", "old");
+        h.reread().focus("same.txt").keys("@copy Enter");
+        h.wait_until("conflict prompt", |h| {
+            h.state
+                .transfer
+                .as_ref()
+                .is_some_and(|t| t.active_conflict_info.is_some())
+        });
+        h.keys("o");
+        h.wait_until("overwrite", |h| h.read("work/right/same.txt") == b"new");
+        h.settle();
+        let open = h
+            .state
+            .dialogs
+            .iter()
+            .any(|d| matches!(d, PopupType::TransferPanel(_)));
+        assert_eq!(open, !close, "close_panel_when_done = {close}");
+    }
+}

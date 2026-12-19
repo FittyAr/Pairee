@@ -86,7 +86,7 @@ Press `Ctrl+Shift+F6` (`Ctrl+Shift+M` in the Standard preset; or **Files → Mul
 * **Safe execution:** renames are ordered so no file is overwritten; swaps and cycles (`a → b`, `b → a`) go through a temporary name. If a rename fails, the ones already done are undone. Works on local and SSH/SFTP panels.
 
 ### 2.3 Secure Wipe & Deletion
-* **Normal Delete:** Moves files/folders to the system recycle bin or deletes them permanently depending on your settings (*Delete to Recycle Bin* in Settings › System, off by default). The confirmation says which: *Move … to the trash?* or *Permanently delete …? This cannot be undone.*
+* **Normal Delete:** Moves files/folders to the system recycle bin or deletes them permanently depending on your settings (*Delete to Recycle Bin* in Settings › System, on by default). The confirmation says which: *Move … to the trash?* or *Permanently delete …? This cannot be undone.*
 * **Secure Wipe:** Overwrites the file's content several times with fixed patterns (0x00, 0xFF, 0x55 and zeros) before removing it, which makes recovery much harder; on SSDs it cannot be guaranteed.
 
 ### 2.4 Creating Links

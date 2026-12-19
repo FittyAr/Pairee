@@ -57,6 +57,15 @@ fn settings_with_preset(name: &str) -> Settings {
             ..Connection::default()
         }],
         ssh_timeout_secs: 1,
+        ..restoring()
+    }
+}
+
+/// Settings that reopen both sides where they were left.
+fn restoring() -> Settings {
+    Settings {
+        left_start_folder: crate::config::settings::StartFolder::Last,
+        right_start_folder: crate::config::settings::StartFolder::Last,
         ..Settings::default()
     }
 }
@@ -86,7 +95,7 @@ fn restores_tabs_layout_and_cursor() {
         vec![spec(&b, SourceKind::Local)],
     );
     let mut state = new_state();
-    let notices = start_with(&mut state, &Settings::default(), Some(&saved), &[]);
+    let notices = start_with(&mut state, &restoring(), Some(&saved), &[]);
     assert!(notices.is_empty());
     assert_eq!(paths(&state, ActivePanel::Left), [a.clone(), b.clone()]);
     assert_eq!(state.panels.tabs(ActivePanel::Left).active_index(), 1);
@@ -113,7 +122,7 @@ fn missing_folders_fall_back_to_the_nearest_ancestor() {
         vec![],
     );
     let mut state = new_state();
-    start_with(&mut state, &Settings::default(), Some(&saved), &[]);
+    start_with(&mut state, &restoring(), Some(&saved), &[]);
     // Nothing is looked at while restoring (the folder may be on an offline
     // share): the tabs open on the saved folders, waiting to be reached.
     let ids: Vec<_> = state
@@ -158,7 +167,7 @@ fn existing_archive_tabs_keep_their_inner_path() {
     let inner = zip.join("docs");
     let saved = session(vec![spec(&inner, SourceKind::Archive)], vec![]);
     let mut state = new_state();
-    start_with(&mut state, &Settings::default(), Some(&saved), &[]);
+    start_with(&mut state, &restoring(), Some(&saved), &[]);
     assert_eq!(state.panels.side(ActivePanel::Left).current_path, inner);
 }
 
@@ -200,7 +209,7 @@ fn command_line_folders_without_a_session() {
     let dir = tempfile::tempdir().unwrap();
     let missing = dir.path().join("nope");
     let mut state = new_state();
-    start_with(&mut state, &Settings::default(), None, &[missing]);
+    start_with(&mut state, &restoring(), None, &[missing]);
     assert_eq!(paths(&state, ActivePanel::Left), [dir.path().to_path_buf()]);
 }
 
@@ -304,4 +313,41 @@ fn ssh_tabs_without_their_preset_open_at_home_with_a_notice() {
     let tab = state.panels.tabs(ActivePanel::Left).active();
     assert!(tab.pending_remote.is_none());
     assert_eq!(tab.panel.current_path, restore::home_dir());
+}
+
+#[test]
+fn the_start_folder_settings_choose_each_side() {
+    use crate::config::settings::StartFolder;
+    let dir = tempfile::tempdir().unwrap();
+    let (left, right) = (dir.path().join("l"), dir.path().join("r"));
+    std::fs::create_dir_all(&left).unwrap();
+    std::fs::create_dir_all(&right).unwrap();
+    let saved = session(
+        vec![spec(&left, SourceKind::Local)],
+        vec![spec(&right, SourceKind::Local)],
+    );
+    let home = restore::home_dir();
+    // Defaults: the left opens home, the right where it was left.
+    let mut state = AppState::new(dir.path().into(), dir.path().into());
+    start_with(&mut state, &Settings::default(), Some(&saved), &[]);
+    assert_eq!(paths(&state, ActivePanel::Left), vec![home.clone()]);
+    assert_eq!(paths(&state, ActivePanel::Right), vec![right.clone()]);
+    // Nothing saved yet: the right opens home too.
+    let mut state = AppState::new(dir.path().into(), dir.path().into());
+    start_with(&mut state, &Settings::default(), None, &[]);
+    assert_eq!(paths(&state, ActivePanel::Right), vec![home]);
+    // Session restore off still reopens the last folder; "launch" opens
+    // the folder Pairee started in.
+    let settings = Settings {
+        restore_session: false,
+        left_start_folder: StartFolder::Launch,
+        ..Settings::default()
+    };
+    let mut state = AppState::new(dir.path().into(), dir.path().into());
+    start_with(&mut state, &settings, Some(&saved), &[]);
+    assert_eq!(
+        paths(&state, ActivePanel::Left),
+        vec![dir.path().to_path_buf()]
+    );
+    assert_eq!(paths(&state, ActivePanel::Right), vec![right]);
 }

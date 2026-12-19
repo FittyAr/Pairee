@@ -86,7 +86,7 @@ Pulse `Ctrl+Shift+F6` (`Ctrl+Shift+M` en el preset Estándar; o **Archivos → R
 * **Ejecución segura:** los renombrados se ordenan para no sobrescribir ningún archivo; los intercambios y ciclos (`a → b`, `b → a`) pasan por un nombre temporal. Si un renombrado falla, se deshacen los ya hechos. Funciona en paneles locales y SSH/SFTP.
 
 ### 2.3 Borrado Seguro (Wipe) y Eliminación
-* **Eliminación Normal:** Mueve archivos/carpetas a la papelera del sistema o los borra permanentemente según su configuración (*Enviar a la papelera de reciclaje* en Configuración › Sistema, desactivado por defecto). La confirmación dice cuál: *¿Mover … a la papelera?* o *¿Borrar definitivamente …? No se puede deshacer.*
+* **Eliminación Normal:** Mueve archivos/carpetas a la papelera del sistema o los borra permanentemente según su configuración (*Enviar a la papelera de reciclaje* en Configuración › Sistema, activado por defecto). La confirmación dice cuál: *¿Mover … a la papelera?* o *¿Borrar definitivamente …? No se puede deshacer.*
 * **Borrado Seguro (Wipe):** Sobrescribe varias veces el contenido del archivo con patrones fijos (0x00, 0xFF, 0x55 y ceros) antes de eliminarlo, lo que dificulta mucho su recuperación; en discos SSD no se puede garantizar.
 
 ### 2.4 Creación de Enlaces

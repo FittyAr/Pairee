@@ -6,7 +6,7 @@ use crate::app::state::tabs::{PanelTabs, PendingRemote, Tab};
 use crate::app::state::{ActivePanel, AppState};
 use crate::config::localization::t;
 use crate::config::session::SessionFile;
-use crate::config::settings::Settings;
+use crate::config::settings::{Settings, StartFolder};
 use std::path::{Path, PathBuf};
 
 /// The user's home folder (the current folder, then the filesystem root,
@@ -99,6 +99,58 @@ fn remote_target(
     None
 }
 
+/// Opens each side's start folder (`left_start_folder`,
+/// `right_start_folder`) in its shown tab. A side that starts where it was
+/// left keeps the restored tab, or (session restore off) takes the folder
+/// its shown tab had; with nothing saved it opens home.
+pub fn apply_start_folders(
+    state: &mut AppState,
+    settings: &Settings,
+    session: Option<&SessionFile>,
+    launch: &Path,
+) {
+    for side in [ActivePanel::Left, ActivePanel::Right] {
+        let folder = match settings.start_folder(side) {
+            StartFolder::Home => home_dir(),
+            StartFolder::Launch => launch.to_path_buf(),
+            StartFolder::Last if settings.restore_session && session.is_some() => continue,
+            StartFolder::Last => match session.and_then(|s| last_local_folder(s, side)) {
+                Some(folder) => nearest_existing_dir(&folder),
+                None => home_dir(),
+            },
+        };
+        open_in_shown_tab(state, side, folder, None);
+    }
+}
+
+/// The local folder the shown tab of `side` had in `session`.
+fn last_local_folder(session: &SessionFile, side: ActivePanel) -> Option<PathBuf> {
+    let saved = session.side(side);
+    saved
+        .tabs
+        .get(saved.active)
+        .filter(|spec| spec.source == SourceKind::Local)
+        .map(|spec| spec.path.clone())
+}
+
+/// Replaces the shown tab of `side` with a local one at `folder`, keeping
+/// its view settings.
+fn open_in_shown_tab(
+    state: &mut AppState,
+    side: ActivePanel,
+    folder: PathBuf,
+    cursor: Option<String>,
+) {
+    let tab = state.panels.tabs_mut(side).active_mut();
+    let mut spec = tab.spec();
+    spec.path = folder;
+    spec.cursor = cursor;
+    spec.source = SourceKind::Local;
+    spec.connection = None;
+    spec.locked = false;
+    *tab = Tab::from_spec(&spec);
+}
+
 /// Points the shown tab of the left (then right) side at the folders given
 /// on the command line. A file opens its folder with the cursor on it.
 pub fn apply_start_paths(state: &mut AppState, paths: &[PathBuf]) {
@@ -106,15 +158,8 @@ pub fn apply_start_paths(state: &mut AppState, paths: &[PathBuf]) {
         .into_iter()
         .zip(paths)
     {
-        let tab = state.panels.tabs_mut(side).active_mut();
-        let mut spec = tab.spec();
         let (folder, cursor) = start_target(path);
-        spec.path = folder;
-        spec.cursor = cursor;
-        spec.source = SourceKind::Local;
-        spec.connection = None;
-        spec.locked = false;
-        *tab = Tab::from_spec(&spec);
+        open_in_shown_tab(state, side, folder, cursor);
     }
 }
 

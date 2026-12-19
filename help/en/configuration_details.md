@@ -14,9 +14,11 @@ This tab controls file processing, history recording, escalation permissions, an
 
 ### File Operations
 * **Delete to Recycle Bin:**
-  - *Description:* When enabled, deleted files are moved to the OS recycle bin (trash). If disabled, files are deleted permanently (unrecoverable without forensics).
+  - *Description:* When enabled, deleted files are moved to the OS recycle bin (trash). If disabled, files are deleted permanently (unrecoverable without forensics). On by default; `Shift+Delete` (or the *Delete permanently* action of your keymap) always deletes without the trash.
 * **Overwritten files go to the Recycle Bin:**
   - *Description:* When a copy or move replaces an existing file, the old file is sent to the recycle bin (trash) first, so undoing the operation brings it back. Turn it off to replace files in place (`transfer_trash_replaced` in `config.toml`; on by default).
+* **Close the Transfer Engine when its jobs end without errors** (`transfer_close_panel_when_done`, off by default):
+  - *Description:* The expanded Transfer Engine (opened by you or by a conflict) folds back into its bar once every job has ended without errors and without leaving files out. Off, it stays open until you close it with `Esc`.
 
 ### Optional features
 * **SSH / SFTP connections:**
@@ -50,7 +52,7 @@ This tab controls file processing, history recording, escalation permissions, an
 * **Sorting collation:**
   - *Options:* `< linguistic >` (alphabetical order) or `< natural >` (like linguistic, but numbers inside names are compared numerically, the same as *Treat digits as numbers*).
 * **Treat digits as numbers:**
-  - *Description:* Sorts numerically (natural sort). E.g., `file2` comes before `file10`.
+  - *Description:* Sorts numerically (natural sort). E.g., `file2` comes before `file10`. On by default.
 * **Case sensitive sort:**
   - *Description:* Sorts uppercase names separately from lowercase names.
 * **Auto save setup:**
@@ -118,6 +120,7 @@ Configures UI general appearance, terminal rendering, and modal workflow.
 * **Show bottom F-keys bar:** Toggles the F1-F12 shortcuts line at the bottom.
 * **Always show the menu bar:** Toggles persistent visibility of the top menu bar.
 * **Restore last session:** Saves tabs, folders, the focused side, panel visibility and Quick View to `session.toml` on exit and reopens them at startup (folders given on the command line win). SFTP tabs reconnect from their preset when shown. On by default.
+* **Left panel opens / Right panel opens:** The folder each panel shows at startup: *the home folder*, *the folder Pairee starts in* or *the last folder used* (where the panel was when Pairee closed; the home folder the first time). Defaults: the left panel opens the home folder, the right one the last folder used (`left_start_folder` / `right_start_folder` = `home`, `launch` or `last`). The last folder is remembered even with *Restore last session* off. Folders given on the command line always win.
 
 ### Keybindings
 * **Keybindings preset:** Cycle the presets Norton / Standard / Neovim / yazi (and your own preset files). A status line shows whether the selected preset (plus your changes in `keybindings.toml`) loaded cleanly.

@@ -22,7 +22,10 @@ use std::path::PathBuf;
 /// session (when `restore_session` is on), then the command-line folders.
 /// Returns the notices to show once the interface is up.
 pub fn start(state: &mut AppState, settings: &Settings, cli_paths: &[PathBuf]) -> Vec<String> {
-    let session = settings.restore_session.then(SessionFile::read).flatten();
+    let session = settings
+        .uses_saved_session()
+        .then(SessionFile::read)
+        .flatten();
     start_with(state, settings, session.as_ref(), cli_paths)
 }
 
@@ -34,9 +37,19 @@ pub fn start_with(
     cli_paths: &[PathBuf],
 ) -> Vec<String> {
     crate::app::sys_helpers::apply_setup(state, settings);
+    // The panels start in the folder Pairee was launched from.
+    let launch = state
+        .panels
+        .tabs(crate::app::state::ActivePanel::Left)
+        .active()
+        .panel
+        .current_path
+        .clone();
     let notices = session
+        .filter(|_| settings.restore_session)
         .map(|session| restore::restore(state, session, settings))
         .unwrap_or_default();
+    restore::apply_start_folders(state, settings, session, &launch);
     restore::apply_start_paths(state, cli_paths);
     notices
 }
@@ -62,7 +75,7 @@ pub fn persist_on_exit(state: &mut AppState, context: &mut AppContext) -> Option
     if let Err(e) = saved {
         log::warn!("Failed to save the folder frecency: {e}");
     }
-    if settings.restore_session
+    if settings.uses_saved_session()
         && let Err(e) = capture::capture(state, &settings.connections).save()
     {
         log::warn!("Failed to save the session: {e}");

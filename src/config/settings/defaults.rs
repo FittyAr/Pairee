@@ -25,7 +25,7 @@ impl Default for Settings {
             confirmations: ConfirmationSettings::default(),
 
             // Tab 0
-            delete_to_recycle_bin: false,
+            delete_to_recycle_bin: true,
             save_commands_history: true,
             save_folders_history: true,
             save_view_and_edit_history: true,
@@ -34,7 +34,7 @@ impl Default for Settings {
             req_admin_modification: false,
             req_admin_reading: false,
             sorting_collation: "linguistic".to_string(),
-            treat_digits_as_numbers: false,
+            treat_digits_as_numbers: true,
             case_sensitive_sort: false,
             auto_save_setup: false,
 
@@ -64,6 +64,8 @@ impl Default for Settings {
             auto_drop_menu: false,
             enable_yazi_workflow: false,
             restore_session: true,
+            left_start_folder: super::default_left_start_folder(),
+            right_start_folder: super::default_right_start_folder(),
 
             // Tab 4
             language: "English".to_string(),

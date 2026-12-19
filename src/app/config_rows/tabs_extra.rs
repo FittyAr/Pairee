@@ -47,6 +47,20 @@ pub fn interface(ctx: &RowCtx) -> Vec<Row> {
         toggle!("int_key_bar", interface_show_key_bar),
         toggle!("int_menu_bar", interface_always_show_menu_bar),
         toggle!("int_restore_session", restore_session),
+        cycle(
+            "int_start_left",
+            0,
+            CycleFormat::Angle,
+            |s| t(s.left_start_folder.label_key()),
+            |s| s.left_start_folder = s.left_start_folder.next(),
+        ),
+        cycle(
+            "int_start_right",
+            0,
+            CycleFormat::Angle,
+            |s| t(s.right_start_folder.label_key()),
+            |s| s.right_start_folder = s.right_start_folder.next(),
+        ),
         title_key("cfg_title_keybindings"),
         cycle(
             "int_keybindings",

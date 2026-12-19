@@ -7,6 +7,10 @@ pub fn system() -> Vec<Row> {
         title_key("cfg_title_file_operations"),
         toggle!("sys_delete_recycle", delete_to_recycle_bin),
         toggle!("sys_trash_replaced", transfer.trash_replaced),
+        toggle!(
+            "sys_transfer_close_when_done",
+            transfer.close_panel_when_done
+        ),
         title_key("cfg_title_history"),
         toggle!("sys_save_cmd_hist", save_commands_history),
         toggle!("sys_save_folder_hist", save_folders_history),

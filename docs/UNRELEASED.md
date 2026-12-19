@@ -2,9 +2,17 @@
 
 ### Added
 
+- **Start folders:** Settings › Interface chooses the folder each panel opens at startup: the home folder, the folder Pairee starts in, or the last folder used. By default the left panel opens the home folder and the right one the last folder used (home the first time).
+- **Transfer Engine:** an option (Settings › System, off by default) folds the expanded Transfer Engine back into its bar once every job has ended without errors.
+
 ### Improved
 
+- **Delete:** the question names a single item ("Move the file \"report.pdf\" to the trash?") instead of "1 file(s)".
+- **Compress:** the tagged items are untagged once the archive is queued, as copy and move do.
+
 ### Changed
+
+- **Defaults:** new installations sort names naturally (*Treat digits as numbers*: `file2` before `file10`) and send deleted items to the trash (*Delete to Recycle Bin*); Shift+Delete still deletes permanently. Existing settings files keep their values.
 
 ### Deprecated
 
