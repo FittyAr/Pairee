@@ -20,6 +20,7 @@
 - **Git panel:** the `[staged]`, `[staged+]` and `[remote]` labels are translated.
 - **Find file results:** paths are shown relative to the folder searched, a content search shows the first matching line and its number, and the title says what was searched (name, text or both).
 - **Find duplicates:** files are named by their path below the panel's folder, and the smallest-size field says its unit (bytes, or `4 KiB`, `10 MB`).
+- **Terminal screens:** the title says how a program ended: *failed, code 2* with its exit code, or *ended by signal 9*, instead of just *failed*; the Screens list shows the same instead of always *done*.
 
 ### Changed
 

@@ -58,11 +58,7 @@ fn screen_name(screen: &Screen) -> String {
         Screen::Editor(ed) => path("screens_menu_editor", &ed.path),
         Screen::Viewer(vw) => path("screens_menu_viewer", &vw.path),
         Screen::Terminal(ts) => {
-            let status = if ts.is_running() {
-                t("terminal_status_running")
-            } else {
-                t("terminal_status_done")
-            };
+            let status = ts.status.text();
             t("screens_menu_terminal")
                 .replacen("{}", &ts.command, 1)
                 .replacen("{}", &status, 1)

@@ -55,9 +55,24 @@ pub trait ChildKiller: Send {
     fn kill(&mut self) -> io::Result<()>;
 }
 
-/// Blocks until the child exits; `true` when it succeeded.
+/// How a child ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChildExit {
+    /// It exited with this code (0 is success).
+    Code(i32),
+    /// A signal ended it (Unix).
+    Signal(i32),
+}
+
+impl ChildExit {
+    pub fn success(self) -> bool {
+        self == Self::Code(0)
+    }
+}
+
+/// Blocks until the child exits, and tells how it ended.
 pub trait ChildWaiter: Send {
-    fn wait(self: Box<Self>) -> io::Result<bool>;
+    fn wait(self: Box<Self>) -> io::Result<ChildExit>;
 }
 
 /// A child running on a fresh PTY, split by the thread that uses each part.
@@ -90,8 +105,8 @@ impl RemotePty {
     pub fn into_spawned(self) -> SpawnedPty {
         struct Exit(Box<dyn FnOnce() -> io::Result<i32> + Send>);
         impl ChildWaiter for Exit {
-            fn wait(self: Box<Self>) -> io::Result<bool> {
-                (self.0)().map(|code| code == 0)
+            fn wait(self: Box<Self>) -> io::Result<ChildExit> {
+                (self.0)().map(ChildExit::Code)
             }
         }
         SpawnedPty {

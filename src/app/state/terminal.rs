@@ -3,6 +3,7 @@
 //! handle to type into or stop it, and the job that waits for it.
 
 use crate::app::jobs::JobSlot;
+use crate::terminal::pty::ChildExit;
 use crate::terminal::pty::PtySize;
 use crate::terminal::pty_control::PtyControl;
 use crate::terminal::vt::VtScreen;
@@ -78,10 +79,29 @@ impl TermOutput {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TermStatus {
     Running,
-    /// Exited (`true` when it succeeded).
-    Exited(bool),
+    /// Exited, and how (`None`: it could not start, or the wait failed).
+    Exited(Option<ChildExit>),
     /// Ended after the user stopped it (Kill, or closing the screen).
     Killed,
+}
+
+impl TermStatus {
+    /// "done", "failed, code 2", "ended by signal 9"... (running included).
+    pub fn text(self) -> String {
+        use crate::config::localization::t;
+        match self {
+            Self::Running => t("terminal_status_running"),
+            Self::Exited(Some(exit)) if exit.success() => t("terminal_status_done"),
+            Self::Exited(Some(ChildExit::Code(code))) => {
+                t("terminal_status_failed_code").replace("{}", &code.to_string())
+            }
+            Self::Exited(Some(ChildExit::Signal(signal))) => {
+                t("terminal_status_signal").replace("{}", &signal.to_string())
+            }
+            Self::Exited(None) => t("terminal_status_failed"),
+            Self::Killed => t("terminal_status_killed"),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -99,7 +119,7 @@ pub struct TerminalState {
     /// Set once the process started (a remote one starts in the job).
     process: Arc<OnceLock<PtyControl>>,
     /// Waits for the process; its result is the exit status.
-    run: JobSlot<Result<bool, String>>,
+    run: JobSlot<Result<ChildExit, String>>,
     seen_version: u64,
     /// The user asked the process to stop.
     kill_requested: std::sync::atomic::AtomicBool,
@@ -149,7 +169,7 @@ impl TerminalState {
             Err(e) => {
                 let text = crate::config::localization::t("terminal_spawn_failed");
                 ts.output.push(text.replacen("{}", &format!("{e:#}"), 1));
-                ts.status = TermStatus::Exited(false);
+                ts.status = TermStatus::Exited(None);
             }
         }
         ts
@@ -239,7 +259,7 @@ impl TerminalState {
 
     /// Ends a Transfer Engine job screen.
     pub fn job_finished(&mut self) {
-        self.status = TermStatus::Exited(true);
+        self.status = TermStatus::Exited(Some(ChildExit::Code(0)));
     }
 
     /// Takes in what the process did since the last call; `true` when the
@@ -250,14 +270,15 @@ impl TerminalState {
             if let Err(e) = &result {
                 self.output.push(e.clone());
             }
-            let succeeded = result.unwrap_or(false);
+            let exit = result.ok();
             let killed = self
                 .kill_requested
                 .load(std::sync::atomic::Ordering::Relaxed);
             // A process the user stopped is not reported as failed.
-            self.status = match (succeeded, killed) {
-                (false, true) => TermStatus::Killed,
-                _ => TermStatus::Exited(succeeded),
+            self.status = match exit {
+                Some(exit) if exit.success() || !killed => TermStatus::Exited(Some(exit)),
+                _ if killed => TermStatus::Killed,
+                exit => TermStatus::Exited(exit),
             };
             changed = true;
         }
@@ -297,9 +318,8 @@ struct Sinks {
     process: Arc<OnceLock<PtyControl>>,
 }
 
-/// Streams the output of `run` into `sinks` until it exits; whether it
-/// succeeded.
-fn stream(run: crate::terminal::pty_cmd::PtyRun, sinks: &Sinks) -> Result<bool, String> {
+/// Streams the output of `run` into `sinks` until it exits; how it ended.
+fn stream(run: crate::terminal::pty_cmd::PtyRun, sinks: &Sinks) -> Result<ChildExit, String> {
     let mut splitter = crate::terminal::pty_cmd::LineSplitter::default();
     let status = run.wait_chunks(
         |chunk| {

@@ -4,7 +4,7 @@
 //! This is not a VT emulator: bytes are split into lines and later rendered
 //! with `ansi-to-tui`. The child sees `isatty(stdout) == true`.
 
-use super::pty::{ChildWaiter, NativePty, PtyCommand, PtySize, PtySystem, SpawnedPty};
+use super::pty::{ChildExit, ChildWaiter, NativePty, PtyCommand, PtySize, PtySystem, SpawnedPty};
 use super::pty_control::{Control, PtyControl, spawn_writer};
 use anyhow::{Context, anyhow};
 use std::io::Read;
@@ -42,7 +42,9 @@ pub fn run_shell_on_pty(
 ) -> anyhow::Result<PtyRunResult> {
     let mut lines = Vec::new();
     let (_control, run) = spawn_shell_on_pty(script, cwd, PtySize::DEFAULT)?;
-    let success = run.wait_or_cancel(|line| lines.push(line), cancelled)?;
+    let success = run
+        .wait_or_cancel(|line| lines.push(line), cancelled)?
+        .success();
     Ok(PtyRunResult {
         output: lines.join("\n"),
         success,
@@ -116,7 +118,7 @@ impl PtyRun {
         self,
         mut on_line: impl FnMut(String),
         cancelled: impl Fn() -> bool,
-    ) -> anyhow::Result<bool> {
+    ) -> anyhow::Result<ChildExit> {
         let mut lines = LineSplitter::default();
         let status = self.wait_chunks(
             |chunk| lines.push(chunk).into_iter().for_each(&mut on_line),
@@ -132,7 +134,7 @@ impl PtyRun {
         self,
         mut on_chunk: impl FnMut(&[u8]),
         cancelled: impl Fn() -> bool,
-    ) -> anyhow::Result<bool> {
+    ) -> anyhow::Result<ChildExit> {
         let PtyRun {
             waiter,
             reader,
@@ -411,8 +413,8 @@ mod tests {
     struct Exit(bool);
 
     impl ChildWaiter for Exit {
-        fn wait(self: Box<Self>) -> std::io::Result<bool> {
-            Ok(self.0)
+        fn wait(self: Box<Self>) -> std::io::Result<ChildExit> {
+            Ok(ChildExit::Code(if self.0 { 0 } else { 1 }))
         }
     }
 
@@ -443,7 +445,8 @@ mod tests {
         let mut lines = Vec::new();
         let ok = run
             .wait_or_cancel(|line| lines.push(line), || false)
-            .unwrap();
+            .unwrap()
+            .success();
         (lines, ok, control)
     }
 
@@ -481,11 +484,11 @@ mod tests {
     struct UntilKilled(std::sync::Arc<std::sync::atomic::AtomicUsize>);
 
     impl ChildWaiter for UntilKilled {
-        fn wait(self: Box<Self>) -> std::io::Result<bool> {
+        fn wait(self: Box<Self>) -> std::io::Result<ChildExit> {
             while self.0.load(std::sync::atomic::Ordering::SeqCst) == 0 {
                 std::thread::sleep(Duration::from_millis(5));
             }
-            Ok(false)
+            Ok(ChildExit::Signal(9))
         }
     }
 
@@ -511,7 +514,8 @@ mod tests {
         let cancel_after = Duration::from_millis(50);
         let ok = run
             .wait_or_cancel(|_| {}, || started.elapsed() >= cancel_after)
-            .unwrap();
+            .unwrap()
+            .success();
         assert!(!ok, "a killed command failed");
         assert_eq!(kills.load(std::sync::atomic::Ordering::SeqCst), 1);
         assert!(started.elapsed() < Duration::from_secs(2));

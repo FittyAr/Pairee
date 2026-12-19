@@ -168,3 +168,18 @@ fn a_long_output_line_wraps() {
     h.wait_until("exit", |h| !terminal(h, id).is_running());
     h.wait_for_text("TAIL");
 }
+
+/// A failed command says its exit code: "(failed, code 3)".
+#[test]
+fn a_failed_command_shows_its_exit_code() {
+    let mut h = Harness::new();
+    let id = run_in_background(&mut h, "exit 3");
+    h.wait_until("exits", |h| !terminal(h, id).is_running());
+    assert_eq!(
+        terminal(&h, id).status,
+        crate::app::state::terminal::TermStatus::Exited(Some(
+            crate::terminal::pty::ChildExit::Code(3)
+        ))
+    );
+    h.assert_screen("(failed, code 3)");
+}

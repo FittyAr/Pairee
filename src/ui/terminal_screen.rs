@@ -95,9 +95,7 @@ fn title(ts: &TerminalState) -> String {
             ),
             None => t("terminal_status_running"),
         },
-        TermStatus::Exited(true) => t("terminal_status_done"),
-        TermStatus::Exited(false) => t("terminal_status_failed"),
-        TermStatus::Killed => t("terminal_status_killed"),
+        status => status.text(),
     };
     let mut title = format!(
         "{}({status}) ",

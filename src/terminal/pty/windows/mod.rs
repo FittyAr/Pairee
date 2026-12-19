@@ -45,7 +45,7 @@ impl ChildKiller for Killer {
 struct Waiter(Arc<Process>);
 
 impl ChildWaiter for Waiter {
-    fn wait(self: Box<Self>) -> io::Result<bool> {
+    fn wait(self: Box<Self>) -> io::Result<super::ChildExit> {
         let handle = self.0.handle.as_raw_handle();
         // SAFETY: the process handle stays open while `self` holds it.
         if unsafe { WaitForSingleObject(handle, INFINITE) } == WAIT_FAILED {
@@ -56,7 +56,8 @@ impl ChildWaiter for Waiter {
         if unsafe { GetExitCodeProcess(handle, &mut code) } == 0 {
             return Err(io::Error::last_os_error());
         }
-        Ok(code == 0)
+        // Exit codes are unsigned on Windows (NTSTATUS values among them).
+        Ok(super::ChildExit::Code(code as i32))
     }
 }
 
@@ -96,7 +97,10 @@ mod tests {
                 cols: 100,
             })
             .expect("resize");
-        assert!(!waiter.wait().expect("wait"), "exit 3 is a failure");
+        assert_eq!(
+            waiter.wait().expect("wait"),
+            super::super::ChildExit::Code(3)
+        );
         // Closing the console ends the output stream.
         drop((writer, master));
         let out = read.join().unwrap();

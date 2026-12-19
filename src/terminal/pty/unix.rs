@@ -1,7 +1,7 @@
 //! Unix PTY: `posix_openpt` master, the child gets the slave as its
 //! controlling terminal (new session + `TIOCSCTTY`), size via `TIOCSWINSZ`.
 
-use super::{ChildKiller, ChildWaiter, PtyCommand, PtyMaster, PtySize, SpawnedPty};
+use super::{ChildExit, ChildKiller, ChildWaiter, PtyCommand, PtyMaster, PtySize, SpawnedPty};
 use crate::lock::LockExt;
 use rustix::fs::{Mode, OFlags};
 use rustix::io::FdFlags;
@@ -158,13 +158,18 @@ struct Waiter(SharedChild);
 impl ChildWaiter for Waiter {
     /// Polls instead of blocking in `wait()`: a blocking wait would reap
     /// the child without the lock, racing the killer.
-    fn wait(self: Box<Self>) -> io::Result<bool> {
+    fn wait(self: Box<Self>) -> io::Result<ChildExit> {
+        use std::os::unix::process::ExitStatusExt;
         loop {
             {
                 let mut slot = self.0.lock_safe();
                 if let Some(status) = slot.child.try_wait()? {
                     slot.reaped = true;
-                    return Ok(status.success());
+                    return Ok(match (status.code(), status.signal()) {
+                        (Some(code), _) => ChildExit::Code(code),
+                        (None, Some(signal)) => ChildExit::Signal(signal),
+                        (None, None) => ChildExit::Code(-1),
+                    });
                 }
             }
             std::thread::sleep(WAIT_POLL);
@@ -189,7 +194,7 @@ mod tests {
         let mut out = Vec::new();
         // EIO once the child exited and closed the slave: the end of output.
         let _ = pty.reader.read_to_end(&mut out);
-        assert!(pty.waiter.wait().expect("wait"));
+        assert!(pty.waiter.wait().expect("wait").success());
         String::from_utf8_lossy(&out).into_owned()
     }
 
@@ -252,7 +257,7 @@ mod tests {
         );
         killer.kill().expect("SIGKILL to the group");
         let exit = rx.recv_timeout(Duration::from_secs(5)).expect("killed");
-        assert!(!exit.expect("wait"));
+        assert_eq!(exit.expect("wait"), ChildExit::Signal(9));
         // Reaped: its PID may belong to someone else now, so no signal.
         killer.kill().expect("no-op once reaped");
     }
