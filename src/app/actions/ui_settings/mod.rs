@@ -11,6 +11,7 @@ use crate::app::state::popup::InfoPanel;
 use crate::app::state::popup::Menu;
 use crate::app::state::{AppState, PopupType};
 use crate::app::sys_helpers::build_info_panel_lines;
+use crate::app::sys_helpers::info_lines::InfoPlace;
 use crate::config::localization::t;
 use crate::keybindings::Action;
 
@@ -78,9 +79,20 @@ fn app_control_action(state: &mut AppState, action: &Action, context: &mut AppCo
         Action::RereadPanel => {
             state.force_refresh_both_panels(context.config.settings.show_hidden);
         }
+        Action::InfoPanel if context.config.settings.info_in_passive_panel => {
+            let panels = &mut state.panels;
+            panels.info_active = !panels.info_active;
+            // The passive panel shows one of them at a time.
+            if panels.info_active && panels.quick_view_active {
+                panels.quick_view_active = false;
+                if let Some(PopupType::QuickViewPanel(_)) = state.dialogs.top() {
+                    state.dialogs.clear();
+                }
+            }
+        }
         Action::InfoPanel => {
             let key = context.resolver.key_for_action(Action::InfoPanel);
-            let lines = build_info_panel_lines(state, key);
+            let lines = build_info_panel_lines(state, key, InfoPlace::Window);
             state.dialogs.replace(InfoPanel {
                 title: crate::config::localization::t("info_panel_title"),
                 lines,

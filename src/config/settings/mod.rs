@@ -265,6 +265,10 @@ pub struct Settings {
     /// their names, as `ls -F` does.
     #[serde(default = "default_true")]
     pub special_file_marks: bool,
+    /// File information (Ctrl+L) takes the place of the passive panel, as
+    /// in Far, instead of opening a window.
+    #[serde(default = "default_true")]
+    pub info_in_passive_panel: bool,
     /// Load and run Lua plugins
     #[serde(default = "default_true")]
     pub plugins_enabled: bool,

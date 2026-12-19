@@ -100,6 +100,18 @@ fn render_side(
         return;
     }
     let is_active = state.panels.active == side;
+    if state.panels.info_active && !is_active && context.config.settings.info_in_passive_panel {
+        let key = context
+            .resolver
+            .key_for_action(crate::keybindings::Action::InfoPanel);
+        let lines = crate::app::sys_helpers::build_info_panel_lines(
+            state,
+            key,
+            crate::app::sys_helpers::info_lines::InfoPlace::Panel,
+        );
+        crate::ui::info_panel::draw(f, rect, &lines, &context.theme());
+        return;
+    }
     let quick_view = state.dialogs.iter().find_map(|popup| match popup {
         PopupType::QuickViewPanel(qv) => Some(qv),
         _ => None,

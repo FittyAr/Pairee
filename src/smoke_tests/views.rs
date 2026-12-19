@@ -343,13 +343,27 @@ fn duplicate_finder_goes_to_a_file() {
     assert_eq!(h.cursor_name(), "two.bin");
 }
 
-/// The file information window closes with the key that opened it
-/// (`Ctrl+L` in Norton, `K` in Neovim, `i` in yazi), and says so.
+/// The file information closes with the key that opened it (`Ctrl+L` in
+/// Norton, `K` in Neovim, `i` in yazi), and says so: in the passive panel
+/// and, with that setting off, as a window.
 #[test]
 fn the_info_panel_key_toggles_the_window() {
     use crate::app::state::popup::InfoPanel;
     for (preset, key) in [("norton", "Ctrl+l"), ("neovim", "K"), ("yazi", "i")] {
         let mut h = Harness::builder().keymap(preset).build();
+        h.write("work/left/a.txt", "a");
+        h.reread().focus("a.txt").keys(key);
+        assert!(h.state.panels.info_active, "{preset}");
+        let hint = crate::config::localization::t("info_panel_hide_key");
+        let (before, _) = hint.split_once("{}").unwrap();
+        h.assert_screen(before.trim());
+        h.keys(key);
+        assert!(!h.state.panels.info_active, "{preset}: {key} hides it");
+
+        let mut h = Harness::builder()
+            .keymap(preset)
+            .settings(|s| s.info_in_passive_panel = false)
+            .build();
         h.write("work/left/a.txt", "a");
         h.reread().focus("a.txt").keys(key);
         let info = h.state.dialogs.top_as::<InfoPanel>().expect("info window");

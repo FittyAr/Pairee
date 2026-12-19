@@ -30,7 +30,7 @@ In every view a mark before the name tells what an entry is: `/` a folder, `~` a
 * **Toggle Left/Right Panel:** Individually show or hide the left or right panels to focus on a single directory path.
 * **Toggle Both Panels:** Hides both panels to inspect the terminal outputs of background commands or previous process executions.
 * **Swap Panels:** Instantly swap the paths of the left and right panels.
-* **File information** (*Info panel* in the Left / Right menu; `Ctrl+L` in Norton, `K` in Neovim, `i` in yazi): a window with the name, type, size, date and path of the entry under the cursor and the totals of the folder. The same key closes it again, as do `Enter`, `Esc` and a click outside it.
+* **File information** (*Info panel* in the Left / Right menu; `Ctrl+L` in Norton, `K` in Neovim, `i` in yazi): the name, type (file, folder, link, pipe, socket or device), size, date (written as the panel writes it), path and, on the local disk, permissions, owner and group of the entry under the cursor, then the totals of the folder and the free space of its disk. It takes the place of the passive panel, as in Far, and follows the cursor; the same key hides it, and the quick view (`Ctrl+Q`) replaces it. With *File information in the passive panel* off (**Settings → Panel**) it opens as a window instead, closed by the same key, `Enter`, `Esc` or a click outside it.
 * **Navigation History:** Displays a popup listing recently visited directories. Select a row and press `Enter` to jump directly.
 * **Directory Hotlist:** A custom bookmarks list for adding, deleting, and selecting your most visited folders.
 

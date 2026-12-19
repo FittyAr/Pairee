@@ -15,6 +15,8 @@ pub struct PanelPair {
     pub both_hidden: bool,
     /// Whether quick-view is active (passive panel shows file preview).
     pub quick_view_active: bool,
+    /// Whether the passive panel shows the file information (Ctrl+L).
+    pub info_active: bool,
 }
 
 impl PanelPair {
@@ -27,6 +29,7 @@ impl PanelPair {
             right_visible: true,
             both_hidden: false,
             quick_view_active: false,
+            info_active: false,
         }
     }
 

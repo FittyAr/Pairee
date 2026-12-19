@@ -126,6 +126,8 @@ pub fn handle_view_sort_action(
         }
         Action::QuickView => {
             state.panels.quick_view_active = !state.panels.quick_view_active;
+            // The passive panel shows one of them at a time.
+            state.panels.info_active &= !state.panels.quick_view_active;
             if !state.panels.quick_view_active {
                 if let Some(PopupType::QuickViewPanel(_)) = state.dialogs.top() {
                     state.dialogs.clear();

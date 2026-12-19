@@ -26,6 +26,7 @@
 - **Defaults:** new installations sort names naturally (*Treat digits as numbers*: `file2` before `file10`) and send deleted items to the trash (*Delete to Recycle Bin*); Shift+Delete still deletes permanently. Existing settings files keep their values.
 - **Compare folders:** the differences are tagged in the right panel too (what exists only there, and what differs); *Folder compare tags both panels* (`compare_mark_both_panels`) turns it off.
 - **Find duplicates:** version-control folders (`.git`, `.hg`, `.svn`) are skipped by default (a checkbox in the options); a folder you selected is still searched.
+- **File information (Ctrl+L):** shown in the passive panel and following the cursor, as in Far (*File information in the passive panel*, `info_in_passive_panel`; off, the window as before). It now also shows permissions, owner and group on the local disk, the disk's free space and the kind of special files, with the date as the panel writes it.
 
 ### Deprecated
 

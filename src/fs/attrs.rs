@@ -39,6 +39,36 @@ pub fn owner_of(meta: &std::fs::Metadata) -> Option<String> {
     }
 }
 
+/// Group name of a file with metadata `meta` (its gid when the name is
+/// unknown) on Unix; `None` elsewhere.
+pub fn group_of(meta: &std::fs::Metadata) -> Option<String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let gid = meta.gid();
+        Some(super::identity::group_name_of(gid).unwrap_or_else(|| gid.to_string()))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = meta;
+        None
+    }
+}
+
+/// Permission bits of `meta` as `rwxr-xr-x` on Unix; `None` elsewhere.
+pub fn mode_text_of(meta: &std::fs::Metadata) -> Option<String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(format_unix_mode(meta.mode()))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = meta;
+        None
+    }
+}
+
 /// Reads the file attributes for the given path.
 pub fn read_attrs(path: &Path) -> Result<FileAttrs> {
     let meta = std::fs::metadata(path).localized("fs_error_read_metadata", path)?;

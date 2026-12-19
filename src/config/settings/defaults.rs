@@ -102,6 +102,7 @@ impl Default for Settings {
             compare_mtime_tolerance_secs: crate::fs::compare::DEFAULT_MTIME_TOLERANCE_SECS,
             compare_mark_both_panels: true,
             special_file_marks: true,
+            info_in_passive_panel: true,
             plugins_enabled: true,
             image_preview_enabled: true,
             git_author_name: String::new(),

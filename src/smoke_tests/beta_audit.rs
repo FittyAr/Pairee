@@ -149,3 +149,34 @@ fn f1_opens_the_help_for_the_screen_or_the_dialog() {
     let help = h.state.dialogs.top_as::<Help>().expect("help in viewer");
     assert_eq!(help.anchor.as_deref(), Some("viewer"));
 }
+
+/// Ctrl+L shows the file information in the passive panel and follows the
+/// cursor; with the setting off it opens the window as before.
+#[test]
+fn file_information_takes_the_passive_panel() {
+    let mut h = Harness::builder().size(120, 30).build();
+    h.write("work/left/alpha.txt", "a");
+    h.write("work/left/beta.txt", "bb");
+    h.write("work/right/only_right.txt", "x");
+    h.reread().focus("alpha.txt").keys("@info_panel");
+    assert!(!h.state.dialogs.is_open());
+    h.assert_screen("File Information");
+    h.assert_screen(": alpha.txt");
+    h.assert_screen("Permissions");
+    h.assert_no_screen("only_right.txt");
+    h.keys("Down");
+    h.assert_screen(": beta.txt");
+    h.keys("@info_panel");
+    h.assert_screen("only_right.txt");
+
+    let mut h = Harness::builder()
+        .size(120, 30)
+        .settings(|s| s.info_in_passive_panel = false)
+        .build();
+    h.write("work/left/alpha.txt", "a");
+    h.reread().focus("alpha.txt").keys("@info_panel");
+    assert!(matches!(
+        h.state.dialogs.top(),
+        Some(crate::app::state::PopupType::InfoPanel(_))
+    ));
+}

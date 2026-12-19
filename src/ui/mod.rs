@@ -6,6 +6,7 @@ pub mod half_block_image;
 pub mod highlight;
 pub mod hit;
 pub mod hotkey;
+pub mod info_panel;
 pub mod layout;
 pub mod menu;
 pub mod panel;

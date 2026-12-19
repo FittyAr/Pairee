@@ -69,6 +69,8 @@ Controls layout columns, directory display filters and updates.
   - *Description:* Toggles rendering dotfiles (Linux/macOS) and system hidden files.
 * **Highlight files:**
   - *Description:* Renders files in different colors based on their file extensions.
+* **File information (Ctrl+L) in the passive panel** (`info_in_passive_panel`, on by default):
+  - *Description:* The file information takes the place of the passive panel and follows the cursor, as in Far; off, it opens as a window.
 * **Mark pipes, sockets and devices** (`special_file_marks`, on by default):
   - *Description:* Shows `|` before a named pipe (FIFO), `=` before a socket and `#` before a device on local panels, as `ls -F` does; off, they look like ordinary files.
 * **Folder compare tags both panels** (`compare_mark_both_panels`, on by default):
