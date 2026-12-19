@@ -85,46 +85,46 @@ Si elige una de varias opciones, escriba la letra (por ejemplo `✅ b`).
 
 |ID|Área|Propuesta|Detalle|Decisión|
 |-|-|-|-|-|
-|M01|Orden|¿Activar por defecto «Tratar dígitos como números»?|Hoy `file_10` va antes de `file_2`. Far, Explorer y la mayoría de los gestores modernos ordenan de forma natural.||
-|M04|Borrar|¿Activar por defecto «Borrar a la papelera»?|Hoy F8 borra definitivamente (con confirmación). La papelera permite recuperar; Shift+Supr seguiría borrando del todo.||
-|M02|Inicio|¿Qué carpeta muestra el panel derecho al iniciar por primera vez?|Hoy, la carpeta padre de la actual. Opciones: **a)** la misma que el izquierdo, **b)** la carpeta personal, **c)** dejarlo como está.||
-|M07|Motor de transferencia|¿Cerrar solo la ventana del Motor al terminar un trabajo pequeño sin errores?|Hoy queda abierta tras copiar un archivo de pocos KB y hay que cerrarla con Esc. Propuesta: cerrar sola si no hubo errores ni conflictos y tardó menos de unos segundos.||
-|M12|Comprimir|¿Desmarcar los archivos al terminar de comprimir, como hacen copiar y mover?|||
+|M01|Orden|¿Activar por defecto «Tratar dígitos como números»?|Hoy `file_10` va antes de `file_2`. Far, Explorer y la mayoría de los gestores modernos ordenan de forma natural.| Abordar |
+|M04|Borrar|¿Activar por defecto «Borrar a la papelera»?|Hoy F8 borra definitivamente (con confirmación). La papelera permite recuperar; Shift+Supr seguiría borrando del todo.| Abordar |
+|M02|Inicio|¿Qué carpeta muestra el panel derecho al iniciar por primera vez?|Hoy, la carpeta padre de la actual. Opciones: **a)** la misma que el izquierdo, **b)** la carpeta personal, **c)** dejarlo como está.| Abordar. el izquierdo: home de la carpeta personal. el derecho la primera vez el home, siguientes veces ultima carpeta usada. agregar en configuracion variantes de este tema |
+|M07|Motor de transferencia|¿Cerrar solo la ventana del Motor al terminar un trabajo pequeño sin errores?|Hoy queda abierta tras copiar un archivo de pocos KB y hay que cerrarla con Esc. Propuesta: cerrar sola si no hubo errores ni conflictos y tardó menos de unos segundos.| Abordar. mantener abierta por defecto. personalizable en las opciones |
+|M12|Comprimir|¿Desmarcar los archivos al terminar de comprimir, como hacen copiar y mover?|| Abordar. si desmarcar |
 
 ### Flujo de trabajo
 
 |ID|Área|Propuesta|Detalle|Decisión|
 |-|-|-|-|-|
-|M05|Ayuda|F1 según el contexto|F1 dentro del visor, del editor o de un diálogo abre la ayuda general; podría abrir la sección de esa pantalla.||
-|M08|Renombrar|Preseleccionar solo el nombre sin la extensión|Como Explorer y Far: escribir reemplaza «informe» y conserva «.pdf». La etiqueta «Renombrar a: <nombre viejo>» confunde (parece que ya se eligió el nombre).||
-|M09|Borrar|Nombrar el elemento cuando es uno solo|Hoy dice «¿Borrar 1 carpeta(s)?»; mejor «¿Borrar la carpeta "fotos"?».||
-|M10|Conflicto de copia|Indicar si los archivos son idénticos y ofrecer «Saltar idénticos»|Mismo tamaño y fecha (o mismo hash si está activada la verificación).||
-|M17|Mensajes|Avisos de éxito no bloqueantes|«Commit realizado» y similares obligan a pulsar Enter; podrían ser una notificación que se va sola (ya existe el sistema de toasts).||
-|M14|Buscar archivos|Elegir la carpeta de inicio en el diálogo; F3/F4 desde los resultados; «Enviar al panel»|Far permite ver/editar el resultado y volcar la lista a un panel temporal.||
-|M16|Comparar carpetas|Marcar también en el panel derecho|Hoy solo se marcan las diferencias del izquierdo; los «Solo en el derecho» no se marcan (Far marca ambos).||
-|M25|Paneles ocultos|Mostrar la salida del último comando detrás de los paneles|Como la «pantalla de usuario» de Far: Ctrl+O deja ver lo que imprimió el último comando.||
-|—|Shift+F4|¿Abrir el archivo nuevo en el editor al crearlo?|Hoy crea un archivo vacío y ahí queda (Far lo abre en el editor).||
+|M05|Ayuda|F1 según el contexto|F1 dentro del visor, del editor o de un diálogo abre la ayuda general; podría abrir la sección de esa pantalla.|Abordar|
+|M08|Renombrar|Preseleccionar solo el nombre sin la extensión|Como Explorer y Far: escribir reemplaza «informe» y conserva «.pdf». La etiqueta «Renombrar a: <nombre viejo>» confunde (parece que ya se eligió el nombre).|Abordar|
+|M09|Borrar|Nombrar el elemento cuando es uno solo|Hoy dice «¿Borrar 1 carpeta(s)?»; mejor «¿Borrar la carpeta "fotos"?».|Abordar|
+|M10|Conflicto de copia|Indicar si los archivos son idénticos y ofrecer «Saltar idénticos»|Mismo tamaño y fecha (o mismo hash si está activada la verificación).|Abordar|
+|M17|Mensajes|Avisos de éxito no bloqueantes|«Commit realizado» y similares obligan a pulsar Enter; podrían ser una notificación que se va sola (ya existe el sistema de toasts).|Abordar|
+|M14|Buscar archivos|Elegir la carpeta de inicio en el diálogo; F3/F4 desde los resultados; «Enviar al panel»|Far permite ver/editar el resultado y volcar la lista a un panel temporal.|Abordar|
+|M16|Comparar carpetas|Marcar también en el panel derecho|Hoy solo se marcan las diferencias del izquierdo; los «Solo en el derecho» no se marcan (Far marca ambos).|Abordar. configurable |
+|M25|Paneles ocultos|Mostrar la salida del último comando detrás de los paneles|Como la «pantalla de usuario» de Far: Ctrl+O deja ver lo que imprimió el último comando.|Abordar. configurable|
+|—|Shift+F4|¿Abrir el archivo nuevo en el editor al crearlo?|Hoy crea un archivo vacío y ahí queda (Far lo abre en el editor).|Abordar. configurable|
 
 ### Cómo se muestra la información
 
 |ID|Área|Propuesta|Detalle|Decisión|
 |-|-|-|-|-|
-|M03|Paneles|Marca de tipo para FIFO, sockets y dispositivos|Hoy se ven como archivos comunes. Propuesta: `\|` FIFO, `=` socket, `#` dispositivo (como `ls -F`).||
-|M06|Tema por defecto|Más contraste en bordes y títulos de diálogos|En el tema por defecto el borde y el título de «Configuración» casi no se distinguen del fondo.||
-|M13|Buscar archivos|Rutas relativas a la carpeta buscada y la línea que coincide; el texto buscado en el título|Al buscar contenido no se ve dónde coincide.||
-|M15|Información (Ctrl+L)|Mostrarla en el panel pasivo (como Far) en vez de un diálogo; agregar permisos, dueño y espacio libre del disco; misma fecha que el panel|||
-|M18|Git|Ramas y etiquetas en el historial, grafo opcional; autor, fecha y mensaje en el diff de un commit|||
-|M19|Terminal|Mostrar el código de salida («falló, código 2»)|Hoy dice solo «(failed)». Requiere pasar el código desde la capa pty de cada sistema.||
-|M20|Duplicados|Excluir `.git`, `.hg` y `.svn` por defecto; rutas relativas; indicar la unidad de «Tamaño mínimo»|Hoy lista archivos internos de `.git`: borrarlos rompe el repositorio.||
-|M21|Configuración|Vista previa en vivo al cambiar de tema|||
-|M22|Atributos (Ctrl+A)|Casillas rwx, dueño/grupo y fechas, además del octal|||
-|M23|Selección de unidad (Alt+F1)|Tamaño, espacio libre y sistema de archivos de cada unidad|||
-|M24|Lista de tareas|Ordenar por CPU/memoria, ocultar hilos del kernel, columna de CPU; aclarar «[r] Reiniciar» (¿reinicia el proceso o recarga la lista?)|||
-|—|Diálogo de diferencias (Ctrl+K)|Explicar el símbolo «≈» en la leyenda|||
-|—|Git|Traducir las etiquetas «[staged]», «[staged+]» y «[remote]» del panel|Hoy están fijas en inglés en el código.||
+|M03|Paneles|Marca de tipo para FIFO, sockets y dispositivos|Hoy se ven como archivos comunes. Propuesta: `\|` FIFO, `=` socket, `#` dispositivo (como `ls -F`).|Abordar. configurable|
+|M06|Tema por defecto|Más contraste en bordes y títulos de diálogos|En el tema por defecto el borde y el título de «Configuración» casi no se distinguen del fondo.|Abordar. ademas en distintas consolas se ve distinto, debemos intentar usar los colores de marca. otro  tema con los colores es que muchas veces no se distingue los archivos que selecciono con otros que son coloreados por tipos de archivo. mejorar todo eso.|
+|M13|Buscar archivos|Rutas relativas a la carpeta buscada y la línea que coincide; el texto buscado en el título|Al buscar contenido no se ve dónde coincide.|Abordar|
+|M15|Información (Ctrl+L)|Mostrarla en el panel pasivo (como Far) en vez de un diálogo; agregar permisos, dueño y espacio libre del disco; misma fecha que el panel||Abordar. configurable |
+|M18|Git|Ramas y etiquetas en el historial, grafo opcional; autor, fecha y mensaje en el diff de un commit||Abordar. y configurable |
+|M19|Terminal|Mostrar el código de salida («falló, código 2»)|Hoy dice solo «(failed)». Requiere pasar el código desde la capa pty de cada sistema.|Abordar|
+|M20|Duplicados|Excluir `.git`, `.hg` y `.svn` por defecto; rutas relativas; indicar la unidad de «Tamaño mínimo»|Hoy lista archivos internos de `.git`: borrarlos rompe el repositorio.|Abordar|
+|M21|Configuración|Vista previa en vivo al cambiar de tema||Abordar|
+|M22|Atributos (Ctrl+A)|Casillas rwx, dueño/grupo y fechas, además del octal||Abordar|
+|M23|Selección de unidad (Alt+F1)|Tamaño, espacio libre y sistema de archivos de cada unidad||Abordar|
+|M24|Lista de tareas|Ordenar por CPU/memoria, ocultar hilos del kernel, columna de CPU; aclarar «[r] Reiniciar» (¿reinicia el proceso o recarga la lista?)||Abordar|
+|—|Diálogo de diferencias (Ctrl+K)|Explicar el símbolo «≈» en la leyenda||Abordar|
+|—|Git|Traducir las etiquetas «[staged]», «[staged+]» y «[remote]» del panel|Hoy están fijas en inglés en el código.|Abordar|
 
 ### Características nuevas
 
 |ID|Área|Propuesta|Detalle|Decisión|
 |-|-|-|-|-|
-|M11|Comprimir|Elegir formato (zip, tar.gz, tar.zst, 7z), nivel y contraseña|Hoy solo ZIP sin opciones.||
+|M11|Comprimir|Elegir formato (zip, tar.gz, tar.zst, 7z), nivel y contraseña|Hoy solo ZIP sin opciones.|Abordar|
