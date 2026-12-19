@@ -53,7 +53,21 @@ pub struct ContextMenu {
 pub struct DriveSelect {
     pub panel: ActivePanel,
     pub drives: Vec<String>,
+    /// Size, free space and file system of each drive, when it answered.
+    pub volumes: Vec<Option<crate::fs::volume::VolumeInfo>>,
     pub cursor_idx: usize,
+}
+
+impl DriveSelect {
+    /// The list of `drives` for `panel`, each asked for its size.
+    pub fn new(panel: ActivePanel, drives: Vec<String>) -> Self {
+        Self {
+            panel,
+            volumes: crate::fs::volume::volume_infos(&drives),
+            drives,
+            cursor_idx: 0,
+        }
+    }
 }
 
 /// Folder hotlist (bookmarks).

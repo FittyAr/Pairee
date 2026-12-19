@@ -3,6 +3,7 @@
 use super::super::centered_rect_in;
 use crate::app::state::ActivePanel;
 use crate::config::localization::t;
+use crate::fs::volume::VolumeInfo;
 use crate::ui::popup::kit::{ListPopup, Scroll, marked};
 use crate::ui::resolved_theme::ResolvedTheme;
 use ratatui::{
@@ -56,27 +57,63 @@ pub fn render_drive_select(
     theme: &ResolvedTheme,
     (screen, (left_rect, right_rect)): (Rect, (Rect, Rect)),
     panel: &ActivePanel,
-    drives: &[String],
+    (drives, volumes): (&[String], &[Option<VolumeInfo>]),
     cursor_idx: usize,
 ) {
+    use crate::ui::text_width::{display_width, pad_to_width, shorten_left};
     let panel_label = match panel {
         ActivePanel::Left => t("menu_left"),
         ActivePanel::Right => t("menu_right"),
     };
     let panel_label = crate::ui::hotkey::strip_hotkey(&panel_label);
     let title = t("popup_select_drive").replacen("{}", &panel_label, 1);
+    let volume = |i: usize| volumes.get(i).and_then(Option::as_ref);
+    let names: Vec<String> = drives
+        .iter()
+        .enumerate()
+        .map(
+            |(i, drive)| match volume(i).and_then(|v| v.label.as_deref()) {
+                Some(label) => format!("{drive} ({label})"),
+                None => drive.clone(),
+            },
+        )
+        .collect();
+    let details = drive_details(&(0..drives.len()).map(volume).collect::<Vec<_>>());
+    let names_width = names.iter().map(|n| display_width(n)).max().unwrap_or(0);
+    let details_width = details.iter().map(|d| display_width(d)).max().unwrap_or(0);
+    let full: Vec<String> = names
+        .iter()
+        .map(|n| {
+            format!(
+                "{}  {}",
+                pad_to_width(n, names_width),
+                " ".repeat(details_width)
+            )
+        })
+        .collect();
     let area = drive_list_area(
         &title,
-        drives,
+        &full,
         panel_rect(*panel, left_rect, right_rect),
         screen,
     );
     // What still does not fit is cut at the start, with `…`: the end of a
-    // mount path is what tells it apart.
+    // mount path is what tells it apart. The details stay whole.
     let room = usize::from(area.width.saturating_sub(2)).saturating_sub(MARK_WIDTH);
-    let drives: Vec<String> = drives
+    let name_room = room.saturating_sub(details_width + 2).min(names_width);
+    let drives: Vec<String> = names
         .iter()
-        .map(|d| crate::ui::text_width::shorten_left(d, room))
+        .zip(&details)
+        .map(|(name, detail)| {
+            if detail.is_empty() || name_room == 0 {
+                shorten_left(name, room)
+            } else {
+                format!(
+                    "{}  {detail}",
+                    pad_to_width(&shorten_left(name, name_room), name_room)
+                )
+            }
+        })
         .collect();
     menu_popup(
         area,
@@ -86,6 +123,32 @@ pub fn render_drive_select(
         cursor_idx,
     )
     .render(f, theme);
+}
+
+/// The file system, free space and size of each drive, in aligned
+/// columns; empty for a drive that did not answer.
+fn drive_details(volumes: &[Option<&VolumeInfo>]) -> Vec<String> {
+    use crate::ui::panel::helpers::format_file_size;
+    use crate::ui::text_width::pad_to_width;
+    let fs_width = volumes
+        .iter()
+        .flatten()
+        .filter_map(|v| v.fs_type.as_deref())
+        .map(crate::ui::text_width::display_width)
+        .max()
+        .unwrap_or(0);
+    volumes
+        .iter()
+        .map(|volume| {
+            volume.map_or_else(String::new, |v| {
+                let space = t("drive_free_of")
+                    .replacen("{}", &format!("{:>8}", format_file_size(v.free)), 1)
+                    .replacen("{}", &format!("{:>8}", format_file_size(v.total)), 1);
+                let fs = v.fs_type.as_deref().unwrap_or("");
+                format!("{}  {space}", pad_to_width(fs, fs_width))
+            })
+        })
+        .collect()
 }
 
 /// Columns [`marked`] adds around an entry.

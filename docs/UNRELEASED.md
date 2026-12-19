@@ -35,6 +35,7 @@
 - **Colors:** the built-in `slate` theme now uses the Pairee palette (the blue of the logo on its navy) as exact `#RRGGBB` colors, so it looks alike in every terminal, with more contrast on borders, dim text and the cursor bar. The default file type colors are exact too, and none is yellow any more.
 - **Tagged files** have their own background (`marked_bg`, new and optional in theme files) and bold text, so they never pass for a file type of a similar color; the cursor over a tagged file is a bar of the tag color.
 - **Attributes (Ctrl+A):** read, write and execute boxes for owner, group and others, plus setuid, setgid and sticky, kept in step with the octal mode (arrows move, `Space` or a click toggles); the dialog also shows the group and the last access date, and fits its content instead of a share of the screen.
+- **Drive list (Alt+F1):** each drive shows its file system, free space and size (and its name on Windows); a drive that does not answer in time is listed without them.
 
 ### Deprecated
 

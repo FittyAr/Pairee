@@ -15,6 +15,7 @@ pub fn handle(
         panel,
         drives,
         cursor_idx,
+        ..
     }) = state.dialogs.top_mut_as::<DriveSelect>()
     else {
         return Err(());
@@ -39,7 +40,10 @@ pub fn handle(
 /// Returns `true` when the list changed.
 pub(super) fn reread(state: &mut AppState, fresh: Vec<String>) -> bool {
     let Some(DriveSelect {
-        drives, cursor_idx, ..
+        drives,
+        volumes,
+        cursor_idx,
+        ..
     }) = state.dialogs.top_mut_as::<DriveSelect>()
     else {
         return false;
@@ -51,6 +55,7 @@ pub(super) fn reread(state: &mut AppState, fresh: Vec<String>) -> bool {
     *cursor_idx = current
         .and_then(|c| fresh.iter().position(|d| d == c))
         .unwrap_or_else(|| (*cursor_idx).min(fresh.len().saturating_sub(1)));
+    *volumes = crate::fs::volume::volume_infos(&fresh);
     *drives = fresh;
     true
 }
@@ -76,11 +81,9 @@ mod tests {
     #[test]
     fn a_new_drive_shows_and_the_cursor_stays_on_its_drive() {
         let mut state = AppState::new(".".into(), ".".into());
-        state.dialogs.replace(DriveSelect {
-            panel: ActivePanel::Left,
-            drives: drives(&["/", "/home", "/mnt"]),
-            cursor_idx: 2,
-        });
+        let mut dialog = DriveSelect::new(ActivePanel::Left, drives(&["/", "/home", "/mnt"]));
+        dialog.cursor_idx = 2;
+        state.dialogs.replace(dialog);
         assert!(!reread(&mut state, drives(&["/", "/home", "/mnt"])));
         assert!(reread(
             &mut state,
@@ -88,6 +91,7 @@ mod tests {
         ));
         let dialog = state.dialogs.top_as::<DriveSelect>().unwrap();
         assert_eq!(dialog.drives[dialog.cursor_idx], "/mnt");
+        assert_eq!(dialog.volumes.len(), dialog.drives.len());
         // The drive under the cursor goes: the cursor stays in the list.
         assert!(reread(&mut state, drives(&["/", "/home"])));
         assert_eq!(state.dialogs.top_as::<DriveSelect>().unwrap().cursor_idx, 1);

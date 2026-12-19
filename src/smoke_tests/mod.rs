@@ -9,6 +9,7 @@ mod beta_audit;
 mod bookmarks;
 mod command_line;
 mod config_colors;
+mod drive_list;
 mod editor;
 mod editor_search;
 mod file_clipboard;

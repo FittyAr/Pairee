@@ -179,11 +179,9 @@ fn open_select_group(state: &mut AppState, mode: SelectMode) {
 }
 
 fn open_drive_select(state: &mut AppState, panel: ActivePanel) {
-    state.dialogs.replace(DriveSelect {
-        panel,
-        drives: get_system_drives(),
-        cursor_idx: 0,
-    });
+    state
+        .dialogs
+        .replace(DriveSelect::new(panel, get_system_drives()));
 }
 
 fn open_ssh_connect(state: &mut AppState, context: &AppContext) {

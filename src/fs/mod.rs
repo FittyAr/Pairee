@@ -29,6 +29,7 @@ pub mod sync;
 pub mod text;
 pub mod transfer;
 pub mod vfs;
+pub mod volume;
 pub mod walk;
 pub mod watch;
 pub mod wipe;

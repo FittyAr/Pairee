@@ -30,12 +30,10 @@ pub fn trigger_menu_item(
     }
 
     if item.label == crate::config::localization::t("menu_hotplug_devices") {
-        let drives = get_system_drives();
-        state.dialogs.replace(DriveSelect {
-            panel: state.panels.active,
-            drives,
-            cursor_idx: 0,
-        });
+        let panel = state.panels.active;
+        state
+            .dialogs
+            .replace(DriveSelect::new(panel, get_system_drives()));
         return None;
     }
 
