@@ -188,6 +188,7 @@ pub fn editor_viewer() -> Vec<Row> {
         toggle!(1, "ed_cursor_at_end", editor_cursor_at_end),
         toggle!(1, "ed_lock_readonly", editor_lock_editing_readonly),
         toggle!(1, "ed_warn_readonly", editor_warn_opening_readonly),
+        toggle!(1, "ed_open_new_files", editor_open_new_files),
         toggle!(1, "ed_syntax_highlighting", syntax_highlighting),
         cycle(
             "ed_syntax_max_size",

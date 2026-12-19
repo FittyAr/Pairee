@@ -34,14 +34,24 @@ pub struct TextField {
     text: String,
     /// Byte offset, always on a grapheme boundary.
     cursor: usize,
-    /// The whole text is selected (a pre-filled value, or `Ctrl+A`):
-    /// typing or pasting replaces it, a deleting key removes it and any
-    /// other key drops the selection before acting.
-    selected: bool,
+    /// The selected part (byte offsets on grapheme boundaries): all of a
+    /// pre-filled value or after `Ctrl+A`, the name without its extension
+    /// in a rename. Typing or pasting replaces it, a deleting key removes
+    /// it and any other key drops the selection before acting.
+    selected: Option<(usize, usize)>,
     /// Display columns scrolled out on the left when last drawn (kept so
     /// the text only scrolls when the cursor leaves the view, like the
     /// panels' `scroll_top`). Only `ui::popup::kit::FieldView` sets it.
     view_start: std::cell::Cell<usize>,
+}
+
+/// Byte offset where the extension of file name `name` starts (its length
+/// when it has none; a leading dot does not start one).
+fn stem_end(name: &str) -> usize {
+    match name.rfind('.') {
+        Some(0) | None => name.len(),
+        Some(dot) => dot,
+    }
 }
 
 /// Two fields are equal when their text, cursor and selection are: how far
@@ -62,7 +72,7 @@ impl TextField {
         Self {
             text,
             cursor,
-            selected: false,
+            selected: None,
             view_start: Default::default(),
         }
     }
@@ -80,21 +90,38 @@ impl TextField {
     /// end.
     pub fn select_all(&mut self) {
         self.cursor = self.text.len();
-        self.selected = !self.text.is_empty();
+        self.selected = (!self.text.is_empty()).then_some((0, self.text.len()));
     }
 
-    /// `true` while the whole text is selected.
+    /// A field holding a file name with the name selected and the cursor
+    /// before the extension: typing replaces `report` and keeps `.pdf`
+    /// (all of it is selected when there is no extension, as in a dot
+    /// file like `.bashrc`).
+    pub fn prefilled_stem(text: impl Into<String>) -> Self {
+        let mut field = Self::new(text);
+        let end = stem_end(&field.text);
+        field.cursor = end;
+        field.selected = (end > 0).then_some((0, end));
+        field
+    }
+
+    /// `true` while part of the text is selected.
     pub fn is_selected(&self) -> bool {
+        self.selected.is_some()
+    }
+
+    /// The selected byte range, if any.
+    pub fn selection(&self) -> Option<(usize, usize)> {
         self.selected
     }
 
     /// Removes the selected text, if any. Returns `true` when it did.
     fn delete_selection(&mut self) -> bool {
-        if !std::mem::take(&mut self.selected) {
+        let Some((start, end)) = self.selected.take() else {
             return false;
-        }
-        self.text.clear();
-        self.cursor = 0;
+        };
+        self.text.replace_range(start..end, "");
+        self.cursor = start;
         true
     }
 
@@ -174,29 +201,29 @@ impl TextField {
     }
 
     pub fn move_left(&mut self) {
-        self.selected = false;
+        self.selected = None;
         self.cursor = prev_boundary(&self.text, self.cursor);
     }
 
     pub fn move_right(&mut self) {
-        self.selected = false;
+        self.selected = None;
         self.cursor = next_boundary(&self.text, self.cursor);
     }
 
     pub fn move_home(&mut self) {
-        self.selected = false;
+        self.selected = None;
         self.cursor = 0;
     }
 
     pub fn move_end(&mut self) {
-        self.selected = false;
+        self.selected = None;
         self.cursor = self.text.len();
     }
 
     /// Puts the cursor at byte offset `at` (moved back to a grapheme
     /// boundary, clamped to the text), dropping the selection.
     pub fn set_cursor(&mut self, at: usize) {
-        self.selected = false;
+        self.selected = None;
         self.cursor = floor_boundary(&self.text, at);
     }
 
@@ -630,5 +657,21 @@ mod tests {
         assert_eq!(first_paste_line("hello\r\nworld"), "hello");
         assert_eq!(first_paste_line("\n\nfoo"), "foo");
         assert_eq!(first_paste_line(""), "");
+    }
+
+    #[test]
+    fn a_prefilled_name_selects_only_its_stem() {
+        let mut field = TextField::prefilled_stem("report.final.pdf");
+        assert_eq!(field.selection(), Some((0, 12)));
+        field.insert_char('x');
+        assert_eq!(field.text(), "x.pdf");
+        assert_eq!(field.cursor(), 1);
+        let mut dot = TextField::prefilled_stem(".bashrc");
+        assert_eq!(dot.selection(), Some((0, 7)));
+        dot.move_left();
+        assert!(!dot.is_selected());
+        let mut plain = TextField::prefilled_stem("Makefile");
+        assert!(plain.backspace());
+        assert_eq!(plain.text(), "");
     }
 }

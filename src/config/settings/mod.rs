@@ -213,6 +213,9 @@ pub struct Settings {
     pub editor_show_line_numbers: bool,
     pub editor_lock_editing_readonly: bool,
     pub editor_warn_opening_readonly: bool,
+    /// A file made with *New file* (`Shift+F4`) opens in the editor.
+    #[serde(default = "default_true")]
+    pub editor_open_new_files: bool,
     /// Color code by language in the editor and the viewer.
     #[serde(default = "default_true")]
     pub syntax_highlighting: bool,

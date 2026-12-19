@@ -174,6 +174,7 @@ Pairee edita los archivos solo con su editor integrado (`F4`); no existe la opci
 * **Cursor al final:** Abre los archivos con el cursor en la última línea.
 * **Bloquear edición de archivos de solo lectura:** Los archivos de solo lectura se abren bloqueados; use `Shift+F2` para guardar una copia.
 * **Avisar al abrir archivos de solo lectura:** Muestra un aviso al abrir un archivo de solo lectura.
+* **Abrir en el editor el archivo nuevo (Shift+F4)** (`editor_open_new_files`, activado por defecto): un archivo creado con *Nuevo archivo* se abre enseguida en el editor, como en Far. Varios nombres a la vez (`a;b;c`) y la creación de yazi (`a`) nunca lo abren.
 * **Resaltado de sintaxis (editor y visor):** Colorea los archivos de código según el lenguaje (`syntax_highlighting`). Los colores son el grupo `[syntax]` del tema (ver *Color groups*).
 * **Resaltar archivos de hasta:** Los archivos más grandes se abren sin resaltado (`syntax_highlighting_max_kb`; Enter recorre 512 KiB, 1, 2, 8 y 32 MiB).
 

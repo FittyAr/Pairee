@@ -55,7 +55,7 @@ impl DialogView for RenamePrompt {
 
         let styles = FocusStyles::from_theme(theme);
         f.render_widget(
-            Paragraph::new(format!("{} {}", t("prompt_rename_to"), original)).style(styles.normal),
+            Paragraph::new(t("prompt_rename_to").replacen("{}", original, 1)).style(styles.normal),
             chunks[0],
         );
 
@@ -128,8 +128,17 @@ mod tests {
         let mut h = Harness::new();
         h.write("work/left/a.txt", "x");
         h.reread().focus("a.txt").keys("@rename");
-        h.text("c.txt").keys("Enter");
-        assert!(h.exists("work/left/c.txt"), "typing replaced the name");
+        h.text("c").keys("Enter");
+        assert!(
+            h.exists("work/left/c.txt"),
+            "typing replaced the name, not .txt"
+        );
         assert!(!h.exists("work/left/a.txt"));
+        // Ctrl+A selects the whole name, extension included.
+        h.focus("c.txt")
+            .keys("@rename Ctrl+A")
+            .text("d.md")
+            .keys("Enter");
+        assert!(h.exists("work/left/d.md"));
     }
 }

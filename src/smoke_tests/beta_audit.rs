@@ -42,8 +42,7 @@ fn the_cursor_follows_a_renamed_file() {
     }
     h.reread().focus("a.txt");
     h.keys("@rename");
-    h.keys(&vec!["Backspace"; "a.txt".len()].join(" "));
-    h.text("zz.txt").keys("Enter");
+    h.text("zz").keys("Enter");
     h.wait_until("cursor on the renamed file", |h| {
         h.cursor_name() == "zz.txt"
     });
@@ -93,4 +92,22 @@ fn a_visible_search_hit_does_not_scroll_and_f4_names_the_other_mode() {
     let text = crate::config::localization::t("fkey_vw_text");
     h.keys("F4");
     h.assert_screen(&format!("4 {text}"));
+}
+
+/// Shift+F4 opens the new file in the editor, unless that is turned off.
+#[test]
+fn a_new_file_opens_in_the_editor_when_asked() {
+    for open in [true, false] {
+        let mut h = Harness::builder()
+            .settings(|s| s.editor_open_new_files = open)
+            .build();
+        h.dispatch(crate::keybindings::Action::NewFile);
+        h.text("notes.md").keys("Enter");
+        assert!(h.exists("work/left/notes.md"));
+        let editing = matches!(
+            h.state.screens.active(),
+            crate::app::state::Screen::Editor(_)
+        );
+        assert_eq!(editing, open, "editor_open_new_files = {open}");
+    }
 }

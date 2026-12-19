@@ -21,11 +21,14 @@ fn field_spans(
     if !focused {
         return vec![Span::styled(field.text().to_string(), style)];
     }
-    if field.is_selected() {
+    if let Some((start, end)) = field.selection() {
+        let text = field.text();
+        // A selection reaching the end leaves no block after it.
+        let after = if end == text.len() { " " } else { &text[end..] };
         return vec![
-            Span::styled(field.text().to_string(), cursor),
-            Span::styled(" ", style),
-            Span::styled("", style),
+            Span::styled(text[..start].to_string(), style),
+            Span::styled(text[start..end].to_string(), cursor),
+            Span::styled(after.to_string(), style),
         ];
     }
     let (before, at, after) = split_at_cursor(field.text(), field.cursor());
@@ -93,8 +96,15 @@ impl<'a> FieldView<'a> {
     /// `focused`, the cursor cell in `cursor`.
     pub fn spans(&self, style: Style, cursor: Style, focused: bool) -> Vec<Span<'static>> {
         let mut spans = field_spans(self.field, style, cursor, focused);
-        let first = skip_columns(&spans[0].content, self.skip).to_string();
-        spans[0] = Span::styled(first, spans[0].style);
+        // The columns scrolled out on the left, across as many spans as
+        // they cover (a selection can start before the visible part).
+        let mut skip = self.skip;
+        for span in &mut spans {
+            let width = display_width(&span.content);
+            let kept = skip_columns(&span.content, skip).to_string();
+            skip = skip.saturating_sub(width);
+            *span = Span::styled(kept, span.style);
+        }
         // Cut what does not fit after the visible start (and the cursor).
         let mut room = self.width;
         for span in &mut spans {
@@ -216,9 +226,17 @@ mod tests {
         let cursor = Style::default().fg(Color::Red);
         let mut field = TextField::prefilled("abc");
         let spans = field_spans(&field, style, cursor, true);
-        assert_eq!((spans[0].content.as_ref(), spans[0].style), ("abc", cursor));
-        assert!(spans[1..].iter().all(|s| s.style == style), "{spans:?}");
+        assert_eq!((spans[1].content.as_ref(), spans[1].style), ("abc", cursor));
+        assert!(
+            spans[0].content.is_empty() && spans[2].style == style,
+            "{spans:?}"
+        );
         assert_eq!(text(&spans), "abc ");
+        // Only the name of a file: the extension stays plain.
+        let stem = TextField::prefilled_stem("abc.txt");
+        let spans = field_spans(&stem, style, cursor, true);
+        assert_eq!((spans[1].content.as_ref(), spans[1].style), ("abc", cursor));
+        assert_eq!((spans[2].content.as_ref(), spans[2].style), (".txt", style));
         let spans = field_spans(&field, style, cursor, false);
         assert_eq!(spans, [Span::styled("abc", style)], "unfocused: plain");
         assert!(masked(&field).is_selected());

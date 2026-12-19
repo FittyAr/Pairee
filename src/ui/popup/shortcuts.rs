@@ -35,7 +35,11 @@ impl DialogView for ShortcutsState {
             rows,
             cursor,
             scroll: Scroll::Centered,
-            hint: Some(t("shortcuts_hint")),
+            hint: Some(format!(
+                "{}\n{}",
+                t("shortcuts_hint"),
+                t("shortcuts_legend")
+            )),
             scrollbar: None,
         }
         .render_items(f, theme, Some((&items, s.cursor)));

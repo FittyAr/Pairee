@@ -1,3 +1,4 @@
+use crate::config::localization::t;
 use crate::ui::resolved_theme::ResolvedTheme;
 use crate::ui::text_width::pad_to_width;
 use ratatui::{
@@ -24,13 +25,16 @@ pub fn render_status_lines(
             // Colored parts take the row's text color on the cursor row,
             // where they would not read on the selection background.
             let tint = |color| if is_cursor { fg } else { color };
-            let stage_label = if entry.is_staged && entry.is_unstaged {
-                "[staged+] "
-            } else if entry.is_staged {
-                "[staged]  "
-            } else {
-                "          "
-            };
+            let stage_label = column_label(
+                if entry.is_staged && entry.is_unstaged {
+                    Some("git_label_staged_partly")
+                } else if entry.is_staged {
+                    Some("git_label_staged")
+                } else {
+                    None
+                },
+                &["git_label_staged_partly", "git_label_staged"],
+            );
             let stage_color = if entry.is_staged && entry.is_unstaged {
                 theme.ui.accent
             } else if entry.is_staged {
@@ -122,11 +126,10 @@ pub fn render_branch_lines(
                 fg
             };
             let prefix = if branch.is_current { "* " } else { "  " };
-            let type_label = if branch.is_remote() {
-                "[remote] "
-            } else {
-                "         "
-            };
+            let type_label = column_label(
+                branch.is_remote().then_some("git_label_remote"),
+                &["git_label_remote"],
+            );
             let sync_label = if !branch.is_remote() {
                 if branch.ahead > 0 && branch.behind > 0 {
                     format!(" [↑{} ↓{}]", branch.ahead, branch.behind)
@@ -240,4 +243,34 @@ pub fn render_tag_lines(
             ])
         })
         .collect()
+}
+
+/// The translated label `shown` (blank for `None`) and a space, padded to
+/// the widest label of `keys` so the names after it line up.
+fn column_label(shown: Option<&str>, keys: &[&str]) -> String {
+    use crate::ui::text_width::display_width;
+    let width = keys
+        .iter()
+        .map(|key| display_width(&t(key)))
+        .max()
+        .unwrap_or(0);
+    let text = shown.map(t).unwrap_or_default();
+    let pad = width.saturating_sub(display_width(&text));
+    format!("{text}{} ", " ".repeat(pad))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::column_label;
+    use crate::ui::text_width::display_width;
+
+    #[test]
+    fn stage_labels_line_up_whatever_their_translation() {
+        let keys = ["git_label_staged_partly", "git_label_staged"];
+        let widths: Vec<usize> = [Some(keys[0]), Some(keys[1]), None]
+            .into_iter()
+            .map(|shown| display_width(&column_label(shown, &keys)))
+            .collect();
+        assert!(widths.windows(2).all(|w| w[0] == w[1]), "{widths:?}");
+    }
 }

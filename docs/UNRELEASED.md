@@ -4,11 +4,15 @@
 
 - **Start folders:** Settings › Interface chooses the folder each panel opens at startup: the home folder, the folder Pairee starts in, or the last folder used. By default the left panel opens the home folder and the right one the last folder used (home the first time).
 - **Transfer Engine:** an option (Settings › System, off by default) folds the expanded Transfer Engine back into its bar once every job has ended without errors.
+- **New file:** a file made with Shift+F4 opens in the editor (Settings › Editor, on by default).
+- **Keyboard shortcuts:** the dialog explains its marks (● changed by you, ⚠ shared key, ∅ no key, ≈ some terminals cannot send the key).
 
 ### Improved
 
-- **Delete:** the question names a single item ("Move the file \"report.pdf\" to the trash?") instead of "1 file(s)".
+- **Delete:** the question names a single item (“Move the file "report.pdf" to the trash?”) instead of "1 file(s)".
 - **Compress:** the tagged items are untagged once the archive is queued, as copy and move do.
+- **Rename:** only the name is selected, without its extension: typing replaces `report` and keeps `.pdf` (`Ctrl+A` selects it all). The label reads “New name for "report.pdf":”.
+- **Git panel:** the `[staged]`, `[staged+]` and `[remote]` labels are translated.
 
 ### Changed
 

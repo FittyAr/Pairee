@@ -177,6 +177,7 @@ Pairee edits files only with its built-in editor (`F4`); there is no external ed
 * **Cursor at the end:** Opens files with the cursor on the last line.
 * **Lock editing of read-only files:** Read-only files open locked; use `Shift+F2` to save a copy.
 * **Warn when opening read-only files:** Shows a notice when a read-only file is opened.
+* **Open a new file (Shift+F4) in the editor** (`editor_open_new_files`, on by default): a file made with *New file* opens in the editor at once, as in Far. Several names at once (`a;b;c`) and yazi's create (`a`) never open it.
 * **Syntax highlighting (editor and viewer):** Colors source files by language (`syntax_highlighting`). The colors are the theme's `[syntax]` group (see *Color groups*).
 * **Highlight files up to:** Larger files open without highlighting (`syntax_highlighting_max_kb`; Enter cycles 512 KiB, 1, 2, 8 and 32 MiB).
 

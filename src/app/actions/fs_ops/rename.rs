@@ -22,8 +22,9 @@ pub fn handle(state: &mut AppState, _context: &mut AppContext, basename: bool) -
             ),
             _ => (entry.name.clone(), active.current_path.clone()),
         };
-        // The current name is proposed selected, so typing replaces it (an
-        // arrow keeps it); the basename variant edits it in place instead.
+        // The name is proposed selected without its extension, so typing
+        // replaces `report` and keeps `.pdf` (an arrow keeps it all); the
+        // basename variant edits it in place instead.
         let input = if basename {
             let mut input = TextField::new(original.as_str());
             for _ in 0..extension_len(&original) {
@@ -31,7 +32,7 @@ pub fn handle(state: &mut AppState, _context: &mut AppContext, basename: bool) -
             }
             input
         } else {
-            TextField::prefilled(original.as_str())
+            TextField::prefilled_stem(original.as_str())
         };
         state.dialogs.replace(RenamePrompt {
             input,

@@ -41,10 +41,15 @@ pub fn handle(
                 vec![text.as_str()]
             };
             let kind = *kind;
+            // One file made with *New file* opens in the editor (several,
+            // or yazi's create, stay closed).
+            let edit = kind == CreateKind::File
+                && names.len() == 1
+                && context.config.settings.editor_open_new_files;
             for name in names {
                 let (name, kind) = resolve(name, kind);
                 let created = match kind {
-                    CreateKind::File => create_file(state, context, &name),
+                    CreateKind::File => create_file(state, context, &name, edit),
                     _ => create(state, context, &name),
                 };
                 if !created {
@@ -84,9 +89,9 @@ fn focus_created(state: &mut AppState, path: &std::path::Path) {
     }
 }
 
-/// Creates an empty file `name` in the active panel; `false` when an error
-/// is shown.
-fn create_file(state: &mut AppState, context: &AppContext, name: &str) -> bool {
+/// Creates an empty file `name` in the active panel, opened in the editor
+/// with `edit`; `false` when an error is shown.
+fn create_file(state: &mut AppState, context: &AppContext, name: &str, edit: bool) -> bool {
     state.dialogs.clear();
     if name.is_empty() {
         return true;
@@ -109,8 +114,11 @@ fn create_file(state: &mut AppState, context: &AppContext, name: &str) -> bool {
             focus_created(state, &path);
             state
                 .journal
-                .record(crate::fs::journal::FsCommand::MakeFile { path });
+                .record(crate::fs::journal::FsCommand::MakeFile { path: path.clone() });
             state.refresh_both_panels(context.config.settings.show_hidden);
+            if edit {
+                crate::app::actions::fs_ops::edit::edit_file(state, path, &context.config.settings);
+            }
             true
         }
     }
