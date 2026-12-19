@@ -143,3 +143,30 @@ fn followed_links_reach_more_files_once_and_survive_loops() {
     assert_eq!(files.len(), 2, "each file once: {files:?}");
     assert!(files.contains(&a));
 }
+
+/// Version-control folders are left out unless asked for; a root named
+/// like one is still searched.
+#[test]
+fn version_control_folders_are_skipped_by_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(root, "a.txt", b"same");
+    write(root, ".git/objects/x", b"same");
+    write(root, ".svn/y", b"same");
+    let groups = |options: &DupeOptions, roots: &[PathBuf]| {
+        find_duplicates(&LocalVfs, roots, options, &NONE)
+            .groups
+            .iter()
+            .map(|g| g.files.len())
+            .collect::<Vec<_>>()
+    };
+    let roots = [root.to_path_buf()];
+    assert!(groups(&options(), &roots).is_empty());
+    let all = DupeOptions {
+        skip_vcs: false,
+        ..options()
+    };
+    assert_eq!(groups(&all, &roots), [3]);
+    write(root, ".git/objects/z", b"same");
+    assert_eq!(groups(&options(), &[root.join(".git")]), [2]);
+}

@@ -27,6 +27,8 @@ struct DupeResult {
 #[derive(Debug, Default)]
 pub struct DupesState {
     source: PanelSource,
+    /// The folder the files are named from (the panel's folder).
+    base: PathBuf,
     job: JobSlot<DupeResult, DupeProgress>,
     result: Option<DupeResult>,
     /// Files marked for deletion.
@@ -36,9 +38,17 @@ pub struct DupesState {
 }
 
 impl DupesState {
-    /// Searches `roots` on `source` (replacing any earlier result).
-    pub fn start(&mut self, roots: Vec<PathBuf>, source: PanelSource, options: DupeOptions) {
+    /// Searches `roots` on `source` (replacing any earlier result); the
+    /// files found are shown relative to `base`.
+    pub fn start(
+        &mut self,
+        roots: Vec<PathBuf>,
+        base: PathBuf,
+        source: PanelSource,
+        options: DupeOptions,
+    ) {
         self.result = None;
+        self.base = base;
         self.marked.clear();
         self.cursor = 0;
         self.source = source;
@@ -70,6 +80,14 @@ impl DupesState {
             return true;
         }
         self.job.is_running()
+    }
+
+    /// `file` as the results show it: below the folder searched from.
+    pub fn shown_path<'a>(&self, file: &'a Path) -> &'a Path {
+        file.strip_prefix(&self.base)
+            .ok()
+            .filter(|rel| !rel.as_os_str().is_empty())
+            .unwrap_or(file)
     }
 
     pub fn cancel(&mut self) {

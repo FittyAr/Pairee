@@ -18,6 +18,7 @@ pub fn poll_folder_scan(state: &mut AppState) -> bool {
         return false;
     };
     let purpose = state.folder_scan.purpose.take();
+    let both_panels = state.prefs.compare_mark_both_panels;
     if matches!(
         state.dialogs.top(),
         Some(PopupType::FolderScanProgress(FolderScanProgress))
@@ -38,7 +39,7 @@ pub fn poll_folder_scan(state: &mut AppState) -> bool {
         items
     });
     match (outcome, purpose) {
-        (Ok(items), Some(ScanPurpose::Compare)) => show_compare(state, &items),
+        (Ok(items), Some(ScanPurpose::Compare)) => show_compare(state, &items, both_panels),
         (Ok(items), Some(ScanPurpose::Sync)) => {
             if let Some(PopupType::SyncDirs(dialog)) = state.dialogs.top_mut() {
                 dialog.show_review(items);
@@ -53,16 +54,27 @@ pub fn poll_folder_scan(state: &mut AppState) -> bool {
     true
 }
 
-/// Tags the differing top-level entries in the left panel and lists them.
-fn show_compare(state: &mut AppState, items: &[SyncItem]) {
+/// Tags the differing top-level entries and lists them: in the left
+/// panel what exists only there or differs, and with `both_panels` the
+/// same in the right panel.
+fn show_compare(state: &mut AppState, items: &[SyncItem], both_panels: bool) {
     let diff = compare_entries(items);
-    let left = state.panels.side_mut(ActivePanel::Left);
-    for entry in diff.iter().filter(|e| e.status != CompareStatus::Equal) {
-        if let Some(e) = left.entries.iter().find(|e| e.name == entry.name)
-            && left.selected_paths.insert(e.path.clone())
+    let tag = |state: &mut AppState, side: ActivePanel, only_here: CompareStatus| {
+        let panel = state.panels.side_mut(side);
+        for entry in diff
+            .iter()
+            .filter(|e| e.status == only_here || e.status == CompareStatus::Different)
         {
-            left.selection_order.push(e.path.clone());
+            if let Some(e) = panel.entries.iter().find(|e| e.name == entry.name)
+                && panel.selected_paths.insert(e.path.clone())
+            {
+                panel.selection_order.push(e.path.clone());
+            }
         }
+    };
+    tag(state, ActivePanel::Left, CompareStatus::OnlyLeft);
+    if both_panels {
+        tag(state, ActivePanel::Right, CompareStatus::OnlyRight);
     }
     state
         .dialogs

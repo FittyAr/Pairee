@@ -39,7 +39,14 @@ pub struct DupeOptions {
     /// file reached twice (through a link and its own path) counts once,
     /// and links that loop back are skipped.
     pub follow_links: bool,
+    /// Leave out the folders of version-control systems
+    /// ([`VCS_FOLDERS`]): their files look alike, and deleting one breaks
+    /// the repository.
+    pub skip_vcs: bool,
 }
+
+/// Version-control folders [`DupeOptions::skip_vcs`] leaves out.
+pub const VCS_FOLDERS: [&str; 3] = [".git", ".hg", ".svn"];
 
 impl Default for DupeOptions {
     fn default() -> Self {
@@ -48,6 +55,7 @@ impl Default for DupeOptions {
             partial_bytes: 64 * 1024,
             algorithm: HashAlgorithm::Blake3,
             follow_links: false,
+            skip_vcs: true,
         }
     }
 }

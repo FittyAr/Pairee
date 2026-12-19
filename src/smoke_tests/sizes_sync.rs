@@ -79,6 +79,34 @@ fn compare_selects_the_differences() {
     let left = h.state.panels.side(ActivePanel::Left);
     assert!(left.selected_paths.contains(&h.left().join("new.txt")));
     assert!(left.selected_paths.contains(&h.left().join("both.txt")));
+    let right = h.state.panels.side(ActivePanel::Right);
+    assert!(right.selected_paths.contains(&h.right().join("extra.txt")));
+    assert!(right.selected_paths.contains(&h.right().join("both.txt")));
+}
+
+/// With "Folder compare tags both panels" off only the left one is tagged.
+#[test]
+fn compare_can_leave_the_right_panel_untagged() {
+    let mut h = two_sides();
+    h.state.prefs.compare_mark_both_panels = false;
+    h.reread().keys("@compare_folder");
+    h.wait_until("compare result", |h| {
+        matches!(
+            h.state.dialogs.top(),
+            Some(PopupType::CompareFoldersResult(_))
+        )
+    });
+    assert_eq!(
+        h.state.panels.side(ActivePanel::Left).selected_paths.len(),
+        2
+    );
+    assert!(
+        h.state
+            .panels
+            .side(ActivePanel::Right)
+            .selected_paths
+            .is_empty()
+    );
 }
 
 #[test]

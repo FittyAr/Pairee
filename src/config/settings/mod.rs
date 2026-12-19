@@ -257,6 +257,10 @@ pub struct Settings {
     /// and synchronize still treat as equal (2 = FAT granularity)
     #[serde(default = "default_compare_mtime_tolerance_secs")]
     pub compare_mtime_tolerance_secs: u64,
+    /// Folder compare tags the differences in the right panel too (what
+    /// exists only there, and what differs), not only in the left one.
+    #[serde(default = "default_true")]
+    pub compare_mark_both_panels: bool,
     /// Load and run Lua plugins
     #[serde(default = "default_true")]
     pub plugins_enabled: bool,

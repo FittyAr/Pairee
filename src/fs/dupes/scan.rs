@@ -2,7 +2,7 @@
 //! by size.
 
 use super::group::Candidate;
-use super::{DupeControl, DupeOptions, DupeProgress, DupeReport, DupeStage};
+use super::{DupeControl, DupeOptions, DupeProgress, DupeReport, DupeStage, VCS_FOLDERS};
 use crate::fs::vfs::Vfs;
 use crate::fs::walk::{LinkPolicy, WalkError, WalkOptions, Walker};
 use std::collections::{BTreeMap, HashSet};
@@ -43,9 +43,9 @@ pub(super) fn files_by_size(
     };
     let mut last_report = Instant::now();
     for root in roots {
-        let walker =
+        let mut walker =
             Walker::new(vfs, root, WalkOptions::with_links(links)).with_cancel(ctl.cancelled);
-        for item in walker {
+        while let Some(item) = walker.next() {
             let found = match item {
                 Ok(found) => found,
                 Err(WalkError::Cancelled) => {
@@ -61,6 +61,15 @@ pub(super) fn files_by_size(
                 }
             };
             let entry = found.entry;
+            // A root the user picked is searched, whatever its name.
+            if found.descends
+                && options.skip_vcs
+                && entry.path != *root
+                && VCS_FOLDERS.contains(&entry.name.as_str())
+            {
+                walker.skip_dir();
+                continue;
+            }
             if found.descends || entry.is_dir {
                 continue;
             }

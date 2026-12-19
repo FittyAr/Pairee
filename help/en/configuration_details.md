@@ -69,6 +69,8 @@ Controls layout columns, directory display filters and updates.
   - *Description:* Toggles rendering dotfiles (Linux/macOS) and system hidden files.
 * **Highlight files:**
   - *Description:* Renders files in different colors based on their file extensions.
+* **Folder compare tags both panels** (`compare_mark_both_panels`, on by default):
+  - *Description:* *Compare folders* tags the differences in the right panel too (what exists only there, and what differs), as Far does; off, only the left panel is tagged.
 * **Select folders:**
   - *Description:* Whether selections of many entries at once take folders as well as files: masks (`+` / `-`), Select all, Invert selection (`*`), Shift+click and right-drag ranges, and visual mode. Insert, Space, Ctrl+click and a right click always toggle the entry under the cursor, folder or not. `..` is never selected.
 

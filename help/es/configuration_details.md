@@ -66,6 +66,8 @@ Controla las columnas del listado, filtros y actualizaciones.
   - *Descripción:* Muestra dotfiles (Linux/macOS) y archivos ocultos del sistema operativo.
 * **Highlight files (Resaltar archivos):**
   - *Descripción:* Colorea los archivos según la extensión de su tipo de formato.
+* **Folder compare tags both panels (Comparar carpetas marca ambos paneles)** (`compare_mark_both_panels`, activado por defecto):
+  - *Descripción:* *Comparar carpetas* marca también las diferencias en el panel derecho (lo que solo existe allí y lo que difiere), como Far; desactivado, solo se marca el panel izquierdo.
 * **Select folders (Seleccionar carpetas):**
   - *Descripción:* Indica si las selecciones de muchas entradas a la vez incluyen carpetas además de archivos: máscaras (`+` / `-`), Seleccionar todo, Invertir selección (`*`), rangos con Mayús+clic y arrastre con el botón derecho, y el modo visual. Insert, Espacio, Ctrl+clic y un clic derecho siempre marcan o desmarcan la entrada bajo el cursor, sea carpeta o no. `..` nunca se selecciona.
 

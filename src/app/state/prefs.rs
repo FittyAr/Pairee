@@ -44,6 +44,8 @@ pub struct PanelPrefs {
     pub disable_panel_update_object_count: u32,
     /// Read folders through the elevated helper when access is denied.
     pub req_admin_reading: bool,
+    /// Folder compare also tags the right panel.
+    pub compare_mark_both_panels: bool,
 }
 
 impl PanelPrefs {
@@ -59,6 +61,7 @@ impl PanelPrefs {
             show_dotdot_in_root_folders: settings.show_dotdot_in_root_folders,
             disable_panel_update_object_count: settings.disable_panel_update_object_count,
             req_admin_reading: settings.req_admin_reading,
+            compare_mark_both_panels: settings.compare_mark_both_panels,
         }
     }
 }

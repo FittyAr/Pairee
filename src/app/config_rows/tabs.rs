@@ -75,6 +75,7 @@ pub fn panel() -> Vec<Row> {
         toggle!("pan_show_hidden", show_hidden),
         toggle!("pan_highlight", highlight_files),
         toggle!("pan_select_folders", select_folders),
+        toggle!("pan_compare_both", compare_mark_both_panels),
         title_key("cfg_title_sorting"),
         toggle!("pan_sort_folders_ext", sort_folder_names_by_extension),
         toggle!("pan_reverse_sort", allow_reverse_sort),

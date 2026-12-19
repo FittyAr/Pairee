@@ -68,11 +68,15 @@ pub struct FolderJump {
 pub struct DupeOptionsPrompt {
     /// Folders (or files) searched: the selection, or the current folder.
     pub roots: Vec<PathBuf>,
+    /// The panel's folder: the results are named from it.
+    pub base: PathBuf,
     /// Smallest file size searched ("1", "4 KiB", "10MB"...).
     pub min_size: TextField,
     pub algorithm: HashAlgorithm,
     /// Follow symbolic links while searching.
     pub follow_links: bool,
+    /// Leave out `.git`, `.hg` and `.svn`.
+    pub skip_vcs: bool,
     pub cursor_idx: usize,
 }
 

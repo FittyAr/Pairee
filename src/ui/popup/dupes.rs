@@ -25,7 +25,7 @@ impl DialogView for DupeOptionsPrompt {
         let inner = kit::dialog_frame(
             f,
             cx.area,
-            (64, 13),
+            (64, 14),
             t("dupes_title"),
             kit::fg(theme.popup_border),
             theme,
@@ -34,6 +34,7 @@ impl DialogView for DupeOptionsPrompt {
             .direction(Direction::Vertical)
             .constraints([
                 Constraint::Length(2),
+                Constraint::Length(1),
                 Constraint::Length(1),
                 Constraint::Length(1),
                 Constraint::Length(1),
@@ -61,9 +62,11 @@ impl DialogView for DupeOptionsPrompt {
         kit::form_option(f, rows[2], &algorithm, 1, form, styles);
         let follow = kit::checkbox_row(self.follow_links, &t("dupes_follow_links"));
         kit::form_option(f, rows[3], &follow, 2, form, styles);
+        let vcs = kit::checkbox_row(self.skip_vcs, &t("dupes_skip_vcs"));
+        kit::form_option(f, rows[4], &vcs, 3, form, styles);
         kit::form_buttons(
             f,
-            rows[5],
+            rows[6],
             &[t("dupes_start_bracket"), t("btn_cancel_bracket")],
             form,
             styles,
@@ -122,7 +125,7 @@ fn rows(dupes: &DupesState, cx: &ViewCtx<'_>) -> (Vec<(String, Style)>, Vec<Opti
                 "   {} {}  {}",
                 kit::checkbox(marked),
                 format_date(dupes.modified(file)),
-                file.to_string_lossy()
+                dupes.shown_path(file).to_string_lossy()
             );
             rows.push((text, style));
             items.push(Some(index));

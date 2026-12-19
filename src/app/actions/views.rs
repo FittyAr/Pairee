@@ -41,9 +41,11 @@ fn open_dupe_options(state: &mut AppState) -> bool {
     let defaults = DupeOptions::default();
     state.dialogs.replace(DupeOptionsPrompt {
         roots,
+        base: panel.current_path.clone(),
         min_size: TextField::new(defaults.min_size.to_string().as_str()),
         algorithm: defaults.algorithm,
         follow_links: defaults.follow_links,
+        skip_vcs: defaults.skip_vcs,
         cursor_idx: 0,
     });
     true

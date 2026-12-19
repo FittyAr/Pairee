@@ -18,10 +18,13 @@
 - **Rename:** only the name is selected, without its extension: typing replaces `report` and keeps `.pdf` (`Ctrl+A` selects it all). The label reads “New name for "report.pdf":”.
 - **Git panel:** the `[staged]`, `[staged+]` and `[remote]` labels are translated.
 - **Find file results:** paths are shown relative to the folder searched, a content search shows the first matching line and its number, and the title says what was searched (name, text or both).
+- **Find duplicates:** files are named by their path below the panel's folder, and the smallest-size field says its unit (bytes, or `4 KiB`, `10 MB`).
 
 ### Changed
 
 - **Defaults:** new installations sort names naturally (*Treat digits as numbers*: `file2` before `file10`) and send deleted items to the trash (*Delete to Recycle Bin*); Shift+Delete still deletes permanently. Existing settings files keep their values.
+- **Compare folders:** the differences are tagged in the right panel too (what exists only there, and what differs); *Folder compare tags both panels* (`compare_mark_both_panels`) turns it off.
+- **Find duplicates:** version-control folders (`.git`, `.hg`, `.svn`) are skipped by default (a checkbox in the options); a folder you selected is still searched.
 
 ### Deprecated
 

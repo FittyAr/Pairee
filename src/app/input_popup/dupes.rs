@@ -20,7 +20,8 @@ use std::str::FromStr;
 /// options form.
 const ROW_ALGORITHM: usize = 1;
 const ROW_FOLLOW_LINKS: usize = 2;
-const BUTTON_CANCEL: usize = 4;
+const ROW_SKIP_VCS: usize = 3;
+const BUTTON_CANCEL: usize = 5;
 
 fn handle_options(
     state: &mut AppState,
@@ -39,6 +40,7 @@ fn handle_options(
     match DUPE_OPTIONS_FORM.handle(&mut prompt.cursor_idx, field, &key) {
         FormKey::Toggle(ROW_ALGORITHM) => prompt.algorithm = prompt.algorithm.next(),
         FormKey::Toggle(ROW_FOLLOW_LINKS) => prompt.follow_links = !prompt.follow_links,
+        FormKey::Toggle(ROW_SKIP_VCS) => prompt.skip_vcs = !prompt.skip_vcs,
         FormKey::Activate(BUTTON_CANCEL) | FormKey::Cancel => state.dialogs.clear(),
         FormKey::Activate(_) => start(state),
         FormKey::Toggle(_) | FormKey::Handled | FormKey::Other => {}
@@ -60,11 +62,12 @@ fn start(state: &mut AppState) {
         min_size,
         algorithm: prompt.algorithm,
         follow_links: prompt.follow_links,
+        skip_vcs: prompt.skip_vcs,
         ..DupeOptions::default()
     };
-    let roots = prompt.roots.clone();
+    let (roots, base) = (prompt.roots.clone(), prompt.base.clone());
     let source = state.get_active_panel().source.clone();
-    state.dupes.start(roots, source, options);
+    state.dupes.start(roots, base, source, options);
     state.dialogs.replace(DuplicatesView);
 }
 

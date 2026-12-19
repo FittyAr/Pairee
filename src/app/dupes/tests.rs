@@ -10,6 +10,7 @@ fn search() -> (tempfile::TempDir, DupesState) {
     // No runtime in unit tests: the search runs inline.
     dupes.start(
         vec![dir.path().to_path_buf()],
+        dir.path().to_path_buf(),
         PanelSource::default(),
         DupeOptions::default(),
     );
