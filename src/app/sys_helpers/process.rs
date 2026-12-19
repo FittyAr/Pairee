@@ -153,6 +153,7 @@ pub fn get_process_list() -> Vec<ProcessEntry> {
 }
 
 /// What the task list reads from `/proc/<pid>/stat`.
+#[cfg(any(target_os = "linux", test))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProcStat {
     /// Processor time in user and kernel mode, in clock ticks.
