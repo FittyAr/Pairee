@@ -40,7 +40,8 @@ fn results_are_relative_and_show_the_matching_line() {
     h.keys("Down").text("needle").keys("Enter");
     h.wait_until("search finished", |h| results(h) == Some((1, false)));
     h.assert_screen("files containing \"needle\"");
-    h.assert_screen("sub/notes.txt  2: the needle line");
+    let sep = std::path::MAIN_SEPARATOR;
+    h.assert_screen(&format!("sub{sep}notes.txt  2: the needle line"));
     h.assert_no_screen("work/left/sub");
 }
 
@@ -94,7 +95,7 @@ fn a_result_is_viewed_or_the_results_sent_to_the_panel() {
         h.state.get_active_panel().entries.len() == 3
     });
     h.assert_screen("[search results]");
-    h.assert_screen("a/one.log");
+    h.assert_screen(&format!("a{}one.log", std::path::MAIN_SEPARATOR));
     h.assert_no_screen("c.txt");
     // Leaving the folder ends the list.
     h.keys("Home Enter");

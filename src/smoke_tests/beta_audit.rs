@@ -10,7 +10,7 @@ fn hidden_panels_keep_room_for_the_viewer() {
     h.reread().focus("note.txt");
     h.keys("@toggle_both_panels").render();
     // The command line sits at the bottom, not under the top row.
-    let (_, row) = h.locate("$");
+    let (_, row) = h.locate(if cfg!(windows) { ">" } else { "$" });
     assert!(row > 20, "command line on row {row}\n{}", h.screen_text());
     h.keys("@view");
     h.wait_until("viewer", |h| {
@@ -162,7 +162,9 @@ fn file_information_takes_the_passive_panel() {
     assert!(!h.state.dialogs.is_open());
     h.assert_screen("File Information");
     h.assert_screen(": alpha.txt");
-    h.assert_screen("Permissions");
+    if cfg!(unix) {
+        h.assert_screen("Permissions");
+    }
     h.assert_no_screen("only_right.txt");
     h.keys("Down");
     h.assert_screen(": beta.txt");
