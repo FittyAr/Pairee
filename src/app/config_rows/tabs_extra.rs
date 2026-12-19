@@ -244,11 +244,10 @@ pub fn colors() -> Vec<Row> {
             CycleFormat::ColonAngle,
             |s| s.theme.clone(),
             |s| {
-                s.theme = match s.theme.as_str() {
-                    "slate" => "classic_blue",
-                    _ => "slate",
+                let names = crate::config::theme_names();
+                if let Some(next) = crate::app::list_nav::next_after(&names, |n| *n == s.theme) {
+                    s.theme = next.clone();
                 }
-                .to_string();
             },
         ),
         action("col_groups", |_, context| {

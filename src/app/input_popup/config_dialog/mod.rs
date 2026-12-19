@@ -21,11 +21,52 @@ pub fn handle(
     let Some(PopupType::ConfigurationDialog(dlg)) = state.dialogs.top_mut() else {
         return Err(());
     };
+    let previewed = dlg.previewed_theme.clone();
+    let result = handle_dialog_key(state, key, context, &keybindings);
+    preview_theme(state, context, &previewed);
+    result
+}
+
+/// The draft's theme is drawn while the dialog is open; closing it without
+/// applying (Esc, Cancel) brings the chosen theme back.
+fn preview_theme(state: &mut AppState, context: &mut AppContext, previewed: &str) {
+    let open = state.dialogs.iter().find_map(|d| match d {
+        PopupType::ConfigurationDialog(dlg) => Some(dlg),
+        _ => None,
+    });
+    match open {
+        Some(dlg) if dlg.draft.theme != previewed => {
+            let name = dlg.draft.theme.clone();
+            context.config.preview_theme(&name);
+            if let Some(PopupType::ConfigurationDialog(dlg)) = state.dialogs.top_mut() {
+                dlg.previewed_theme = name;
+            }
+            state.mark_ui_dirty();
+        }
+        Some(_) => {}
+        None if previewed != context.config.settings.theme => {
+            let chosen = context.config.settings.theme.clone();
+            context.config.preview_theme(&chosen);
+            state.mark_ui_dirty();
+        }
+        None => {}
+    }
+}
+
+fn handle_dialog_key(
+    state: &mut AppState,
+    key: KeyEvent,
+    context: &mut AppContext,
+    keybindings: &crate::config::keybindings::KeybindingsConfig,
+) -> Result<Option<Action>, ()> {
+    let Some(PopupType::ConfigurationDialog(dlg)) = state.dialogs.top_mut() else {
+        return Err(());
+    };
     let rows = tab_rows(
         dlg.active_tab,
         &RowCtx {
             settings: &dlg.draft,
-            keybindings: &keybindings,
+            keybindings,
         },
     );
     if dlg.edit.is_some() {
@@ -61,7 +102,7 @@ pub fn handle(
                 wrap_next
             };
             let tab = step(dlg.active_tab, TAB_KEYS.len());
-            open_tab(dlg, tab, &keybindings);
+            open_tab(dlg, tab, keybindings);
         }
         KeyCode::Up => dlg.cursor_idx = next_selectable(&rows, dlg.cursor_idx, wrap_prev),
         KeyCode::Down => dlg.cursor_idx = next_selectable(&rows, dlg.cursor_idx, wrap_next),
@@ -91,7 +132,7 @@ pub fn handle(
         KeyCode::Char(c) => {
             if let Some(tab) = tab_for_hotkey(c) {
                 dlg.focus_on_tabs = false;
-                open_tab(dlg, tab, &keybindings);
+                open_tab(dlg, tab, keybindings);
             }
         }
         _ => {}

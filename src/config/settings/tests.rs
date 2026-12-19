@@ -152,3 +152,28 @@ fn the_development_folder_is_not_the_plugins_folder() {
     assert_eq!(chosen.plugins_dev_dir, before);
     assert_eq!(chosen.active_dev_plugin.as_deref(), Some("demo.pairee"));
 }
+
+/// The Git view options are flat keys of `config.toml`, and the new panel
+/// options of the December 2026 audit default on when missing.
+#[test]
+fn new_options_are_flat_keys_with_their_defaults() {
+    let mut table: toml::Table =
+        toml::from_str(&toml::to_string(&Settings::default()).unwrap()).unwrap();
+    for key in [
+        "git_log_refs",
+        "git_log_graph",
+        "git_diff_commit_header",
+        "compare_mark_both_panels",
+        "special_file_marks",
+        "info_in_passive_panel",
+        "show_last_output",
+    ] {
+        assert!(table.remove(key).is_some(), "{key} is a top-level key");
+    }
+    table.insert("git_log_graph".into(), toml::Value::Boolean(true));
+    let loaded: Settings = toml::from_str(&toml::to_string(&table).unwrap()).unwrap();
+    assert!(loaded.git_view.log_graph && loaded.git_view.log_refs);
+    assert!(loaded.git_view.commit_header);
+    assert!(loaded.compare_mark_both_panels && loaded.special_file_marks);
+    assert!(loaded.info_in_passive_panel && loaded.show_last_output);
+}

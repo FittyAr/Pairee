@@ -41,6 +41,8 @@ pub struct ConfigurationDialogState {
     pub edit: Option<TextField>,
     pub draft: Box<ConfigDraft>,
     pub focus_on_tabs: bool,
+    /// The theme drawn while the dialog is open: the draft's, as a preview.
+    pub previewed_theme: String,
 }
 
 impl ConfigurationDialogState {
@@ -57,6 +59,7 @@ impl ConfigurationDialogState {
             edit: None,
             draft: Box::new(ConfigDraft::new(config)),
             focus_on_tabs,
+            previewed_theme: config.settings.theme.clone(),
         }
     }
 }

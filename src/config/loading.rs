@@ -194,6 +194,29 @@ pub fn theme_path(theme_name: &str) -> Option<PathBuf> {
     valid_theme_name(theme_name).then(|| paths::get_themes_dir().join(format!("{theme_name}.toml")))
 }
 
+/// Built-in themes.
+pub const BUILTIN_THEMES: [&str; 2] = ["slate", "classic_blue"];
+
+/// The built-in themes, then the user's `themes/*.toml` (sorted, valid
+/// names only, without repeating a built-in one).
+pub fn theme_names() -> Vec<String> {
+    let mut names: Vec<String> = BUILTIN_THEMES.iter().map(|n| n.to_string()).collect();
+    let mut user: Vec<String> = fs::read_dir(paths::get_themes_dir())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            (path.extension()? == "toml").then_some(())?;
+            Some(path.file_stem()?.to_str()?.to_string())
+        })
+        .filter(|name| valid_theme_name(name) && !names.contains(name))
+        .collect();
+    user.sort();
+    names.extend(user);
+    names
+}
+
 /// Reads `themes/<name>.toml`, falling back to the built-in theme of that
 /// name; an invalid file yields the built-in theme and its parse error.
 pub(super) fn load_theme(theme_name: &str) -> Result<Loaded<Theme>> {

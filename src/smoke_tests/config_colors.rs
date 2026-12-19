@@ -78,3 +78,28 @@ fn left_and_right_change_a_selector_and_keep_the_focus_on_the_rows() {
     h.keys("Up Left");
     assert!(dialog(&h).focus_on_tabs);
 }
+
+/// Cycling the theme previews it at once; Esc brings the chosen one back
+/// and F9 keeps the previewed one.
+#[test]
+fn the_theme_is_previewed_while_choosing_it() {
+    use crate::config::theme::Theme;
+    let mut h = Harness::new();
+    assert_eq!(h.ctx.config.settings.theme, "slate");
+    let colors_tab = 6;
+    let open = |h: &mut Harness| {
+        let config = ConfigurationDialogState::new(&h.ctx.config, colors_tab, 1, false);
+        h.state.dialogs.replace(config);
+    };
+    open(&mut h);
+    h.keys("Right");
+    assert_eq!(h.ctx.config.theme, Theme::classic_blue(), "previewed");
+    assert_eq!(h.ctx.config.settings.theme, "slate", "not chosen yet");
+    h.keys("Esc");
+    assert_eq!(h.ctx.config.theme, Theme::default(), "back to slate");
+
+    open(&mut h);
+    h.keys("Right F9");
+    assert_eq!(h.ctx.config.settings.theme, "classic_blue");
+    assert_eq!(h.ctx.config.theme, Theme::classic_blue());
+}
