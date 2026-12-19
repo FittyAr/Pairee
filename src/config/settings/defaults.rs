@@ -101,6 +101,7 @@ impl Default for Settings {
             ssh_timeout_secs: default_ssh_timeout_secs(),
             compare_mtime_tolerance_secs: crate::fs::compare::DEFAULT_MTIME_TOLERANCE_SECS,
             compare_mark_both_panels: true,
+            special_file_marks: true,
             plugins_enabled: true,
             image_preview_enabled: true,
             git_author_name: String::new(),

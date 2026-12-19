@@ -60,9 +60,10 @@ impl ListCtx<'_> {
     /// Name cell text, truncated to `width` columns when given.
     pub fn name(&self, entry: &FileEntry, width: Option<usize>) -> String {
         let git = self.git_status(entry);
+        let special = self.context.config.settings.special_file_marks;
         match width {
-            Some(width) => entry_display_name_truncated(entry, width, git),
-            None => entry_display_name(entry, git),
+            Some(width) => entry_display_name_truncated(entry, width, git, special),
+            None => entry_display_name(entry, git, special),
         }
     }
 

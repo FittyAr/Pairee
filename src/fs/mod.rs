@@ -22,6 +22,7 @@ pub mod progress;
 pub mod remote;
 pub mod remove;
 pub mod search;
+pub mod special;
 pub mod ssh;
 pub mod stamp;
 pub mod sync;

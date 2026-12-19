@@ -28,4 +28,6 @@ pub struct FileEntry {
     /// `descript.ion` description: filled in only when the listing sorts
     /// by description.
     pub description: Option<String>,
+    /// A named pipe, socket or device (local panels).
+    pub special: Option<crate::fs::special::SpecialKind>,
 }

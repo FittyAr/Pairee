@@ -66,6 +66,8 @@ Controla las columnas del listado, filtros y actualizaciones.
   - *Descripción:* Muestra dotfiles (Linux/macOS) y archivos ocultos del sistema operativo.
 * **Highlight files (Resaltar archivos):**
   - *Descripción:* Colorea los archivos según la extensión de su tipo de formato.
+* **Mark pipes, sockets and devices (Marcar tuberías, sockets y dispositivos)** (`special_file_marks`, activado por defecto):
+  - *Descripción:* Muestra `|` antes de una tubería con nombre (FIFO), `=` antes de un socket y `#` antes de un dispositivo en los paneles locales, como `ls -F`; desactivado, se ven como archivos comunes.
 * **Folder compare tags both panels (Comparar carpetas marca ambos paneles)** (`compare_mark_both_panels`, activado por defecto):
   - *Descripción:* *Comparar carpetas* marca también las diferencias en el panel derecho (lo que solo existe allí y lo que difiere), como Far; desactivado, solo se marca el panel izquierdo.
 * **Select folders (Seleccionar carpetas):**

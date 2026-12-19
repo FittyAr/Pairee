@@ -10,6 +10,7 @@
 - **Messages:** successes (a commit, a checkout, a saved setup, a copied path, reloaded syntax definitions, an installed plugin) are short messages in the bottom-right corner that go away by themselves instead of a box to close. Plugins get them with `level = "success"` or an `"info"` `timeout`, which is now honoured.
 - **Copy conflicts:** the dialog says when both files are identical (same size and date, or the same hash when verifying) and offers `i` *Skip identical*, which skips that file and every later identical one while still asking about the others.
 - **Find file:** the folder searched can be typed in the dialog (`~` and relative paths work); `F3`/`F4` view or edit a result and return to the list; `P` sends every result to the active panel, named by its path below the folder searched.
+- **Panels:** named pipes (`|`), sockets (`=`) and devices (`#`) are marked before their names on local panels, as `ls -F` does (*Mark pipes, sockets and devices*, `special_file_marks`).
 
 ### Improved
 

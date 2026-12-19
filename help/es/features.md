@@ -24,7 +24,7 @@ Puede configurar cada panel de forma independiente para mostrar archivos usando 
 * **FileLinks:** Muestra los archivos junto con el número de enlaces duros.
 * **AltFull:** Las mismas columnas que Full.
 
-En todas las vistas una marca antes del nombre dice qué es cada entrada: `/` una carpeta, `~` un enlace simbólico a una carpeta, `@` un enlace simbólico a un archivo y `!` un enlace roto (su destino no existe; paneles locales y SFTP), que además se muestra en el color de error. `Intro` o `F3` sobre un enlace roto lo dicen en un cuadro de error en lugar de abrir el visor. Con *Resaltado de archivos* activo, los archivos comprimidos (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.tar.xz`, `.tbz2`, `.zst`...) tienen todos el mismo color.
+En todas las vistas una marca antes del nombre dice qué es cada entrada: `/` una carpeta, `~` un enlace simbólico a una carpeta, `@` un enlace simbólico a un archivo y `!` un enlace roto (su destino no existe; paneles locales y SFTP), que además se muestra en el color de error. En los paneles locales `|` marca una tubería con nombre (FIFO), `=` un socket y `#` un dispositivo, como `ls -F` (*Marcar tuberías, sockets y dispositivos* en **Configuración → Panel**). `Intro` o `F3` sobre un enlace roto lo dicen en un cuadro de error en lugar de abrir el visor. Con *Resaltado de archivos* activo, los archivos comprimidos (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.tar.xz`, `.tbz2`, `.zst`...) tienen todos el mismo color.
 
 ### 1.2 Visibilidad e Intercambio de Paneles
 * **Alternar Panel Izquierdo/Derecho:** Muestra u oculta de manera individual el panel izquierdo o derecho para centrarse en una sola ruta de directorio.

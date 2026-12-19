@@ -150,24 +150,34 @@ pub(crate) fn visible_slice(panel: &PanelState, start: usize, end: usize) -> &[F
 }
 
 /// The mark before a name, as Midnight Commander shows it: `/` a folder,
-/// `~` a link to a folder, `@` a link to a file, `!` a broken link.
-pub(crate) fn entry_kind_mark(entry: &FileEntry) -> &'static str {
+/// `~` a link to a folder, `@` a link to a file, `!` a broken link; with
+/// `special`, `|` a named pipe, `=` a socket and `#` a device (as
+/// `ls -F`).
+pub(crate) fn entry_kind_mark(entry: &FileEntry, special: bool) -> &'static str {
     match (entry.is_symlink, entry.broken_link, entry.is_dir) {
         _ if entry.name == ".." => "",
         (true, true, _) => "!",
         (true, false, true) => "~",
         (true, false, false) => "@",
         (false, _, true) => "/",
-        (false, _, false) => "",
+        (false, _, false) => entry
+            .special
+            .filter(|_| special)
+            .map_or("", crate::fs::special::SpecialKind::mark),
     }
 }
 
-pub(crate) fn entry_display_name(entry: &FileEntry, git_status: Option<&str>) -> String {
+/// Git status, kind mark (see [`entry_kind_mark`]) and name.
+pub(crate) fn entry_display_name(
+    entry: &FileEntry,
+    git_status: Option<&str>,
+    special: bool,
+) -> String {
     let prefix = match git_status {
         Some(st) => format!("[{}] ", st),
         None => String::new(),
     };
-    format!("{prefix}{}{}", entry_kind_mark(entry), entry.name)
+    format!("{prefix}{}{}", entry_kind_mark(entry, special), entry.name)
 }
 
 /// Display name truncated to `max_width` terminal columns (Unicode-aware).
@@ -175,8 +185,9 @@ pub(crate) fn entry_display_name_truncated(
     entry: &FileEntry,
     max_width: usize,
     git_status: Option<&str>,
+    special: bool,
 ) -> String {
-    truncate_to_width(&entry_display_name(entry, git_status), max_width)
+    truncate_to_width(&entry_display_name(entry, git_status, special), max_width)
 }
 
 /// A size in binary units (KiB, MiB, GiB...), the units Pairee shows
@@ -362,18 +373,18 @@ mod tests {
     #[test]
     fn test_entry_display_name_git_status() {
         assert_eq!(
-            entry_display_name(&entry("file.txt", false), None),
+            entry_display_name(&entry("file.txt", false), None, true),
             "file.txt"
         );
         assert_eq!(
-            entry_display_name(&entry("file.txt", false), Some("M")),
+            entry_display_name(&entry("file.txt", false), Some("M"), true),
             "[M] file.txt"
         );
         assert_eq!(
-            entry_display_name(&entry("sub", true), Some("?")),
+            entry_display_name(&entry("sub", true), Some("?"), true),
             "[?] /sub"
         );
-        assert_eq!(entry_display_name(&entry("..", true), None), "..");
+        assert_eq!(entry_display_name(&entry("..", true), None, true), "..");
     }
 
     /// Links are told apart as in Midnight Commander: `~` to a folder, `@`
@@ -385,10 +396,20 @@ mod tests {
             broken_link,
             ..entry("l", is_dir)
         };
-        assert_eq!(entry_display_name(&link(true, false), None), "~l");
-        assert_eq!(entry_display_name(&link(false, false), None), "@l");
-        assert_eq!(entry_display_name(&link(false, true), None), "!l");
-        assert_eq!(entry_display_name(&link(false, false), Some("M")), "[M] @l");
+        assert_eq!(entry_display_name(&link(true, false), None, true), "~l");
+        assert_eq!(entry_display_name(&link(false, false), None, true), "@l");
+        assert_eq!(entry_display_name(&link(false, true), None, true), "!l");
+        assert_eq!(
+            entry_display_name(&link(false, false), Some("M"), true),
+            "[M] @l"
+        );
+        let fifo = FileEntry {
+            name: "p".into(),
+            special: Some(crate::fs::special::SpecialKind::Fifo),
+            ..Default::default()
+        };
+        assert_eq!(entry_display_name(&fifo, None, true), "|p");
+        assert_eq!(entry_display_name(&fifo, None, false), "p");
     }
 
     #[test]

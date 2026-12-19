@@ -261,6 +261,10 @@ pub struct Settings {
     /// exists only there, and what differs), not only in the left one.
     #[serde(default = "default_true")]
     pub compare_mark_both_panels: bool,
+    /// Mark named pipes (`|`), sockets (`=`) and devices (`#`) before
+    /// their names, as `ls -F` does.
+    #[serde(default = "default_true")]
+    pub special_file_marks: bool,
     /// Load and run Lua plugins
     #[serde(default = "default_true")]
     pub plugins_enabled: bool,

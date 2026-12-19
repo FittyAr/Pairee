@@ -32,6 +32,8 @@ pub struct VfsEntry {
     pub hard_link: Option<(u64, u64)>,
     /// Its metadata could not be read: kind and size are unknown.
     pub unreadable: bool,
+    /// A named pipe, socket or device (adapters that can tell).
+    pub special: Option<crate::fs::special::SpecialKind>,
 }
 
 impl VfsEntry {
@@ -68,6 +70,7 @@ impl VfsEntry {
             modified: self.modified,
             created: self.created,
             accessed: self.accessed,
+            special: self.special,
             ..Default::default()
         }
     }

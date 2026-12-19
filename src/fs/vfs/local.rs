@@ -40,6 +40,11 @@ fn local_entry(name: String, path: std::path::PathBuf, link: Option<fs::Metadata
     let link_size = link.as_ref().filter(|_| is_symlink).map(fs::Metadata::len);
     let hard_link = link.as_ref().filter(|m| m.is_file()).and_then(hard_link_id);
     let unreadable = link.is_none();
+    // A link is marked as a link, whatever it points to.
+    let special = link
+        .as_ref()
+        .filter(|_| !is_symlink)
+        .and_then(crate::fs::special::SpecialKind::of);
     let target = is_symlink.then(|| fs::metadata(&path).ok());
     let broken_link = matches!(target, Some(None));
     let meta = match target {
@@ -61,6 +66,7 @@ fn local_entry(name: String, path: std::path::PathBuf, link: Option<fs::Metadata
         link_size,
         hard_link,
         unreadable,
+        special,
     }
 }
 

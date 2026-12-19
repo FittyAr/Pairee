@@ -24,7 +24,7 @@ You can configure each panel independently to display files using different deta
 * **FileLinks:** Lists files with hardlink count columns.
 * **AltFull:** The same columns as Full.
 
-In every view a mark before the name tells what an entry is: `/` a folder, `~` a symbolic link to a folder, `@` a symbolic link to a file and `!` a broken link (its target is missing; local and SFTP panels), which is also shown in the error color. `Enter` or `F3` on a broken link says so in an error box instead of opening the viewer. With *Files highlighting* on, archives (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.tar.xz`, `.tbz2`, `.zst`...) are colored alike.
+In every view a mark before the name tells what an entry is: `/` a folder, `~` a symbolic link to a folder, `@` a symbolic link to a file and `!` a broken link (its target is missing; local and SFTP panels), which is also shown in the error color. On local panels `|` marks a named pipe (FIFO), `=` a socket and `#` a device, as `ls -F` does (*Mark pipes, sockets and devices* in **Settings → Panel**). `Enter` or `F3` on a broken link says so in an error box instead of opening the viewer. With *Files highlighting* on, archives (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.tar.xz`, `.tbz2`, `.zst`...) are colored alike.
 
 ### 1.2 Panel Visibility & Swapping
 * **Toggle Left/Right Panel:** Individually show or hide the left or right panels to focus on a single directory path.
