@@ -8,6 +8,7 @@
 //! ([`external_7z`]), which also reads the 7z archives the native reader
 //! cannot decode ([`fallback`]).
 
+pub mod create;
 pub mod edit;
 pub mod external_7z;
 pub mod extract;
@@ -33,6 +34,7 @@ pub mod zip_write;
 pub use edit::{ArchiveEdit, EntrySource};
 pub use format::ArchiveReader;
 pub use vfs::ArchiveVfs;
+#[cfg(test)]
 pub use zip_ops::compress_zip;
 
 use anyhow::{Result, anyhow};
@@ -55,6 +57,9 @@ static TAR_BZ2: tar_ops::TarReader = tar_ops::TarReader {
 };
 static TAR_XZ: tar_ops::TarReader = tar_ops::TarReader {
     compression: tar_ops::TarCompression::Xz,
+};
+static TAR_ZST: tar_ops::TarReader = tar_ops::TarReader {
+    compression: tar_ops::TarCompression::Zstd,
 };
 static SEVEN_Z_NATIVE: sevenz_ops::SevenZReader = sevenz_ops::SevenZReader;
 static EXTERNAL: external_7z::External7zReader = external_7z::External7zReader;
@@ -87,8 +92,6 @@ const EXTERNAL_FORMATS: &[(&str, &str)] = &[
     ("cramfs", "CramFS"),
     ("chm", "CHM"),
     ("udf", "UDF"),
-    ("zst", "Zstandard"),
-    ("tzst", "Zstandard"),
     ("lzma", "LZMA"),
     // The first part of a split archive (`backup.7z.001`).
     ("001", "Split"),
@@ -100,6 +103,7 @@ pub enum ArchiveFormat {
     TarGz,
     TarBz2,
     TarXz,
+    TarZst,
     SevenZ,
     /// Read through an external 7-Zip; the preview label.
     External(&'static str),
@@ -115,6 +119,7 @@ impl ArchiveFormat {
             Self::TarGz => Some(&TAR_GZ),
             Self::TarBz2 => Some(&TAR_BZ2),
             Self::TarXz => Some(&TAR_XZ),
+            Self::TarZst => Some(&TAR_ZST),
             Self::SevenZ => Some(&SEVEN_Z),
             Self::External(_) => Some(&EXTERNAL),
             Self::Unsupported => None,
@@ -129,6 +134,7 @@ impl ArchiveFormat {
             Self::TarGz => Some("TarGz"),
             Self::TarBz2 => Some("TarBz2"),
             Self::TarXz => Some("TarXz"),
+            Self::TarZst => Some("TarZst"),
             Self::SevenZ => Some("7Z"),
             Self::External(label) => Some(label),
             Self::Unsupported => None,
@@ -147,6 +153,7 @@ pub fn detect_format(path: &Path) -> ArchiveFormat {
         "gz" | "tgz" => ArchiveFormat::TarGz,
         "bz2" | "tbz2" | "tbz" => ArchiveFormat::TarBz2,
         "xz" | "txz" => ArchiveFormat::TarXz,
+        "zst" | "tzst" => ArchiveFormat::TarZst,
         "7z" => ArchiveFormat::SevenZ,
         other => EXTERNAL_FORMATS
             .iter()
@@ -169,6 +176,7 @@ pub fn browsable_reader(path: &Path) -> Option<&'static dyn ArchiveReader> {
         ArchiveFormat::TarGz => compressed_tar(&[".tar.gz", ".tgz"]),
         ArchiveFormat::TarBz2 => compressed_tar(&[".tar.bz2", ".tbz2", ".tbz"]),
         ArchiveFormat::TarXz => compressed_tar(&[".tar.xz", ".txz"]),
+        ArchiveFormat::TarZst => compressed_tar(&[".tar.zst", ".tzst"]),
         _ => true,
     };
     if !is_tar {

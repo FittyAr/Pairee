@@ -15,6 +15,8 @@
 - **Git log:** branches and tags are named next to their commits (`git_log_refs`), an optional commit graph column (`git_log_graph`), and `d` shows the commit's author, date and whole message before its diff, as `git show` (`git_diff_commit_header`).
 - **Settings → Colors:** the theme is previewed on the whole screen while you go through the themes (`Esc` goes back to the one you had), and your own `themes/*.toml` are listed after the built-in ones.
 - **Settings → Colors → Terminal colors** (`color_depth`): detected by default; on a terminal without 24-bit color the exact theme colors become the nearest of its 256 or 16 colors.
+- Compress (Shift+F1) now chooses the format (zip, tar.gz, tar.zst or 7z), the level (fast, normal, maximum) and, for zip and 7z, an optional AES-256 password.
+- tar.zst / .tzst archives are read natively: they open as folders and can be changed like the other tar formats.
 
 ### Improved
 

@@ -8,6 +8,7 @@ mod attributes_dialog;
 mod beta_audit;
 mod bookmarks;
 mod command_line;
+mod compress_dialog;
 mod config_colors;
 mod drive_list;
 mod editor;

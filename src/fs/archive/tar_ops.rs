@@ -1,5 +1,6 @@
-//! Tar, tar.gz, tar.bz2 and tar.xz formats: reading entries (Strategy for
-//! [`ArchiveReader`]). The decoders are pure Rust.
+//! Tar, tar.gz, tar.bz2, tar.xz and tar.zst formats: reading entries
+//! (Strategy for [`ArchiveReader`]). The decoders are pure Rust, but for
+//! Zstandard's.
 
 use anyhow::Result;
 use flate2::read::GzDecoder;
@@ -17,6 +18,7 @@ pub enum TarCompression {
     Gzip,
     Bzip2,
     Xz,
+    Zstd,
 }
 
 /// A tar archive, compressed as `compression` says.
@@ -32,6 +34,7 @@ impl TarReader {
             TarCompression::Gzip => Box::new(GzDecoder::new(file)),
             TarCompression::Bzip2 => Box::new(bzip2::bufread::MultiBzDecoder::new(file)),
             TarCompression::Xz => Box::new(lzma_rust2::XzReader::new(file, true)),
+            TarCompression::Zstd => Box::new(zstd::stream::read::Decoder::with_buffer(file)?),
         };
         Ok(Archive::new(stream))
     }

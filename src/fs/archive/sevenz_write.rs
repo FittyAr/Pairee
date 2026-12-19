@@ -96,7 +96,7 @@ fn attributes(meta: &fs::Metadata) -> u32 {
     attributes
 }
 
-fn add_entry<W: io::Write + Seek>(
+pub(super) fn add_entry<W: io::Write + Seek>(
     out: &mut ArchiveWriter<W>,
     rel: &Path,
     source: &EntrySource,

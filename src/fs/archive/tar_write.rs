@@ -1,4 +1,4 @@
-//! Tar rewriting for [`super::edit`] (plain, gzip, bzip2 and xz): the old
+//! Tar rewriting for [`super::edit`] (plain, gzip, bzip2, xz and zstd): the old
 //! archive is streamed through its decoder, kept entries are written again
 //! with their headers (permissions, owner, times, link targets) and the
 //! result is compressed as the original was. Added files keep their
@@ -21,21 +21,32 @@ const DIR_MODE: u32 = 0o755;
 /// xz preset of rewritten archives (the `xz` command's default).
 const XZ_PRESET: u32 = 6;
 
-/// The compressor of a rewritten archive.
-enum Encoder<W: Write> {
+/// The compressor of a tar stream.
+pub(super) enum Encoder<W: Write> {
     Plain(W),
     Gzip(flate2::write::GzEncoder<W>),
     Bzip2(bzip2::write::BzEncoder<W>),
     Xz(Box<lzma_rust2::XzWriter<W>>),
+    Zstd(zstd::stream::write::Encoder<'static, W>),
 }
 
 impl<W: Write> Encoder<W> {
+    /// The compressor at its usual level (for rewritten archives).
     fn new(compression: TarCompression, out: W) -> io::Result<Self> {
+        Self::with_level(compression, out, None)
+    }
+
+    /// The compressor at `level` (gzip 1–9, zstd 1–19; `None`: the usual).
+    pub(super) fn with_level(
+        compression: TarCompression,
+        out: W,
+        level: Option<u32>,
+    ) -> io::Result<Self> {
         Ok(match compression {
             TarCompression::None => Self::Plain(out),
             TarCompression::Gzip => Self::Gzip(flate2::write::GzEncoder::new(
                 out,
-                flate2::Compression::default(),
+                level.map_or_else(flate2::Compression::default, flate2::Compression::new),
             )),
             TarCompression::Bzip2 => Self::Bzip2(bzip2::write::BzEncoder::new(
                 out,
@@ -45,16 +56,21 @@ impl<W: Write> Encoder<W> {
                 let options = lzma_rust2::XzOptions::with_preset(XZ_PRESET);
                 Self::Xz(Box::new(lzma_rust2::XzWriter::new(out, options)?))
             }
+            TarCompression::Zstd => {
+                let level = level.map_or(zstd::DEFAULT_COMPRESSION_LEVEL, |l| l as i32);
+                Self::Zstd(zstd::stream::write::Encoder::new(out, level)?)
+            }
         })
     }
 
     /// Writes the end of the compressed stream; returns the output.
-    fn finish(self) -> io::Result<W> {
+    pub(super) fn finish(self) -> io::Result<W> {
         match self {
             Self::Plain(out) => Ok(out),
             Self::Gzip(e) => e.finish(),
             Self::Bzip2(e) => e.finish(),
             Self::Xz(e) => e.finish(),
+            Self::Zstd(e) => e.finish(),
         }
     }
 }
@@ -66,6 +82,7 @@ impl<W: Write> Write for Encoder<W> {
             Self::Gzip(w) => w.write(buf),
             Self::Bzip2(w) => w.write(buf),
             Self::Xz(w) => w.write(buf),
+            Self::Zstd(w) => w.write(buf),
         }
     }
 
@@ -75,6 +92,7 @@ impl<W: Write> Write for Encoder<W> {
             Self::Gzip(w) => w.flush(),
             Self::Bzip2(w) => w.flush(),
             Self::Xz(w) => w.flush(),
+            Self::Zstd(w) => w.flush(),
         }
     }
 }
@@ -144,7 +162,11 @@ fn new_header(kind: EntryType, mode: u32, size: u64) -> Header {
     header
 }
 
-fn add_entry<W: Write>(out: &mut Builder<W>, rel: &Path, source: &EntrySource) -> Result<()> {
+pub(super) fn add_entry<W: Write>(
+    out: &mut Builder<W>,
+    rel: &Path,
+    source: &EntrySource,
+) -> Result<()> {
     let name = entry_name(rel, false);
     match source {
         EntrySource::Dir => {

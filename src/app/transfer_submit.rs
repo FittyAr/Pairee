@@ -52,6 +52,23 @@ pub fn submit_simple(
     submit_job(state, job);
 }
 
+/// Enqueues packing `sources` into the new archive `destination`.
+pub fn submit_compress(
+    state: &mut AppState,
+    sources: Vec<PathBuf>,
+    destination: PathBuf,
+    options: crate::fs::archive::create::CompressOptions,
+) {
+    let job = TransferJob::new(
+        TransferOperation::Compress,
+        sources,
+        destination,
+        TransferOptions::default(),
+    )
+    .with_compress(options);
+    submit_job(state, job);
+}
+
 /// Enqueue ApplyCommand (`%f` = each source path) on the Transfer Engine UI.
 ///
 /// Opens a Terminal screen so captured stdout/stderr (including SGR) is visible.

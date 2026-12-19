@@ -1,19 +1,15 @@
-//! Zip format: reading entries (Strategy for [`ArchiveReader`]) and
-//! compressing files and folders into a new archive.
+//! Zip format: reading entries (Strategy for [`ArchiveReader`]); new
+//! archives are written by [`super::create`].
 
 use anyhow::Result;
 use std::fs;
-use std::io::{self, Read};
-use std::path::{Path, PathBuf};
+use std::io::Read;
+use std::path::Path;
 use std::time::SystemTime;
 use zip::ZipArchive;
 
 use super::edit::{ArchiveEdit, OnAdded};
 use super::format::{ArchiveReader, EntryKind, EntryMeta, Visit, Visitor, unix_time};
-use super::zip_write::{file_options, options_from};
-use crate::fs::progress::ArchiveReport;
-use crate::fs::vfs::LocalVfs;
-use crate::fs::walk::{WalkOptions, Walker};
 
 pub struct ZipReader;
 
@@ -102,98 +98,20 @@ impl ArchiveReader for ZipReader {
     }
 }
 
-/// Packs `sources` (files, and folders with everything below them; links
-/// are stored as what they point to, links to folders as empty folders)
-/// into the new archive `dest_archive`. An unreadable file or folder fails
-/// the compression instead of leaving it out. An existing `dest_archive` is
-/// never replaced, and the archive is written to a temporary file that only
-/// takes its name once complete: a failure or a cancellation leaves nothing.
+/// Packs `sources` into the new zip `dest_archive` at the usual level, as
+/// [`super::create::create_archive`] does (tests).
+#[cfg(test)]
 pub fn compress_zip(
-    sources: Vec<PathBuf>,
+    sources: Vec<std::path::PathBuf>,
     dest_archive: &Path,
-    report: &mut ArchiveReport,
+    report: &mut crate::fs::progress::ArchiveReport,
 ) -> Result<()> {
-    if fs::symlink_metadata(dest_archive).is_ok() {
-        anyhow::bail!(crate::config::localization::t_fill(
-            "archive_destination_exists",
-            &[&dest_archive.display().to_string()]
-        ));
-    }
-    crate::fs::transfer::part::write_atomically(
+    super::create::create_archive(
+        &sources,
         dest_archive,
-        |part| write_zip(&sources, (part, dest_archive), report).map_err(io::Error::other),
-        |from, to| fs::rename(from, to),
-        crate::fs::transfer::part::discard,
+        &super::create::CompressOptions::default(),
+        report,
     )
-    .map_err(Into::into)
-}
-
-/// Writes the zip of `sources` to `out` (see [`compress_zip`]), the
-/// temporary file of `archive`; the file `out` itself is never packed.
-fn write_zip(
-    sources: &[PathBuf],
-    (out, archive): (&Path, &Path),
-    report: &mut ArchiveReport,
-) -> Result<()> {
-    let mut zip = zip::ZipWriter::new(fs::File::create(out)?);
-    let total_files = sources.len();
-    let mut added = 0usize;
-    let mut add_file = |zip: &mut zip::ZipWriter<fs::File>,
-                        report: &mut ArchiveReport,
-                        path: &Path,
-                        name: String|
-     -> Result<()> {
-        report.entry(path, archive.join(&name), added, total_files);
-        let mut file = fs::File::open(path)?;
-        zip.start_file(name, options_from(&file.metadata()?))?;
-        io::copy(&mut file, zip)?;
-        added += 1;
-        Ok(())
-    };
-    let cancel = report.cancel_flag();
-    let cancelled = || cancel.load(std::sync::atomic::Ordering::Relaxed);
-    for src in sources {
-        report.ensure_running()?;
-        let top = src.file_name().unwrap_or_default().to_os_string();
-        if !src.is_dir() {
-            add_file(&mut zip, report, src, top.to_string_lossy().into_owned())?;
-            continue;
-        }
-        zip.add_directory(zip_entry_name(&top, Path::new("")), dir_options(src))?;
-        for item in Walker::new(&LocalVfs, src, WalkOptions::default()).with_cancel(&cancelled) {
-            let item = item?;
-            if item.path() == out {
-                // The archive being written lies inside a packed folder.
-                continue;
-            }
-            let rel = item.path().strip_prefix(src).unwrap_or(item.path());
-            let name = zip_entry_name(&top, rel);
-            if item.entry.is_dir {
-                zip.add_directory(name, dir_options(item.path()))?;
-            } else {
-                add_file(&mut zip, report, item.path(), name)?;
-            }
-        }
-    }
-    zip.finish()?;
-    report.ensure_running()?;
-    Ok(())
-}
-
-/// The options of the folder entry for the local folder `dir`: its time
-/// and permissions when they can be read.
-fn dir_options(dir: &Path) -> zip::write::SimpleFileOptions {
-    fs::metadata(dir).map_or_else(|_| file_options(0), |meta| options_from(&meta))
-}
-
-/// Zip entry name for `rel` (relative to a compressed folder) below that
-/// folder's name `top`. Zip paths always use `/`, whatever the host OS.
-fn zip_entry_name(top: &std::ffi::OsStr, rel: &Path) -> String {
-    std::iter::once(top)
-        .chain(rel.components().map(|c| c.as_os_str()))
-        .map(|part| part.to_string_lossy())
-        .collect::<Vec<_>>()
-        .join("/")
 }
 
 #[cfg(test)]
@@ -201,6 +119,7 @@ mod tests {
     use super::*;
     use crate::fs::archive::extract_archive;
     use crate::fs::archive::test_fixtures::write_zip;
+    use crate::fs::progress::ArchiveReport;
 
     #[test]
     fn extract_does_not_overwrite_existing_files() {

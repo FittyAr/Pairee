@@ -59,6 +59,10 @@ pub fn write_tar_xz(path: &Path, entries: &[(&str, &[u8])]) {
     fs::write(path, xz.finish().unwrap()).unwrap();
 }
 
+pub fn write_tar_zst(path: &Path, entries: &[(&str, &[u8])]) {
+    fs::write(path, zstd::encode_all(&tar_bytes(entries)[..], 1).unwrap()).unwrap();
+}
+
 pub fn write_7z(path: &Path, entries: &[(&str, &[u8])]) {
     let src = tempfile::tempdir().unwrap();
     write_tree(src.path(), entries);

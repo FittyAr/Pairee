@@ -10,20 +10,22 @@ mod restore;
 mod wipe;
 
 use super::super::job::{TransferOperation, TransferResults};
+use crate::fs::archive::create::CompressOptions;
 use crate::fs::transfer::control::JobControl;
 use anyhow::anyhow;
 use std::path::PathBuf;
 
 pub async fn run_ops_job(
     operation: TransferOperation,
-    sources: Vec<PathBuf>,
-    destination: PathBuf,
-    shell_template: Option<String>,
+    (sources, destination): (Vec<PathBuf>, PathBuf),
+    (shell_template, compress): (Option<String>, CompressOptions),
     control: JobControl,
 ) -> Result<TransferResults, anyhow::Error> {
     match operation {
         TransferOperation::Wipe => blocking(move || wipe::run_wipe(sources, control)).await,
-        TransferOperation::Compress => archive::run_compress(sources, destination, control).await,
+        TransferOperation::Compress => {
+            archive::run_compress(sources, destination, compress, control).await
+        }
         TransferOperation::ApplyCommand => {
             let template = shell_template
                 .filter(|s| !s.trim().is_empty())

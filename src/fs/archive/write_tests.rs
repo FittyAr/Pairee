@@ -1,9 +1,10 @@
 //! In-place editing of every writable format (FEAT-10): one generic check
-//! per behaviour, run for zip, tar, tar.gz, tar.bz2, tar.xz and 7z.
+//! per behaviour, run for zip, tar, tar.gz, tar.bz2, tar.xz, tar.zst and 7z.
 
 use super::edit::{ArchiveEdit, EntrySource, PrivateTempFile};
 use super::test_fixtures::{
-    SAMPLE_TREE, write_7z, write_tar, write_tar_bz2, write_tar_gz, write_tar_xz, write_zip,
+    SAMPLE_TREE, write_7z, write_tar, write_tar_bz2, write_tar_gz, write_tar_xz, write_tar_zst,
+    write_zip,
 };
 use super::{ArchiveVfs, browsable_reader};
 use crate::fs::vfs::Vfs;
@@ -18,6 +19,7 @@ const FORMATS: &[(&str, Writer)] = &[
     ("a.tar.gz", write_tar_gz),
     ("a.tar.bz2", write_tar_bz2),
     ("a.tar.xz", write_tar_xz),
+    ("a.tar.zst", write_tar_zst),
     ("a.7z", write_7z),
 ];
 

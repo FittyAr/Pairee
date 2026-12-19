@@ -40,9 +40,8 @@ pub async fn run_job(
         let _ = event_tx.send(TransferEvent::ScanStarted { job_id: job.id });
         return ops_jobs::run_ops_job(
             job.operation,
-            job.sources,
-            job.destination,
-            job.shell_template,
+            (job.sources, job.destination),
+            (job.shell_template, job.compress),
             control,
         )
         .await;

@@ -1,7 +1,6 @@
 use crate::app::context::AppContext;
 use crate::app::state::AppState;
 use crate::app::state::popup::CompressPrompt;
-use crate::app::text_input::TextField;
 
 pub fn handle(state: &mut AppState, _context: &mut AppContext) -> bool {
     let targets = state.get_active_panel().get_targeted_paths();
@@ -15,11 +14,9 @@ pub fn handle(state: &mut AppState, _context: &mut AppContext) -> bool {
         } else {
             state.get_active_panel().current_path.clone()
         };
-        state.dialogs.replace(CompressPrompt {
-            input: TextField::prefilled(default_name),
-            targets,
-            dest_dir,
-        });
+        state
+            .dialogs
+            .replace(CompressPrompt::new(default_name, targets, dest_dir));
     }
     true
 }

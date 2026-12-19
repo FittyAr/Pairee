@@ -47,6 +47,8 @@ pub struct TransferJob {
     pub remote: Option<RemoteEndpoints>,
     /// Shell command template for [`TransferOperation::ApplyCommand`] (`%f` = path).
     pub shell_template: Option<String>,
+    /// Format, level and password of a [`TransferOperation::Compress`].
+    pub compress: crate::fs::archive::create::CompressOptions,
     /// Copy/Move of explicit `(source file, destination file)` pairs instead
     /// of `sources` into `destination` (used to undo/redo operations).
     pub pairs: Option<Vec<(PathBuf, PathBuf)>>,
@@ -82,6 +84,7 @@ impl TransferJob {
             live: Arc::default(),
             remote: None,
             shell_template: None,
+            compress: Default::default(),
             pairs: None,
             prune_dirs: Vec::new(),
             restore_after: Vec::new(),
@@ -199,6 +202,12 @@ impl TransferJob {
     /// Attach shell template for ApplyCommand (`%f` expands to each source path).
     pub fn with_shell_template(mut self, template: impl Into<String>) -> Self {
         self.shell_template = Some(template.into());
+        self
+    }
+
+    /// Sets how a compress job writes its archive.
+    pub fn with_compress(mut self, options: crate::fs::archive::create::CompressOptions) -> Self {
+        self.compress = options;
         self
     }
 

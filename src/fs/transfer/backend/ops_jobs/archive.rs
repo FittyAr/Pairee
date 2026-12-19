@@ -12,12 +12,15 @@ use std::path::PathBuf;
 pub async fn run_compress(
     sources: Vec<PathBuf>,
     dest_archive: PathBuf,
+    options: crate::fs::archive::create::CompressOptions,
     control: JobControl,
 ) -> Result<TransferResults, anyhow::Error> {
     run_archive_blocking(
         control,
         sources.len().max(1),
-        move |report| crate::fs::archive::compress_zip(sources, &dest_archive, report),
+        move |report| {
+            crate::fs::archive::create::create_archive(&sources, &dest_archive, &options, report)
+        },
         "error_compression_failed",
     )
     .await

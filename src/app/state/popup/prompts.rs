@@ -27,12 +27,45 @@ pub struct RenamePrompt {
     pub cursor_idx: usize,
 }
 
-/// Name of the zip to pack the selection into.
-#[derive(Debug, Clone)]
+/// The archive to pack the selection into: its name, format, level and
+/// password (form rows, see `COMPRESS_FORM`).
+#[derive(Clone)]
 pub struct CompressPrompt {
     pub input: TextField,
     pub targets: Vec<PathBuf>,
     pub dest_dir: PathBuf,
+    pub format: crate::fs::archive::create::CompressFormat,
+    pub level: crate::fs::archive::create::CompressLevel,
+    /// Only used by the formats that take one (zip, 7z); always masked.
+    pub password: TextField,
+    pub cursor_idx: usize,
+}
+
+impl std::fmt::Debug for CompressPrompt {
+    /// Never shows the password.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CompressPrompt")
+            .field("name", &self.input.text())
+            .field("targets", &self.targets)
+            .field("dest_dir", &self.dest_dir)
+            .field("format", &self.format)
+            .field("level", &self.level)
+            .finish_non_exhaustive()
+    }
+}
+
+impl CompressPrompt {
+    pub fn new(name: String, targets: Vec<PathBuf>, dest_dir: PathBuf) -> Self {
+        Self {
+            input: TextField::prefilled(name),
+            targets,
+            dest_dir,
+            format: Default::default(),
+            level: Default::default(),
+            password: TextField::default(),
+            cursor_idx: 0,
+        }
+    }
 }
 
 /// Folder to extract the selected archives into (Shift+F2).
