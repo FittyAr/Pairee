@@ -68,6 +68,8 @@ Controla las columnas del listado, filtros y actualizaciones.
   - *Descripción:* Colorea los archivos según la extensión de su tipo de formato.
 * **File information (Ctrl+L) in the passive panel (Información de archivo (Ctrl+L) en el panel pasivo)** (`info_in_passive_panel`, activado por defecto):
   - *Descripción:* La información de archivo ocupa el lugar del panel pasivo y sigue al cursor, como en Far; desactivado, se abre en una ventana.
+* **Show the last command's output behind hidden panels (Mostrar la salida del último comando tras los paneles ocultos)** (`show_last_output`, activado por defecto):
+  - *Descripción:* Con ambos paneles ocultos (`Ctrl+O`) muestra lo que imprimió el último comando, como la pantalla de usuario de Far; desactivado, el área queda vacía.
 * **Mark pipes, sockets and devices (Marcar tuberías, sockets y dispositivos)** (`special_file_marks`, activado por defecto):
   - *Descripción:* Muestra `|` antes de una tubería con nombre (FIFO), `=` antes de un socket y `#` antes de un dispositivo en los paneles locales, como `ls -F`; desactivado, se ven como archivos comunes.
 * **Folder compare tags both panels (Comparar carpetas marca ambos paneles)** (`compare_mark_both_panels`, activado por defecto):

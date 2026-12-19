@@ -28,7 +28,7 @@ In every view a mark before the name tells what an entry is: `/` a folder, `~` a
 
 ### 1.2 Panel Visibility & Swapping
 * **Toggle Left/Right Panel:** Individually show or hide the left or right panels to focus on a single directory path.
-* **Toggle Both Panels:** Hides both panels to inspect the terminal outputs of background commands or previous process executions.
+* **Toggle Both Panels** (`Ctrl+O`): Hides both panels and shows, as Far's user screen, what the last command run on a terminal screen printed, under *Output of: command*, even after its screen closed (and still filling while it runs). The same key brings the panels back. *Show the last command's output behind hidden panels* (**Settings → Panel**) turns the output off, leaving the area empty.
 * **Swap Panels:** Instantly swap the paths of the left and right panels.
 * **File information** (*Info panel* in the Left / Right menu; `Ctrl+L` in Norton, `K` in Neovim, `i` in yazi): the name, type (file, folder, link, pipe, socket or device), size, date (written as the panel writes it), path and, on the local disk, permissions, owner and group of the entry under the cursor, then the totals of the folder and the free space of its disk. It takes the place of the passive panel, as in Far, and follows the cursor; the same key hides it, and the quick view (`Ctrl+Q`) replaces it. With *File information in the passive panel* off (**Settings → Panel**) it opens as a window instead, closed by the same key, `Enter`, `Esc` or a click outside it.
 * **Navigation History:** Displays a popup listing recently visited directories. Select a row and press `Enter` to jump directly.

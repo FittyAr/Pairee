@@ -4,7 +4,7 @@
 //! a close box.
 
 use crate::app::state::ScreenId;
-use crate::app::state::terminal::{TermStatus, TerminalState};
+use crate::app::state::terminal::{LastOutput, TermStatus, TerminalState};
 use crate::config::localization::t;
 use crate::ui::hit::{self, HitTarget};
 use crate::ui::resolved_theme::ResolvedTheme;
@@ -116,6 +116,25 @@ pub struct TerminalView<'a> {
     pub hint: &'a str,
     /// Show the program's cursor (the screen has the keyboard).
     pub focused: bool,
+}
+
+/// What the last command printed, behind the hidden panels: its screen as
+/// it was last drawn (the last lines without a terminal), under a title
+/// naming the command.
+pub fn render_last_output(f: &mut Frame, area: Rect, last: &LastOutput, theme: &ResolvedTheme) {
+    let block = Block::default()
+        .borders(Borders::TOP)
+        .border_style(Style::default().fg(theme.panel_border))
+        .title(t("last_output_title").replacen("{}", &last.command, 1));
+    let inner = block.inner(area);
+    let text = match &last.vt {
+        Some(vt) => vt.with_screen(0, screen_text),
+        None => {
+            let lines = last.output.window(usize::from(inner.height), 0);
+            terminal_output_text(&lines, usize::from(inner.height))
+        }
+    };
+    f.render_widget(Paragraph::new(text).block(block), area);
 }
 
 pub fn render(f: &mut Frame, area: Rect, ts: &TerminalState, view: &TerminalView) {

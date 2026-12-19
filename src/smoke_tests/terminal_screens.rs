@@ -183,3 +183,27 @@ fn a_failed_command_shows_its_exit_code() {
     );
     h.assert_screen("(failed, code 3)");
 }
+
+/// With both panels hidden (Ctrl+O) the last command's output shows, as
+/// Far's user screen, after its screen closed; the setting turns it off.
+#[test]
+fn hidden_panels_show_the_last_output() {
+    for shown in [true, false] {
+        let mut h = Harness::builder()
+            .settings(|s| s.show_last_output = shown)
+            .build();
+        h.text("echo last-words").keys("Enter");
+        let id = h.state.screens.active_id();
+        h.wait_until("exit", |h| !terminal(h, id).is_running());
+        h.keys("Enter @toggle_both_panels");
+        assert!(h.state.panels.both_hidden);
+        if shown {
+            h.wait_for_text("last-words");
+            h.assert_screen("Output of: echo last-words");
+        } else {
+            h.assert_no_screen("last-words");
+        }
+        h.keys("@toggle_both_panels");
+        h.assert_no_screen("last-words");
+    }
+}

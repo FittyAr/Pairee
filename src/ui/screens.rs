@@ -21,6 +21,17 @@ pub fn render_screen(
             if !state.panels.both_hidden {
                 render_side(f, state, context, ActivePanel::Left, layout.left_rect);
                 render_side(f, state, context, ActivePanel::Right, layout.right_rect);
+            } else if let Some(last) = state
+                .last_output
+                .as_ref()
+                .filter(|_| context.config.settings.show_last_output)
+            {
+                crate::ui::terminal_screen::render_last_output(
+                    f,
+                    layout.main_rect,
+                    last,
+                    &context.theme(),
+                );
             }
         }
         Screen::Editor(ed) => {

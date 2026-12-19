@@ -104,6 +104,26 @@ impl TermStatus {
     }
 }
 
+/// What the last command printed, shown behind the hidden panels
+/// (`Ctrl+O`) as Far's user screen. It shares the screen's output, so it
+/// keeps filling while the command runs and stays after its screen closed.
+#[derive(Debug, Clone)]
+pub struct LastOutput {
+    pub command: String,
+    pub vt: Option<VtScreen>,
+    pub output: TermOutput,
+}
+
+impl LastOutput {
+    pub fn of(ts: &TerminalState) -> Self {
+        Self {
+            command: ts.command.clone(),
+            vt: ts.vt.clone(),
+            output: ts.output.clone(),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct TerminalState {
     pub command: String,

@@ -11,6 +11,7 @@
 - **Copy conflicts:** the dialog says when both files are identical (same size and date, or the same hash when verifying) and offers `i` *Skip identical*, which skips that file and every later identical one while still asking about the others.
 - **Find file:** the folder searched can be typed in the dialog (`~` and relative paths work); `F3`/`F4` view or edit a result and return to the list; `P` sends every result to the active panel, named by its path below the folder searched.
 - **Panels:** named pipes (`|`), sockets (`=`) and devices (`#`) are marked before their names on local panels, as `ls -F` does (*Mark pipes, sockets and devices*, `special_file_marks`).
+- **Hidden panels (Ctrl+O):** show what the last command printed, as Far's user screen, even after its terminal screen closed (*Show the last command's output behind hidden panels*, `show_last_output`).
 
 ### Improved
 

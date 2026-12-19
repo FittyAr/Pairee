@@ -156,6 +156,9 @@ impl ScreenStack {
 impl AppState {
     /// Adds a new screen to the stack and makes it active.
     pub fn push_screen(&mut self, screen: Screen) -> ScreenId {
+        if let Screen::Terminal(ts) = &screen {
+            self.last_output = Some(super::terminal::LastOutput::of(ts));
+        }
         self.screens.push(screen, &mut self.dialogs)
     }
 

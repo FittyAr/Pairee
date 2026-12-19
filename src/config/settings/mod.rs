@@ -269,6 +269,10 @@ pub struct Settings {
     /// in Far, instead of opening a window.
     #[serde(default = "default_true")]
     pub info_in_passive_panel: bool,
+    /// With both panels hidden (`Ctrl+O`), show what the last command
+    /// printed, as Far's user screen.
+    #[serde(default = "default_true")]
+    pub show_last_output: bool,
     /// Load and run Lua plugins
     #[serde(default = "default_true")]
     pub plugins_enabled: bool,

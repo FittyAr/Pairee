@@ -130,6 +130,8 @@ pub struct AppState {
     pub dialogs: DialogStack,
     /// Success messages shown for a few seconds without taking keys.
     pub toasts: toasts::Toasts,
+    /// The output of the last command run on a terminal screen.
+    pub last_output: Option<terminal::LastOutput>,
     pub should_quit: bool,
     /// Background remote connection attempt (target tab, the connection
     /// and the folder to show).
@@ -230,6 +232,7 @@ impl AppState {
             last_panel_search: None,
             dialogs: DialogStack::new(),
             toasts: toasts::Toasts::default(),
+            last_output: None,
             should_quit: false,
             remote_connect: Default::default(),
             idle_sessions_checked: None,

@@ -103,6 +103,7 @@ impl Default for Settings {
             compare_mark_both_panels: true,
             special_file_marks: true,
             info_in_passive_panel: true,
+            show_last_output: true,
             plugins_enabled: true,
             image_preview_enabled: true,
             git_author_name: String::new(),
