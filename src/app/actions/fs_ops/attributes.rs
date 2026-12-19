@@ -38,12 +38,13 @@ fn show(state: &mut AppState, source: PanelSource, read: io::Result<FileAttrs>) 
     let popup = match read {
         Ok(attrs) => {
             // At least three digits, so the mode shown can be saved as is.
-            let mode = format!("{:03o}", attrs.mode & 0o7777);
+            let mode = crate::app::state::popup::attr_grid::mode_text(attrs.mode);
             PopupType::FileAttributesDialog(FileAttributesDialog {
                 mode_input: mode.clone(),
                 mode_was: mode,
                 readonly_was: attrs.readonly,
                 notice: None,
+                focus: Default::default(),
                 attrs: FileAttrsSnapshot {
                     source,
                     path: attrs.path,
@@ -51,8 +52,11 @@ fn show(state: &mut AppState, source: PanelSource, read: io::Result<FileAttrs>) 
                     size: attrs.size,
                     modified: attrs.modified,
                     created: attrs.created,
+                    accessed: attrs.accessed,
                     owner: attrs.owner,
+                    group: attrs.group,
                     nlinks: attrs.nlinks,
+                    has_mode: attrs.has_mode,
                 },
             })
         }

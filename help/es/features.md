@@ -99,6 +99,9 @@ Pulse `Ctrl+Shift+F6` (`Ctrl+Shift+M` en el preset Estándar; o **Archivos → R
 ### 2.4 Creación de Enlaces
 * Crea fácilmente enlaces simbólicos o duros asociando un archivo o carpeta de origen con una ruta de destino específica.
 
+### 2.4.0 Atributos de archivo
+* **Atributos** (`Ctrl+A`) muestra el nombre, la ruta, el tamaño, el propietario, el grupo, el número de enlaces y las fechas de modificación, de último acceso y de creación del elemento bajo el cursor. Debajo están la marca de solo lectura y, donde existen permisos (Linux, macOS, SFTP), una cuadrícula de casillas: lectura, escritura y ejecución para el propietario, el grupo y los demás, y luego setuid, setgid y sticky. Las flechas se mueven entre la marca y las casillas, `Espacio` (o un clic) cambia la que está bajo el cursor y `r` siempre cambia la marca. El modo octal bajo la cuadrícula sigue a las casillas, y escribir un modo completo (`0`-`7`, tres o cuatro dígitos) también mueve las casillas. `Enter` guarda y `Esc` cierra sin cambios.
+
 ### 2.4.1 Deshacer y rehacer operaciones de archivos
 `Alt+Retroceso` (`Ctrl+Z` en Estándar, `u` en Neovim; o **Archivos → Deshacer**) revierte la última operación de archivos y `Alt+Shift+Retroceso` o `Ctrl+Alt+Y` (`Ctrl+Y` en Estándar, `Ctrl+R` en Neovim; o **Archivos → Rehacer**) la repite. El menú muestra qué se va a revertir, por ejemplo *Deshacer: Mover (3 elementos)*. Pairee guarda en memoria las últimas 50 operaciones de la sesión.
 * **Qué se puede deshacer:** renombrar y renombrado múltiple (también en paneles SSH/SFTP), mover (`F6`, en la misma unidad o en otra), copiar (se borran las copias nuevas; una copia que sobrescribió un archivo existente nunca se borra), crear carpeta, crear enlace y enviar a la papelera (los elementos se restauran desde la Papelera de reciclaje / papelera en Windows y Linux).

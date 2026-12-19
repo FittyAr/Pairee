@@ -101,6 +101,8 @@ pub struct FileAttributesDialog {
     /// Why the last key was refused (a digit that is not octal, a mode too
     /// short to save), shown under the mode until the next key.
     pub notice: Option<String>,
+    /// The item Space toggles: the read-only flag or a permission box.
+    pub focus: super::attr_grid::AttrFocus,
 }
 
 /// The transfer panel has the keys (it is painted by `ui::transfer`).

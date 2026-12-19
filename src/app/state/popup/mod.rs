@@ -2,6 +2,7 @@
 //! `PopupType` is the closed set of them, generated from `dialog_list!`.
 //! The heaviest ones (quick-view image, multi-rename) are boxed.
 
+pub mod attr_grid;
 mod config_dialog;
 mod confirm;
 mod connection;

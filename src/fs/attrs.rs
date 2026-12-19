@@ -9,6 +9,9 @@ pub struct FileAttrs {
     pub path: std::path::PathBuf,
     /// UNIX permission mode bits (rwxrwxrwx), 0 on Windows.
     pub mode: u32,
+    /// Whether `mode` means something (not on Windows, nor on a server
+    /// that does not report it).
+    pub has_mode: bool,
     /// Whether the file is read-only.
     pub readonly: bool,
     /// File size in bytes.
@@ -17,8 +20,12 @@ pub struct FileAttrs {
     pub modified: Option<SystemTime>,
     /// Creation time (available on Windows and some UNIX variants).
     pub created: Option<SystemTime>,
+    /// Last access time.
+    pub accessed: Option<SystemTime>,
     /// Owner name (UNIX) or "N/A" on Windows.
     pub owner: String,
+    /// Group name (UNIX); `None` where there is none.
+    pub group: Option<String>,
     /// Number of hard links to this inode.
     pub nlinks: u64,
 }
@@ -77,8 +84,10 @@ pub fn read_attrs(path: &Path) -> Result<FileAttrs> {
     let size = meta.len();
     let modified = meta.modified().ok();
     let created = meta.created().ok();
+    let accessed = meta.accessed().ok();
 
     let owner = owner_of(&meta).unwrap_or_else(|| "N/A".to_string());
+    let group = group_of(&meta);
     #[cfg(unix)]
     let (mode, nlinks) = {
         use std::os::unix::fs::MetadataExt;
@@ -91,11 +100,14 @@ pub fn read_attrs(path: &Path) -> Result<FileAttrs> {
     Ok(FileAttrs {
         path: path.to_path_buf(),
         mode,
+        has_mode: cfg!(unix),
         readonly,
         size,
         modified,
         created,
+        accessed,
         owner,
+        group,
         nlinks,
     })
 }

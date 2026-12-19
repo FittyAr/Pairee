@@ -1,5 +1,6 @@
 use crate::app::context::AppContext;
 use crate::app::state::popup::FileAttributesDialog;
+use crate::app::state::popup::attr_grid::mode_text;
 use crate::app::state::popup::{Dialog, KeyHandler};
 use crate::app::state::{AppState, PopupType};
 use crate::config::localization::t;
@@ -42,31 +43,37 @@ pub fn handle(
     key: KeyEvent,
     context: &mut AppContext,
 ) -> Result<Option<Action>, ()> {
-    let Some(FileAttributesDialog {
-        attrs,
-        mode_input,
-        mode_was,
-        readonly_was,
-        notice,
-    }) = state.dialogs.top_mut_as::<FileAttributesDialog>()
-    else {
+    let Some(dialog) = state.dialogs.top_mut_as::<FileAttributesDialog>() else {
         return Err(());
     };
     // A notice answers the key that caused it; the next key clears it.
-    *notice = None;
+    dialog.notice = None;
+    let boxes = dialog.attrs.has_mode;
     match key.code {
         KeyCode::Esc => state.dialogs.clear(),
+        KeyCode::Up | KeyCode::Down => {
+            dialog.focus = dialog.focus.step_row(key.code == KeyCode::Down, boxes);
+        }
+        KeyCode::Left | KeyCode::Right => {
+            dialog.focus = dialog.focus.step_col(key.code == KeyCode::Right);
+        }
+        KeyCode::Tab => dialog.focus = dialog.focus.next(boxes),
+        KeyCode::BackTab => dialog.focus = dialog.focus.prev(boxes),
         KeyCode::Char(c) if c.is_digit(8) => {
-            if mode_input.len() < MODE_DIGITS {
-                mode_input.push(c);
+            if dialog.mode_input.len() < MODE_DIGITS {
+                dialog.mode_input.push(c);
             } else {
-                *notice = Some(t("attrs_mode_too_long"));
+                dialog.notice = Some(t("attrs_mode_too_long"));
             }
         }
         KeyCode::Backspace => {
-            mode_input.pop();
+            dialog.mode_input.pop();
         }
-        KeyCode::Char('r' | 'R' | ' ') => attrs.readonly = !attrs.readonly,
+        KeyCode::Char('r' | 'R') => dialog.attrs.readonly = !dialog.attrs.readonly,
+        KeyCode::Char(' ') => match dialog.focus.bit() {
+            Some(bit) => toggle_bit(dialog, bit),
+            None => dialog.attrs.readonly = !dialog.attrs.readonly,
+        },
         // Any other character in the mode field (`8`, `9`, a letter) is
         // refused out loud instead of dropped.
         KeyCode::Char(c)
@@ -74,29 +81,55 @@ pub fn handle(
                 .modifiers
                 .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
         {
-            *notice = Some(t("attrs_mode_not_octal").replacen("{}", &c.to_string(), 1));
+            dialog.notice = Some(t("attrs_mode_not_octal").replacen("{}", &c.to_string(), 1));
         }
-        KeyCode::Enter => {
-            let mode = match typed_mode(mode_input, mode_was) {
-                TypedMode::Keep => None,
-                TypedMode::Set(mode) => Some(mode),
-                TypedMode::Incomplete => {
-                    *notice = Some(t("attrs_mode_incomplete"));
-                    return Ok(None);
-                }
-            };
-            let change = AttrChange {
-                mode,
-                readonly: (attrs.readonly != *readonly_was).then_some(attrs.readonly),
-            };
-            let path = attrs.path.clone();
-            let source = attrs.source.clone();
-            state.dialogs.clear();
-            apply(state, context, source, path, change);
-        }
+        KeyCode::Enter => save(state, context),
         _ => {}
     }
     Ok(None)
+}
+
+/// The mode the boxes show: the typed one once it is whole, else the one
+/// the dialog opened with.
+pub fn shown_mode(dialog: &FileAttributesDialog) -> u32 {
+    match typed_mode(&dialog.mode_input, &dialog.mode_was) {
+        TypedMode::Set(mode) => mode,
+        TypedMode::Keep | TypedMode::Incomplete => {
+            u32::from_str_radix(&dialog.mode_was, 8).unwrap_or(0)
+        }
+    }
+}
+
+/// Flips one permission box, writing the whole mode into the octal field.
+fn toggle_bit(dialog: &mut FileAttributesDialog, bit: u32) {
+    if !dialog.attrs.has_mode {
+        return;
+    }
+    dialog.mode_input = mode_text(shown_mode(dialog) ^ bit);
+}
+
+/// `Enter`: applies the typed mode and the read-only flag and closes, or
+/// says why an unfinished mode cannot be saved.
+fn save(state: &mut AppState, context: &mut AppContext) {
+    let Some(dialog) = state.dialogs.top_mut_as::<FileAttributesDialog>() else {
+        return;
+    };
+    let mode = match typed_mode(&dialog.mode_input, &dialog.mode_was) {
+        TypedMode::Keep => None,
+        TypedMode::Set(mode) => Some(mode),
+        TypedMode::Incomplete => {
+            dialog.notice = Some(t("attrs_mode_incomplete"));
+            return;
+        }
+    };
+    let attrs = &dialog.attrs;
+    let change = AttrChange {
+        mode,
+        readonly: (attrs.readonly != dialog.readonly_was).then_some(attrs.readonly),
+    };
+    let (path, source) = (attrs.path.clone(), attrs.source.clone());
+    state.dialogs.clear();
+    apply(state, context, source, path, change);
 }
 
 /// Sets the octal mode (when typed) and the read-only flag through the
@@ -216,13 +249,17 @@ mod tests {
                         size: 0,
                         modified: None,
                         created: None,
+                        accessed: None,
                         owner: String::new(),
+                        group: None,
                         nlinks: 1,
+                        has_mode: true,
                     },
                     mode_input: mode.into(),
                     mode_was: mode.into(),
                     readonly_was: false,
                     notice: None,
+                    focus: Default::default(),
                 }));
         }
 

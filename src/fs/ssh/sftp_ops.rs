@@ -56,22 +56,24 @@ fn stat_time(secs: Option<u64>) -> Option<SystemTime> {
 }
 
 /// Attributes dialog data of a remote entry. SFTP v3 reports numeric
-/// owner and group only, shown as `uid:gid`, and no creation time.
+/// owner and group only, and no creation time.
 pub(super) fn sftp_attrs(path: &Path, stat: &FileStat) -> FileAttrs {
     let mode = stat.perm.unwrap_or(0);
-    let owner = match (stat.uid, stat.gid) {
-        (Some(uid), Some(gid)) => format!("{uid}:{gid}"),
-        (Some(uid), None) => uid.to_string(),
-        _ => crate::config::localization::t("info_na"),
-    };
+    let owner = stat.uid.map_or_else(
+        || crate::config::localization::t("info_na"),
+        |uid| uid.to_string(),
+    );
     FileAttrs {
         path: path.to_path_buf(),
         mode,
+        has_mode: stat.perm.is_some(),
         readonly: mode & 0o222 == 0,
         size: stat.size.unwrap_or(0),
         modified: stat_time(stat.mtime),
         created: None,
+        accessed: stat_time(stat.atime),
         owner,
+        group: stat.gid.map(|gid| gid.to_string()),
         nlinks: 1,
     }
 }

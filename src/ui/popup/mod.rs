@@ -6,6 +6,7 @@ pub mod diff_view;
 pub mod disk_usage;
 pub mod dupes;
 pub mod editor;
+pub mod file_attributes;
 pub mod file_compare;
 pub mod folder_jump;
 pub mod git_commit_prompt;

@@ -242,7 +242,9 @@ fn sftp_attrs_show_mode_owner_and_read_only() {
     st.uid = Some(1000);
     st.gid = Some(100);
     let attrs = sftp_attrs(Path::new("/srv/a.txt"), &st);
-    assert_eq!(attrs.owner, "1000:100");
+    assert_eq!(attrs.owner, "1000");
+    assert_eq!(attrs.group.as_deref(), Some("100"));
+    assert!(attrs.has_mode);
     assert_eq!(attrs.mode & 0o777, 0o644);
     assert!(!attrs.readonly);
     assert_eq!(attrs.size, 5);

@@ -99,6 +99,9 @@ Press `Ctrl+Shift+F6` (`Ctrl+Shift+M` in the Standard preset; or **Files → Mul
 ### 2.4 Creating Links
 * Easily create symbolic links or hard links mapping a source file or directory to a specific destination path.
 
+### 2.4.0 File Attributes
+* **Attributes** (`Ctrl+A`) shows the name, path, size, owner, group, number of links and the modification, last access and creation dates of the entry under the cursor. Below them are the read-only flag and, where permissions exist (Linux, macOS, SFTP), a grid of boxes: read, write and execute for the owner, the group and others, then setuid, setgid and sticky. The arrows move between the flag and the boxes, `Space` (or a click) toggles the one under the cursor and `r` always toggles the flag. The octal mode under the grid follows the boxes, and typing a whole mode (`0`-`7`, three or four digits) moves the boxes too. `Enter` saves, `Esc` closes without changes.
+
 ### 2.4.1 Undo and Redo of File Operations
 `Alt+Backspace` (`Ctrl+Z` in Standard, `u` in Neovim; or **Files → Undo**) reverses the last file operation and `Alt+Shift+Backspace` or `Ctrl+Alt+Y` (`Ctrl+Y` in Standard, `Ctrl+R` in Neovim; or **Files → Redo**) repeats it. The menu shows what will be reversed, e.g. *Undo: Move (3 items)*. Pairee keeps the last 50 operations of the session in memory.
 * **What can be undone:** rename and multi-rename (also on SSH/SFTP panels), move (`F6`, same or another drive), copy (the new copies are deleted; a copy that overwrote an existing file is never deleted), make folder, create link, and send to trash (the items are restored from the Recycle Bin / trash on Windows and Linux).

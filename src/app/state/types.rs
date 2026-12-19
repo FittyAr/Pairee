@@ -146,8 +146,12 @@ pub struct FileAttrsSnapshot {
     pub size: u64,
     pub modified: Option<std::time::SystemTime>,
     pub created: Option<std::time::SystemTime>,
+    pub accessed: Option<std::time::SystemTime>,
     pub owner: String,
+    pub group: Option<String>,
     pub nlinks: u64,
+    /// Whether the permission boxes mean something (see `FileAttrs`).
+    pub has_mode: bool,
 }
 
 // OS Process entry (for TaskList popup)
