@@ -24,6 +24,7 @@ pub mod selection;
 mod tab_ops;
 pub mod tabs;
 pub mod terminal;
+pub mod toasts;
 mod vfs_op;
 pub use vfs_op::VfsFollowUp;
 pub mod viewer;
@@ -127,6 +128,8 @@ pub struct AppState {
     pub last_panel_search: Option<crate::app::actions::panel_search::PanelQuery>,
     /// Overlay dialogs (top frame is the active popup).
     pub dialogs: DialogStack,
+    /// Success messages shown for a few seconds without taking keys.
+    pub toasts: toasts::Toasts,
     pub should_quit: bool,
     /// Background remote connection attempt (target tab, the connection
     /// and the folder to show).
@@ -226,6 +229,7 @@ impl AppState {
             file_clipboard: None,
             last_panel_search: None,
             dialogs: DialogStack::new(),
+            toasts: toasts::Toasts::default(),
             should_quit: false,
             remote_connect: Default::default(),
             idle_sessions_checked: None,
@@ -267,6 +271,12 @@ impl AppState {
 
     pub fn mark_ui_dirty(&mut self) {
         self.redraw.dirty = true;
+    }
+
+    /// Reports a success for a few seconds without a dialog to close.
+    pub fn toast(&mut self, text: impl Into<String>) {
+        self.toasts.push(text, std::time::Instant::now());
+        self.mark_ui_dirty();
     }
 
     /// True when the frame should be painted this tick.

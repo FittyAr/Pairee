@@ -1,5 +1,5 @@
 mod git;
-mod help;
+pub mod help;
 mod plugins;
 mod tools;
 mod view_sort;

@@ -18,7 +18,11 @@ where
     state.run_git_local(repo_path, work, move |state, popup| {
         state.refresh_both_panels(show_hidden);
         state.reload_git_panel(&reload);
-        state.dialogs.push(popup);
+        // A success is reported without a dialog to close.
+        match popup {
+            PopupType::Info(message) => state.toast(message.0),
+            other => state.dialogs.push(other),
+        }
     });
 }
 

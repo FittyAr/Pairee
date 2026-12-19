@@ -40,6 +40,8 @@ fn render(
         cursor_idx,
         scroll_y,
         active_content,
+        anchor,
+        anchor_line,
     } = help;
     let area = centered_rect_in(90, 85, size); // Expand to 90% width, 85% height
     f.render_widget(Clear, area);
@@ -85,15 +87,19 @@ fn render(
         .title(format!(" {} ", doc_title))
         .style(Style::default().bg(theme.popup_bg));
     match active_content {
-        Some(content) => render_content(
-            f,
-            chunks[1],
-            theme,
-            right_block,
-            content,
-            *scroll_y,
-            scrollbar,
-        ),
+        Some(content) => {
+            // Opened at a mark: shown from it until a key scrolls.
+            let width = usize::from(chunks[1].width.saturating_sub(4));
+            let scroll = match anchor {
+                Some(name) => {
+                    let line = markdown::anchor_line(content, theme, width, name);
+                    anchor_line.set(line);
+                    line.unwrap_or(*scroll_y)
+                }
+                None => *scroll_y,
+            };
+            render_content(f, chunks[1], theme, right_block, content, scroll, scrollbar);
+        }
         None => {
             let empty_paragraph = Paragraph::new(t("help_no_document")).block(right_block);
             f.render_widget(empty_paragraph, chunks[1]);

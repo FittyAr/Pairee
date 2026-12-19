@@ -5,6 +5,21 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
 pub fn parse_markdown_to_lines(text: &str, theme: &ResolvedTheme) -> Vec<Line<'static>> {
+    render(text, theme).0
+}
+
+/// The line (as drawn `width` columns wide) where the mark
+/// `<!-- help:name -->` of `text` is, if it has one.
+pub fn anchor_line(text: &str, theme: &ResolvedTheme, width: usize, name: &str) -> Option<usize> {
+    let (lines, anchors) = render(text, theme);
+    let at = anchors.into_iter().find(|(n, _)| n == name)?.1;
+    let before: Vec<Line<'static>> = lines.into_iter().take(at).collect();
+    Some(crate::ui::wrap::wrap_lines(before, width).len())
+}
+
+/// The styled lines of `text`, and where each `<!-- help:name -->` mark is
+/// (its name and the index of the line after it).
+fn render(text: &str, theme: &ResolvedTheme) -> (Vec<Line<'static>>, Vec<(String, usize)>) {
     let mut renderer = MarkdownLines {
         ui: theme.ui,
         lines: Vec::new(),
@@ -13,12 +28,21 @@ pub fn parse_markdown_to_lines(text: &str, theme: &ResolvedTheme) -> Vec<Line<'s
         italic: false,
         link: false,
         table: None,
+        anchors: Vec::new(),
     };
     for event in Parser::new_ext(text, Options::ENABLE_TABLES) {
         renderer.event(event);
     }
     renderer.flush();
-    renderer.lines
+    (renderer.lines, renderer.anchors)
+}
+
+/// The name of a `<!-- help:name -->` mark.
+fn anchor_name(html: &str) -> Option<&str> {
+    html.trim()
+        .strip_prefix("<!-- help:")?
+        .strip_suffix("-->")
+        .map(str::trim)
 }
 
 /// Builds styled lines from Markdown events.
@@ -31,6 +55,8 @@ struct MarkdownLines {
     link: bool,
     /// The table being read: its rows of cells, each cell its spans.
     table: Option<Table>,
+    /// The `<!-- help:name -->` marks read so far and their line.
+    anchors: Vec<(String, usize)>,
 }
 
 /// A Markdown table, drawn with aligned columns once it is read whole.
@@ -59,6 +85,12 @@ impl MarkdownLines {
                 self.push_span(Span::styled(c.into_string(), style));
             }
             Event::SoftBreak | Event::HardBreak => self.flush(),
+            Event::Html(html) => {
+                if let Some(name) = anchor_name(&html) {
+                    self.flush();
+                    self.anchors.push((name.to_string(), self.lines.len()));
+                }
+            }
             _ => {}
         }
     }

@@ -140,12 +140,12 @@ El overlay lista los candidatos (salvo `silent = true`). Esc cancela (`nil`). La
 pairee.notify({
     title   = "Hola",
     content = "Mundo",
-    level   = "warn",        -- "info" | "warn" | "error", default "info"
-    timeout = 2.5,          -- auto-cerrar en segundos (M0: logueado pero no aplicado)
+    level   = "warn",        -- "info" | "success" | "warn" | "error", default "info"
+    timeout = 2.5,          -- segundos que dura un mensaje "info" (luego se va)
 })
 ```
 
-Muestra `title: content` en el cuadro de mensaje propio de Pairee para el nivel: `"error"` en el cuadro de error (*Error*, en rojo), `"warn"` en el de advertencia (*Advertencia*, borde amarillo) y cualquier otro en el de información. También se aceptan `"warning"` y `"err"`.
+Muestra `title: content` en el cuadro de mensaje propio de Pairee para el nivel: `"error"` en el cuadro de error (*Error*, en rojo), `"warn"` en el de advertencia (*Advertencia*, borde amarillo) y cualquier otro en el de información. También se aceptan `"warning"` y `"err"`. Una notificación `"info"` con `timeout`, y cualquier `"success"`, es en cambio un mensaje breve en la esquina inferior derecha: no toma teclas y se va sola (a los `timeout` segundos, o a los cuatro).
 
 La forma legacy `pairee.app.notify(title, msg, level)` sigue funcionando y respeta `level` del mismo modo (puede omitirse: `"info"`). Los plugins nuevos deberían usar la forma estructurada.
 

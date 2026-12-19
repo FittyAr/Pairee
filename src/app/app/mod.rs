@@ -69,6 +69,11 @@ async fn main_loop(
             log::debug!("Mouse capture change failed: {err}");
         }
 
+        // 0.5 Success messages whose time is up go away.
+        if state.toasts.expire(Instant::now()) {
+            state.mark_ui_dirty();
+        }
+
         // 1. Process background operation updates (e.g. copy progress)
         background::process_background_updates(state, context);
         // 1.8 Process self-update checking, progress tracking, and installer execution

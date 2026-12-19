@@ -209,11 +209,13 @@ impl Confirmation for SaveSetupConfirm {
         // invalid config.toml (already backed up) may be replaced.
         context.config.confirm_settings_overwrite();
         crate::app::sys_helpers::capture_setup(state, &mut context.config.settings);
-        let result = match context.config.save() {
-            Ok(_) => PopupType::info(t("setup_saved_success")),
-            Err(e) => PopupType::error(t("error_save_setup_failed").replace("{}", &e.to_string())),
-        };
-        state.dialogs.replace(result);
+        state.dialogs.clear();
+        match context.config.save() {
+            Ok(_) => state.toast(t("setup_saved_success")),
+            Err(e) => state.dialogs.replace(PopupType::error(
+                t("error_save_setup_failed").replace("{}", &e.to_string()),
+            )),
+        }
     }
 }
 

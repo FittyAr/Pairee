@@ -15,7 +15,11 @@ pub fn handle(
     key: KeyEvent,
     _context: &mut AppContext,
 ) -> Result<Option<Action>, ()> {
-    let Some(Help {
+    let Some(help) = state.dialogs.top_mut_as::<Help>() else {
+        return Err(());
+    };
+    help.settle_anchor();
+    let Help {
         mode,
         docs,
         plugin_docs,
@@ -23,13 +27,12 @@ pub fn handle(
         cursor_idx,
         scroll_y,
         active_content,
-    }) = state.dialogs.top_mut_as::<Help>()
-    else {
-        return Err(());
-    };
+        ..
+    } = help;
     match key.code {
+        // Back to what F1 was pressed in (nothing, on the panels).
         KeyCode::Esc => {
-            state.dialogs.clear();
+            state.dialogs.pop();
             return Ok(None);
         }
         KeyCode::Tab => {
@@ -88,6 +91,7 @@ impl Dialog for Help {
         true
     }
     fn scroll_mut(&mut self, id: ScrollTargetId) -> Option<DialogScroll<'_>> {
+        self.settle_anchor();
         (id == ScrollTargetId::HelpContent).then_some(DialogScroll::Offset(&mut self.scroll_y))
     }
 }

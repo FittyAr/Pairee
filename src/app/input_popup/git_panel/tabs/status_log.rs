@@ -217,8 +217,7 @@ pub fn handle_log_tab(
 fn copy_hash(state: &mut AppState, commit: &CommitInfo) {
     match crate::app::sys_helpers::clipboard::set_text(&commit.hash_full) {
         Ok(()) => {
-            let msg = t("git_hash_copied").replace("{}", &commit.hash_short);
-            state.dialogs.push(PopupType::info(msg));
+            state.toast(t("git_hash_copied").replace("{}", &commit.hash_short));
         }
         Err(e) => {
             let msg = t("clipboard_failed").replace("{}", &e.to_string());

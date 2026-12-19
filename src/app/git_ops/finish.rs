@@ -63,9 +63,7 @@ pub fn poll_git_op(state: &mut AppState) -> bool {
 /// operation ended `clean` (a conflicted pull shows its own message instead).
 fn apply_follow_up(state: &mut AppState, follow_up: FollowUp, clean: bool, success: &str) {
     match follow_up {
-        FollowUp::Info => {
-            state.dialogs.push(PopupType::info(t(success)));
-        }
+        FollowUp::Info => state.toast(t(success)),
         FollowUp::RefreshGitPanel {
             repo_path,
             active_tab,
@@ -73,7 +71,7 @@ fn apply_follow_up(state: &mut AppState, follow_up: FollowUp, clean: bool, succe
         } => {
             state.refresh_git_panel(&repo_path, active_tab, cursor_idx);
             if clean {
-                state.dialogs.push(PopupType::info(t(success)));
+                state.toast(t(success));
             }
         }
         FollowUp::RefreshPanelOnTop { repo_path } => {
@@ -81,9 +79,8 @@ fn apply_follow_up(state: &mut AppState, follow_up: FollowUp, clean: bool, succe
         }
         FollowUp::Cloned { show_hidden } => {
             state.refresh_both_panels(show_hidden);
-            state
-                .dialogs
-                .replace(PopupType::info(t("git_clone_success")));
+            state.dialogs.clear();
+            state.toast(t("git_clone_success"));
         }
     }
 }

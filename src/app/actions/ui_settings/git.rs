@@ -22,9 +22,8 @@ pub fn init_repo_action(state: &mut AppState, context: &AppContext) -> bool {
     match crate::git::repo::init_repo(&panel_path) {
         Ok(_) => {
             state.refresh_both_panels(context.config.settings.show_hidden);
-            state
-                .dialogs
-                .replace(crate::app::state::PopupType::info(t("git_init_success")));
+            state.dialogs.clear();
+            state.toast(t("git_init_success"));
         }
         Err(e) => {
             state

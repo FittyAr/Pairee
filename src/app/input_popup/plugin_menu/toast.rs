@@ -80,7 +80,7 @@ where
                         let msg = format!("{}\n{extra}", ok.msg);
                         notify(Toast { msg, ..ok }, "warn").await
                     }
-                    None => notify(ok, "info").await,
+                    None => notify(ok, "success").await,
                 }
             }
             Err(e) => {

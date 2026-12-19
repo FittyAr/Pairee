@@ -8,22 +8,41 @@ pub fn open_about(state: &mut AppState) {
     state.dialogs.replace(About { scroll_y: 0 });
 }
 
+/// Opens the help at the page (and the part of it) for what is on screen:
+/// the viewer, the editor, a terminal screen or the dialog on top, which
+/// comes back when the help is closed. On the panels it opens at the
+/// first page.
 pub async fn open_help(state: &mut AppState) {
+    let topic = crate::app::help_topic::for_state(state);
     let docs = help_dir().map(|dir| app_docs(&dir)).unwrap_or_default();
     let plugin_docs = plugin_docs().await;
-    let first_content = docs
-        .first()
+    let cursor_idx = topic
+        .and_then(|topic| {
+            docs.iter()
+                .position(|(_, path)| path.file_stem().is_some_and(|stem| stem == topic.page))
+        })
+        .unwrap_or(0);
+    let content = docs
+        .get(cursor_idx)
         .and_then(|(_, path)| std::fs::read_to_string(path).ok());
-
-    state.dialogs.replace(Help {
-        mode: 0,
+    let anchor = topic.and_then(|topic| topic.anchor).map(str::to_string);
+    let help = Help {
+        // Opened for something: straight into the reader.
+        mode: usize::from(topic.is_some()),
         docs,
         plugin_docs,
         active_tab: 0,
-        cursor_idx: 0,
+        cursor_idx,
         scroll_y: 0,
-        active_content: first_content,
-    });
+        active_content: content,
+        anchor,
+        anchor_line: Default::default(),
+    };
+    if state.dialogs.is_empty() {
+        state.dialogs.replace(help);
+    } else {
+        state.dialogs.push(help);
+    }
 }
 
 /// The `help/` folders to try, best first: the config folder, the system

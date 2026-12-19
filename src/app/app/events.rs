@@ -114,6 +114,19 @@ pub async fn dispatch_popup_key(
     key: KeyEvent,
 ) -> anyhow::Result<bool> {
     let popup_active = state.dialogs.is_open();
+    // F1 over a dialog opens the help for it (closing the help returns to
+    // the dialog); the help itself and dialogs with no topic keep the key.
+    if popup_active
+        && context.resolver.global_action(key) == Some(crate::keybindings::Action::Help)
+        && !matches!(
+            state.dialogs.top(),
+            Some(crate::app::state::PopupType::Help(_))
+        )
+        && crate::app::help_topic::for_state(state).is_some()
+    {
+        crate::app::actions::ui_settings::help::open_help(state).await;
+        return Ok(true);
+    }
     let key = if popup_active {
         match crate::app::input_popup::list_keys::translate(state, &mut context.resolver, key) {
             Some(key) => key,

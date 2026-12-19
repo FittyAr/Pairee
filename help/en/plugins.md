@@ -140,12 +140,12 @@ The overlay lists candidates (unless `silent = true`). Esc cancels (`nil`). Matc
 pairee.notify({
     title   = "Hello",
     content = "World",
-    level   = "warn",        -- "info" | "warn" | "error", default "info"
-    timeout = 2.5,          -- auto-dismiss in seconds (M0: logged but not enforced)
+    level   = "warn",        -- "info" | "success" | "warn" | "error", default "info"
+    timeout = 2.5,          -- seconds an "info" message stays (then it goes away)
 })
 ```
 
-It shows `title: content` in Pairee's own message box for the level: `"error"` in the error box (*Error*, red), `"warn"` in the warning box (*Warning*, yellow border), and anything else in the information box. `"warning"` and `"err"` are accepted too.
+It shows `title: content` in Pairee's own message box for the level: `"error"` in the error box (*Error*, red), `"warn"` in the warning box (*Warning*, yellow border), and anything else in the information box. `"warning"` and `"err"` are accepted too. An `"info"` notification with a `timeout`, and any `"success"` one, is a short message in the bottom-right corner instead: it takes no keys and goes away by itself (after `timeout` seconds, or four).
 
 The legacy `pairee.app.notify(title, msg, level)` still works and honours `level` the same way (it may be left out: `"info"`). New plugins should use the structured form.
 

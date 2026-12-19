@@ -55,9 +55,23 @@ pub fn render_notify(state: &mut AppState, payload: &NotifyPayload) {
     } else {
         format!("{}: {}", payload.title, payload.content)
     };
-    state
-        .dialogs
-        .notify(NotifyLevel::parse(Some(level)).popup(body));
+    // Information that should go away by itself (a timeout, or a success)
+    // is a short message that takes no keys; the rest is a message box.
+    let parsed = NotifyLevel::parse(Some(level));
+    let lasts = payload
+        .timeout_secs
+        .filter(|secs| secs.is_finite() && *secs > 0.0)
+        .map(std::time::Duration::from_secs_f64);
+    match (parsed, lasts) {
+        (NotifyLevel::Info, Some(duration)) => {
+            state
+                .toasts
+                .push_for(body, std::time::Instant::now(), duration);
+            state.mark_ui_dirty();
+        }
+        (NotifyLevel::Info, None) if level.eq_ignore_ascii_case("success") => state.toast(body),
+        (level, _) => state.dialogs.notify(level.popup(body)),
+    }
     log::info!(
         "Plugin notify [{}]: {} - {} (timeout={:?}s)",
         level,
@@ -219,7 +233,7 @@ mod tests {
                 title: "Hello".to_string(),
                 content: "World".to_string(),
                 level: level.map(str::to_string),
-                timeout_secs: Some(2.5),
+                timeout_secs: None,
             },
         );
     }
@@ -252,6 +266,31 @@ mod tests {
             }
         }
         assert_eq!(state.dialogs.depth(), 1, "each replaces the previous one");
+    }
+
+    /// Information with a timeout, or a success, goes away by itself and
+    /// takes no keys; a warning with a timeout is still a message box.
+    #[test]
+    fn timed_information_and_successes_are_short_messages() {
+        let mut state = fresh_state();
+        let payload = |level: &str, timeout_secs| NotifyPayload {
+            title: "Hello".to_string(),
+            content: level.to_string(),
+            level: Some(level.to_string()),
+            timeout_secs,
+        };
+        render_notify(&mut state, &payload("info", Some(2.5)));
+        render_notify(&mut state, &payload("success", None));
+        assert!(state.dialogs.is_empty());
+        let texts: Vec<&str> = state
+            .toasts
+            .items()
+            .iter()
+            .map(|m| m.text.as_str())
+            .collect();
+        assert_eq!(texts, ["Hello: info", "Hello: success"]);
+        render_notify(&mut state, &payload("warn", Some(2.5)));
+        assert!(matches!(state.dialogs.top(), Some(PopupType::Warning(_))));
     }
 
     #[test]

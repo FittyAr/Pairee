@@ -55,6 +55,24 @@ pub struct Help {
     pub cursor_idx: usize,
     pub scroll_y: usize,
     pub active_content: Option<String>,
+    /// Mark (`<!-- help:name -->`) the reader opens at, until a key or the
+    /// wheel scrolls from there (F1 in context).
+    pub anchor: Option<String>,
+    /// Line of `anchor` in the reader as last drawn (lines depend on the
+    /// width, so only drawing knows it).
+    pub anchor_line: std::cell::Cell<Option<usize>>,
+}
+
+impl Help {
+    /// Makes the place the reader was opened at the scroll position, so
+    /// scrolling goes on from what is shown.
+    pub fn settle_anchor(&mut self) {
+        if self.anchor.take().is_some()
+            && let Some(line) = self.anchor_line.take()
+        {
+            self.scroll_y = line;
+        }
+    }
 }
 
 impl PopupType {

@@ -2,6 +2,10 @@
 
 Este manual proporciona una descripción detallada de las funciones interactivas, utilidades e integraciones principales disponibles en **Pairee**.
 
+`F1` abre esta ayuda donde usted está: en el visor, el editor o una pantalla de terminal muestra su sección, y sobre un diálogo (copiar, buscar, el panel Git, la configuración...) la página o sección que lo explica; `Esc` vuelve al diálogo. En los paneles abre la lista de páginas.
+
+Los éxitos (un commit, la configuración guardada, una ruta copiada...) se avisan con un mensaje breve en la esquina inferior derecha que se va solo a los pocos segundos, sin cuadro que cerrar.
+
 ---
 
 ## 🖥️ 1. Vistas de Paneles y Diseños Personalizados
@@ -67,6 +71,7 @@ Las operaciones de archivo en Pairee son asíncronas, procesándose en una cola 
 * **Filtro del Panel:** Aplica un filtro comodín activo (ej. `*.rs`) para restringir los archivos visibles en el panel actual. Las carpetas siguen visibles para poder navegar, el filtro se mantiene en todas las carpetas que abra el panel (y en la sesión guardada) y el título del panel lo muestra, ej. `[filtro: *.rs]`. Aplique una máscara vacía para volver a ver todo.
 * **Filtro rápido** (`Ctrl+Alt+F` en Norton, `f` en yazi, `Espacio /` en Neovim; también en el menú de usuario): escriba parte de un nombre y, mientras escribe, las entradas que lo contienen (sin distinguir mayúsculas) suben al principio y las demás siguen en la lista pero atenuadas, así no se oculta nada y el cursor llega a todos los archivos. El título del panel lo muestra, ej. `[rápido: rep]`. `Enter` lo mantiene mientras trabaja en la carpeta; `Esc` en su cuadro lo borra (también uno mantenido antes) y salir de la carpeta lo quita.
 
+<!-- help:copy -->
 ### 2.2 Copiar y Mover/Renombrar
 * **Procesamiento en Segundo Plano:** Las tareas de copia y movimiento se ejecutan de forma asíncrona, mostrando barras de progreso en tiempo real, bytes transferidos, nombres de archivos y porcentajes.
 * **Resolución de Duplicados:** Si un archivo ya existe en el destino, decide la opción *Archivos ya existentes*: Preguntar, Sobrescribir, Omitir, Sobrescribir más antiguos o Renombrar. Con Preguntar, un diálogo ofrece `o` sobrescribir, `a` sobrescribir anteriores, `s` omitir y `r` renombrar copia (el archivo entrante recibe un nombre libre), en mayúscula para todos los archivos, y `x` para cancelar el trabajo.
@@ -76,6 +81,7 @@ Las operaciones de archivo en Pairee son asíncronas, procesándose en una cola 
   - *Copiar destino:* Resuelve el symlink y copia el contenido físico original.
   - *Omitir enlaces:* Deja fuera los enlaces.
 
+<!-- help:multi-rename -->
 ### 2.2.1 Renombrado múltiple
 Pulse `Ctrl+Shift+F6` (`Ctrl+Shift+M` en el preset Estándar; o **Archivos → Renombrado múltiple**) para renombrar de una vez todos los elementos seleccionados (o el que está bajo el cursor). El diálogo muestra una tabla de vista previa (nombre actual, nombre nuevo, estado) que se actualiza mientras escribe; no se renombra nada hasta pulsar **Renombrar**.
 * **Máscaras de nombre y extensión:** `[N]` nombre sin extensión, `[N2-5]` caracteres 2 a 5, `[N3]` el 3.er carácter, `[N2-]` del 2.º al final, `[N2,3]` 3 caracteres desde el 2.º, `[E]` extensión (mismos rangos), `[P]` nombre de la carpeta, `[C]` contador, `[Y]` `[M]` `[D]` `[h]` `[m]` `[s]` fecha y hora de modificación. El resto del texto se copia tal cual; una máscara de extensión vacía elimina el punto.
@@ -85,6 +91,7 @@ Pulse `Ctrl+Shift+F6` (`Ctrl+Shift+M` en el preset Estándar; o **Archivos → R
 * **Detección de conflictos:** las filas con nombre vacío, caracteres que el sistema de archivos no admite (`<>:"/\|?*`, nombres reservados como `CON` en Windows), nombres duplicados o nombres de otros archivos de la carpeta se muestran en rojo y **Renombrar** queda desactivado hasta corregirlos.
 * **Ejecución segura:** los renombrados se ordenan para no sobrescribir ningún archivo; los intercambios y ciclos (`a → b`, `b → a`) pasan por un nombre temporal. Si un renombrado falla, se deshacen los ya hechos. Funciona en paneles locales y SSH/SFTP.
 
+<!-- help:delete -->
 ### 2.3 Borrado Seguro (Wipe) y Eliminación
 * **Eliminación Normal:** Mueve archivos/carpetas a la papelera del sistema o los borra permanentemente según su configuración (*Enviar a la papelera de reciclaje* en Configuración › Sistema, activado por defecto). La confirmación dice cuál: *¿Mover … a la papelera?* o *¿Borrar definitivamente …? No se puede deshacer.*
 * **Borrado Seguro (Wipe):** Sobrescribe varias veces el contenido del archivo con patrones fijos (0x00, 0xFF, 0x55 y ceros) antes de eliminarlo, lo que dificulta mucho su recuperación; en discos SSD no se puede garantizar.
@@ -109,11 +116,13 @@ Pulse `Ctrl+Shift+F6` (`Ctrl+Shift+M` en el preset Estándar; o **Archivos → R
 
 ## 🔍 3. Búsqueda, Visor y Editor
 
+<!-- help:search -->
 ### 3.1 Búsqueda Avanzada
 * **Filtros:** Busca archivos recursivamente con filtros por nombre (ej. `*.toml`, `src*`).
 * **Búsqueda por Contenido:** Busca palabras o fragmentos de texto dentro de los archivos.
 * **Navegación de Resultados:** La lista de resultados de búsqueda le permite seleccionar cualquier archivo y presionar `Enter` para saltar directamente a él en el panel activo.
 
+<!-- help:viewer -->
 ### 3.2 Visor Interno y Vista Rápida
 * **Modos del Visor:** Alterna entre modo Texto normal y modo Hexadecimal.
 * **Modo Hexadecimal:** Muestra offsets, valores hexadecimales y representación ASCII lado a lado. Excelente para inspeccionar archivos binarios.
@@ -123,6 +132,7 @@ Pulse `Ctrl+Shift+F6` (`Ctrl+Shift+M` en el preset Estándar; o **Archivos → R
 * **Codificaciones:** La codificación se detecta (marca de orden de bytes, UTF-16, UTF-8, páginas de códigos como Windows-1252 o Shift-JIS) y se muestra en la línea de estado; `F8` permite cambiarla a mano.
 * **Vista Rápida:** Muestra una vista previa del archivo seleccionado en el panel opuesto. Admite vistas de texto (primeros 256 KiB, en la codificación detectada) y listado de metadatos de archivos comprimidos.
 
+<!-- help:editor -->
 ### 3.3 Editor integrado
 * Toda la edición se hace en el editor integrado (`F4`); Pairee nunca lanza un editor externo.
 * Deshacer/rehacer (`Ctrl+Z` / `Ctrl+Y`), guardar y guardar como (`Shift+F2`).
@@ -136,6 +146,7 @@ Pulse `Ctrl+Shift+F6` (`Ctrl+Shift+M` en el preset Estándar; o **Archivos → R
 
 ---
 
+<!-- help:screens -->
 ## 🛠️ 4. Multitarea y Gestión de Pantallas (Screens)
 
 Pairee cuenta con una arquitectura de entornos de trabajo concurrentes (por ejemplo, puede editar un archivo, ver otro, ejecutar comandos en terminal y explorar los paneles de archivos simultáneamente).
@@ -154,6 +165,7 @@ Pairee cuenta con una arquitectura de entornos de trabajo concurrentes (por ejem
 
 ---
 
+<!-- help:tools -->
 ## 🧰 5. Utilidades y Herramientas Avanzadas
 
 * **Menú de Acciones Contextuales:** Abre un diálogo contextual con opciones rápidas (Ver, Editar, Copiar, Mover, Eliminar, Comprimir, Extraer) relativas al archivo seleccionado. Detecta archivos comprimidos (ZIP, 7z, RAR, ISO, TAR, GZ, BZ2, XZ...) y añade opciones dinámicas de archivo; **Extraer** (`Shift+F2`) pregunta en qué carpeta desempaquetar los archivos comprimidos seleccionados y propone la del otro panel (o la de los propios archivos, con una nota que dice por qué, cuando el otro panel muestra un archivo comprimido o una carpeta remota; una ruta relativa se toma desde la carpeta de los archivos), y **Probar integridad** descomprime cada entrada para comprobarla.

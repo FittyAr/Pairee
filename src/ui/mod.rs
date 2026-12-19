@@ -20,6 +20,7 @@ pub mod search_highlight;
 pub mod styled_line;
 pub mod tab_bar;
 pub mod terminal_screen;
+pub mod toasts;
 pub(crate) use crate::text_width;
 pub mod theme_apply;
 pub mod too_small;
@@ -121,6 +122,8 @@ pub fn draw_ui(f: &mut Frame, context: &AppContext, state: &AppState) {
     // (The expanded transfer panel is one of the dialogs: painted at its
     // place in the stack, under the dialogs opened over it.)
     state.mouse.placed(placement::finish());
+    // Success messages over everything but a drag.
+    toasts::render(f, state, &context.theme(), layout.fkeys_rect);
     // Last, over everything: where dragged files would go.
     drag_label::render(f, state, &context.theme());
 }

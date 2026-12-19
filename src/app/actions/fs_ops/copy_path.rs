@@ -22,11 +22,7 @@ pub enum PathText {
 pub fn handle(state: &mut AppState, what: PathText) -> bool {
     let text = clipboard::format_paths(&texts(state.get_active_panel(), what));
     match clipboard::set_text(&text) {
-        Ok(()) => {
-            state
-                .dialogs
-                .replace(PopupType::info(t("clipboard_copied").replace("{}", &text)));
-        }
+        Ok(()) => state.toast(t("clipboard_copied").replace("{}", &text)),
         Err(e) => {
             state
                 .dialogs

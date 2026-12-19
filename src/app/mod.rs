@@ -15,6 +15,7 @@ pub mod form;
 pub mod git_local;
 pub mod git_ops;
 pub mod git_panel_load;
+pub mod help_topic;
 pub mod input;
 pub mod input_popup;
 pub mod jobs;

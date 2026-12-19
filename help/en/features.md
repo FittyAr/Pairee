@@ -2,6 +2,10 @@
 
 This manual provides a detailed description of the core interactive features, utilities, and integrations available in **Pairee**.
 
+`F1` opens this help where you are: in the viewer, the editor or a terminal screen it shows their section, and over a dialog (copy, search, the Git panel, the settings...) the page or section about it; `Esc` returns to the dialog. On the panels it opens the list of pages.
+
+Successes (a commit, a saved setup, a copied path...) are reported by a short message in the bottom-right corner that goes away by itself after a few seconds, without a box to close.
+
 ---
 
 ## 🖥️ 1. Panel Views & Custom Layouts
@@ -67,6 +71,7 @@ File operations in Pairee are asynchronous, running on a background worker queue
 * **File Panel Filter:** Apply an active glob filter (e.g., `*.rs`) to restrict the files shown in the current panel. Folders stay visible so you can keep navigating, the filter stays on in every folder the panel opens (and in the saved session), and the panel title shows it, e.g. `[filter: *.rs]`. Apply an empty mask to show everything again.
 * **Quick filter** (`Ctrl+Alt+F` in Norton, `f` in yazi, `Space /` in Neovim; also in the user menu): type part of a name and, as you type, the entries that contain it (any case) move to the top while the others stay listed but dimmed, so nothing is hidden and the cursor can still reach every file. The panel title shows it, e.g. `[quick: rep]`. `Enter` keeps it while you work in the folder; `Esc` in its prompt clears it (also one kept earlier), and leaving the folder drops it.
 
+<!-- help:copy -->
 ### 2.2 Copy & Move/Rename
 * **Background Processing:** Both copy and move tasks run asynchronously, showing real-time progress bars, byte transfer counts, file names, and percentages.
 * **Overwrite Resolution:** If a file exists at the target path, the *Already existing files* option decides: Ask, Overwrite, Skip, Overwrite older or Rename. With Ask, a dialog offers `o` overwrite, `a` overwrite older, `s` skip and `r` rename copy (the incoming file gets a free name), uppercase for all the files, and `x` to cancel the job.
@@ -76,6 +81,7 @@ File operations in Pairee are asynchronous, running on a background worker queue
   - *Copy target:* Resolves the symlink and copies the target data.
   - *Skip links:* Leaves links out.
 
+<!-- help:multi-rename -->
 ### 2.2.1 Multi-Rename Tool
 Press `Ctrl+Shift+F6` (`Ctrl+Shift+M` in the Standard preset; or **Files → Multi-Rename**) to rename every selected item (or the one under the cursor) in one go. The dialog shows a live preview table (old name, new name, status) that updates while you type; nothing is renamed until you press **Rename**.
 * **Name and extension masks:** `[N]` name without extension, `[N2-5]` characters 2 to 5, `[N3]` the 3rd character, `[N2-]` from the 2nd to the end, `[N2,3]` 3 characters from the 2nd, `[E]` extension (same ranges), `[P]` parent folder name, `[C]` counter, `[Y]` `[M]` `[D]` `[h]` `[m]` `[s]` modification date and time. Any other text is copied as is; an empty extension mask drops the dot.
@@ -85,6 +91,7 @@ Press `Ctrl+Shift+F6` (`Ctrl+Shift+M` in the Standard preset; or **Files → Mul
 * **Conflict detection:** rows with an empty name, characters the filesystem refuses (`<>:"/\|?*`, reserved names such as `CON` on Windows), duplicate names or names of other files in the folder are shown in red, and **Rename** stays disabled until they are fixed.
 * **Safe execution:** renames are ordered so no file is overwritten; swaps and cycles (`a → b`, `b → a`) go through a temporary name. If a rename fails, the ones already done are undone. Works on local and SSH/SFTP panels.
 
+<!-- help:delete -->
 ### 2.3 Secure Wipe & Deletion
 * **Normal Delete:** Moves files/folders to the system recycle bin or deletes them permanently depending on your settings (*Delete to Recycle Bin* in Settings › System, on by default). The confirmation says which: *Move … to the trash?* or *Permanently delete …? This cannot be undone.*
 * **Secure Wipe:** Overwrites the file's content several times with fixed patterns (0x00, 0xFF, 0x55 and zeros) before removing it, which makes recovery much harder; on SSDs it cannot be guaranteed.
@@ -109,11 +116,13 @@ Press `Ctrl+Shift+F6` (`Ctrl+Shift+M` in the Standard preset; or **Files → Mul
 
 ## 🔍 3. Search, Viewer, & Editor
 
+<!-- help:search -->
 ### 3.1 Advanced Search
 * **Filters:** Search folders recursively using wildcard name masks (e.g., `*.toml`, `src*`).
 * **Content Search:** Search for specific text strings inside files.
 * **Result Navigation:** The search results popup lists all matches. Select any match and press `Enter` to close the search and jump directly to that file in the active panel.
 
+<!-- help:viewer -->
 ### 3.2 Internal Viewer & Quick View
 * **Viewer Modes:** Toggle between plain Text mode and Hex Dump mode.
 * **Hex Dump View:** Displays offsets, hex values, and ASCII representation side-by-side. Excellent for inspecting binary files.
@@ -123,6 +132,7 @@ Press `Ctrl+Shift+F6` (`Ctrl+Shift+M` in the Standard preset; or **Files → Mul
 * **Encodings:** The encoding is detected (byte-order mark, UTF-16, UTF-8, legacy code pages such as Windows-1252 or Shift-JIS) and shown in the status line; `F8` switches it manually.
 * **Quick View:** Instantly displays a preview of the highlighted file in the opposite panel. Supports text file previews (first 256 KiB, in the detected encoding) and archive metadata listing.
 
+<!-- help:editor -->
 ### 3.3 Built-in Editor
 * All editing happens in the built-in editor (`F4`); Pairee never launches an external editor.
 * Undo/redo (`Ctrl+Z` / `Ctrl+Y`), save and save as (`Shift+F2`).
@@ -136,6 +146,7 @@ Press `Ctrl+Shift+F6` (`Ctrl+Shift+M` in the Standard preset; or **Files → Mul
 
 ---
 
+<!-- help:screens -->
 ## 🛠️ 4. In-App Screen Management (Multitasking)
 
 Pairee features a robust multitasking screens architecture. You can spawn several work environments concurrently (e.g., editing one file, viewing another, running a terminal execution, and browsing file panels).
@@ -154,6 +165,7 @@ Pairee features a robust multitasking screens architecture. You can spawn severa
 
 ---
 
+<!-- help:tools -->
 ## 🧰 5. Utilities & Advanced Tools
 
 * **Context Actions Menu:** Opens a popup menu containing actions (View, Edit, Copy, Move, Delete, Compress, Extract) relative to the highlighted file type. Detects archives (ZIP, 7z, RAR, ISO, TAR, GZ, BZ2, XZ...) and adds dynamic Archive Commands; **Extract** (`Shift+F2`) asks for the folder to unpack every selected archive into, proposing the other panel's folder (or the archives' own folder, with a note saying why, when the other panel shows an archive or a remote folder; a relative path is taken from the archives' folder), and **Test** decompresses every entry to check it.

@@ -111,3 +111,41 @@ fn a_new_file_opens_in_the_editor_when_asked() {
         assert_eq!(editing, open, "editor_open_new_files = {open}");
     }
 }
+
+/// F1 opens the help at the part for what is on screen, and closing it
+/// returns to the dialog it was pressed in.
+#[test]
+fn f1_opens_the_help_for_the_screen_or_the_dialog() {
+    use crate::app::state::PopupType;
+    use crate::app::state::popup::Help;
+    let mut h = Harness::new();
+    h.write("work/left/a.txt", "x");
+    // On the panels: the first page, in the list.
+    h.reread().focus("a.txt").keys("F1");
+    let help = h.state.dialogs.top_as::<Help>().expect("help");
+    assert_eq!(
+        (help.mode, help.cursor_idx, help.anchor.clone()),
+        (0, 0, None)
+    );
+    h.keys("Esc");
+    // Over the copy dialog: the copy section, and back to the dialog.
+    h.keys("@copy F1");
+    let help = h.state.dialogs.top_as::<Help>().expect("help over copy");
+    assert_eq!(help.anchor.as_deref(), Some("copy"));
+    assert_eq!(help.mode, 1, "straight into the reader");
+    let page = &help.docs[help.cursor_idx].1;
+    assert_eq!(page.file_stem().unwrap(), "features");
+    h.render();
+    let line = h.state.dialogs.top_as::<Help>().unwrap().anchor_line.get();
+    assert!(line.is_some_and(|l| l > 0), "the mark was found: {line:?}");
+    h.keys("Esc");
+    assert!(matches!(
+        h.state.dialogs.top(),
+        Some(PopupType::TransferPrompt(_))
+    ));
+    h.keys("Esc");
+    // In the viewer: the viewer section.
+    h.keys("@view F1");
+    let help = h.state.dialogs.top_as::<Help>().expect("help in viewer");
+    assert_eq!(help.anchor.as_deref(), Some("viewer"));
+}

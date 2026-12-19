@@ -64,8 +64,11 @@ fn fetch_success_shows_info_and_closes_progress() {
         },
         FollowUp::Info,
     );
-    assert_eq!(top_info(&st), Some(t("git_operation_success")));
-    assert_eq!(st.dialogs.depth(), 1, "progress popup removed");
+    assert_eq!(
+        st.toasts.items().last().map(|m| m.text.clone()),
+        Some(t("git_operation_success"))
+    );
+    assert!(st.dialogs.is_empty(), "progress popup removed");
 }
 
 #[test]
@@ -82,7 +85,10 @@ fn clone_runs_and_refreshes() {
         FollowUp::Cloned { show_hidden: false },
     );
     assert!(target.join("a.txt").exists());
-    assert_eq!(top_info(&st), Some(t("git_clone_success")));
+    assert_eq!(
+        st.toasts.items().last().map(|m| m.text.clone()),
+        Some(t("git_clone_success"))
+    );
 }
 
 /// Starts a fake operation whose job waits for `release`, then returns
@@ -132,8 +138,11 @@ async fn an_operation_done_despite_the_cancel_is_reported_as_done() {
     }
     release.send(()).unwrap();
     finish(&mut st).await;
-    assert_eq!(top_info(&st), Some(t("git_operation_done_before_cancel")));
-    assert_eq!(st.dialogs.depth(), 1, "progress popup removed");
+    assert_eq!(
+        st.toasts.items().last().map(|m| m.text.clone()),
+        Some(t("git_operation_done_before_cancel"))
+    );
+    assert!(st.dialogs.is_empty(), "progress popup removed");
 }
 
 #[tokio::test]

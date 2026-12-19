@@ -353,6 +353,8 @@ fn help_keeps_a_far_document_in_view() {
         cursor_idx: 59,
         scroll_y: 0,
         active_content: None,
+        anchor: None,
+        anchor_line: Default::default(),
     });
     let mut terminal = Terminal::new(TestBackend::new(100, 30)).expect("test terminal");
     terminal

@@ -101,9 +101,7 @@ pub fn reload_syntax_definitions(state: &mut AppState, settings: &Settings, anno
     if !errors.is_empty() {
         state.dialogs.push(PopupType::error(errors.join("\n\n")));
     } else if announce {
-        state
-            .dialogs
-            .push(PopupType::info(t("syntax_definitions_reloaded")));
+        state.toast(t("syntax_definitions_reloaded"));
     }
     state.mark_ui_dirty();
 }
@@ -146,7 +144,7 @@ mod tests {
         .unwrap();
         reload_syntax_definitions(&mut state, &settings, true);
         assert_eq!(highlighted(&state).as_deref(), Some("ReloadNotes"));
-        assert!(matches!(state.dialogs.top(), Some(PopupType::Info(_))));
+        assert!(!state.toasts.is_empty(), "a success is a short message");
         state.dialogs.clear();
 
         std::fs::write(&file, "name = ").unwrap();

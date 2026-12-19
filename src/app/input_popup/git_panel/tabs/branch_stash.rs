@@ -151,9 +151,7 @@ fn apply_stash(state: &mut AppState, repo_path: &Path, oid: String) {
         move |repo| crate::git::stash::stash_apply(repo, &oid).ctx("git_error_stash_apply_failed"),
         move |state, ()| {
             state.reload_git_panel(&reload);
-            state
-                .dialogs
-                .push(PopupType::info(t("git_operation_success")));
+            state.toast(t("git_operation_success"));
         },
     );
 }
