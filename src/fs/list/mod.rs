@@ -6,6 +6,7 @@ use std::path::Path;
 
 mod admin;
 pub mod branch;
+pub mod found;
 pub(crate) use admin::write_listing;
 mod sort;
 

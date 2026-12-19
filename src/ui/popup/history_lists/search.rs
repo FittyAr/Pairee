@@ -1,4 +1,4 @@
-use crate::app::input_popup::search::SEARCH_FORM;
+use crate::app::input_popup::search::{ROW_CONTENT, ROW_FOLDER, ROW_NAME, SEARCH_FORM};
 use crate::app::state::popup::SearchPrompt;
 use crate::app::state::popup::SearchResults;
 use crate::config::localization::t;
@@ -8,7 +8,7 @@ use crate::ui::popup::view::{DialogView, ViewCtx};
 use ratatui::{
     Frame,
     style::Style,
-    widgets::{Block, Borders, Clear, Paragraph},
+    widgets::{Block, Borders, Clear},
 };
 
 /// The search form: root folder, name and content queries, options and buttons.
@@ -17,12 +17,13 @@ impl DialogView for SearchPrompt {
         use ratatui::layout::{Constraint, Direction, Layout};
         let (theme, size) = (cx.theme, cx.area);
         let SearchPrompt {
+            search_root,
             query,
             content_query,
-            search_root,
             case_sensitive,
             search_target,
             cursor_idx,
+            ..
         } = self;
 
         let area = centered_rect_in(65, 40, size);
@@ -40,7 +41,7 @@ impl DialogView for SearchPrompt {
         let chunks = Layout::default()
             .direction(Direction::Vertical)
             .constraints([
-                Constraint::Length(1), // 0: Search in root folder
+                Constraint::Length(2), // 0: Search in root folder
                 Constraint::Length(2), // 1: File name pattern
                 Constraint::Length(2), // 2: Content query
                 Constraint::Length(1), // 3: Separator line
@@ -53,20 +54,19 @@ impl DialogView for SearchPrompt {
 
         let styles = kit::FocusStyles::from_theme(theme);
         let focus = kit::mouse::FormFocus::new(SEARCH_FORM, *cursor_idx);
-        f.render_widget(
-            Paragraph::new(format!(
-                " {} {}",
-                t("prompt_find_folder"),
-                search_root.to_string_lossy()
-            ))
-            .style(styles.normal),
+        kit::form_labelled_field(
+            f,
             chunks[0],
+            (&t("prompt_find_folder"), search_root),
+            ROW_FOLDER,
+            focus,
+            styles,
         );
         kit::form_labelled_field(
             f,
             chunks[1],
             (&t("prompt_find_pattern"), query),
-            0,
+            ROW_NAME,
             focus,
             styles,
         );
@@ -74,7 +74,7 @@ impl DialogView for SearchPrompt {
             f,
             chunks[2],
             (&t("prompt_find_content"), content_query),
-            1,
+            ROW_CONTENT,
             focus,
             styles,
         );
@@ -86,7 +86,7 @@ impl DialogView for SearchPrompt {
             f,
             chunks[4],
             &kit::checkbox_row(*case_sensitive, &t("sys_case_sensitive")),
-            2,
+            ROW_CONTENT + 1,
             focus,
             styles,
         );
@@ -98,7 +98,7 @@ impl DialogView for SearchPrompt {
                 t("search_target_label"),
                 t(search_target.label_key())
             ),
-            3,
+            ROW_CONTENT + 2,
             focus,
             styles,
         );
@@ -117,28 +117,32 @@ impl DialogView for SearchResults {
     fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
         let (theme, size) = (cx.theme, cx.area);
         let SearchResults {
-            query,
             results,
             cursor_idx,
             searching,
+            root,
+            ..
         } = self;
-        let mut title = t("search_results_title").replacen("{}", query, 1).replacen(
-            "{}",
-            &results.len().to_string(),
-            1,
-        );
+        let mut title = t("search_results_title")
+            .replacen("{}", &self.searched(), 1)
+            .replacen("{}", &results.len().to_string(), 1);
         if *searching {
             title.push_str(&t("searching_suffix"));
         }
         let rows = results
             .iter()
-            .map(|(path, is_dir)| {
-                let (icon, style) = if *is_dir {
+            .map(|hit| {
+                let (icon, style) = if hit.is_dir {
                     ("📁", Style::default().fg(theme.ui.info))
                 } else {
                     ("📄", theme.popup_fg())
                 };
-                (format!(" {}  {} ", icon, path.to_string_lossy()), style)
+                let shown = hit.path.strip_prefix(root).unwrap_or(&hit.path);
+                let mut row = format!(" {}  {} ", icon, shown.to_string_lossy());
+                if let Some(line) = &hit.line {
+                    row.push_str(&format!(" {}: {} ", line.number, line.text));
+                }
+                (row, style)
             })
             .collect();
         kit::ListPopup {
@@ -158,5 +162,19 @@ impl DialogView for SearchResults {
             scrollbar: None,
         }
         .render(f, theme);
+    }
+}
+
+impl SearchResults {
+    /// What the title says was searched: the name pattern, the text, or
+    /// both.
+    fn searched(&self) -> String {
+        match (self.name.is_empty(), self.content.is_empty()) {
+            (false, false) => t("search_results_both")
+                .replacen("{}", &self.name, 1)
+                .replacen("{}", &self.content, 1),
+            (true, _) => t("search_results_text").replace("{}", &self.content),
+            (false, true) => format!("\"{}\"", self.name),
+        }
     }
 }

@@ -9,6 +9,7 @@
 - **Help:** F1 opens the help at the section for where you are: the viewer, the editor, a terminal screen, or the dialog on top (copy, search, Git, settings, connections...); Esc returns to that dialog.
 - **Messages:** successes (a commit, a checkout, a saved setup, a copied path, reloaded syntax definitions, an installed plugin) are short messages in the bottom-right corner that go away by themselves instead of a box to close. Plugins get them with `level = "success"` or an `"info"` `timeout`, which is now honoured.
 - **Copy conflicts:** the dialog says when both files are identical (same size and date, or the same hash when verifying) and offers `i` *Skip identical*, which skips that file and every later identical one while still asking about the others.
+- **Find file:** the folder searched can be typed in the dialog (`~` and relative paths work); `F3`/`F4` view or edit a result and return to the list; `P` sends every result to the active panel, named by its path below the folder searched.
 
 ### Improved
 
@@ -16,6 +17,7 @@
 - **Compress:** the tagged items are untagged once the archive is queued, as copy and move do.
 - **Rename:** only the name is selected, without its extension: typing replaces `report` and keeps `.pdf` (`Ctrl+A` selects it all). The label reads “New name for "report.pdf":”.
 - **Git panel:** the `[staged]`, `[staged+]` and `[remote]` labels are translated.
+- **Find file results:** paths are shown relative to the folder searched, a content search shows the first matching line and its number, and the title says what was searched (name, text or both).
 
 ### Changed
 

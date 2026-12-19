@@ -70,7 +70,7 @@ pub fn read_branch(
 }
 
 /// `entry` named by its path relative to `root`.
-fn branch_entry(root: &Path, entry: VfsEntry) -> FileEntry {
+pub(super) fn branch_entry(root: &Path, entry: VfsEntry) -> FileEntry {
     let mut file = entry.into_file_entry();
     if let Ok(relative) = file.path.strip_prefix(root) {
         file.name = relative.to_string_lossy().into_owned();

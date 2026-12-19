@@ -15,21 +15,34 @@ use std::path::Path;
 /// encoding is detected on the first one).
 const CHUNK: usize = 1024 * 1024;
 
-/// `true` when the file at `path` contains `needle`. `cancelled` is polled
-/// while reading.
-pub fn file_contains(
+/// Longest line kept whole while looking for a match in it; a longer one
+/// keeps only its end (a match cut there is still found).
+const MAX_LINE: usize = 1024 * 1024;
+
+/// Characters of a matching line shown in the results.
+const SHOWN_LINE: usize = 200;
+
+/// The first line of a text file holding the searched text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MatchedLine {
+    /// 1-based.
+    pub number: u64,
+    /// The line, trimmed and cut to [`SHOWN_LINE`] characters.
+    pub text: String,
+}
+
+/// Where `needle` is in the file at `path`: `None` when it is not there,
+/// `Some(None)` in a binary file (no lines), else the first line holding
+/// it. `cancelled` is polled while reading.
+pub fn find_in_file(
     path: &Path,
     needle: &str,
     case_sensitive: bool,
     cancelled: &dyn Fn() -> bool,
-) -> bool {
-    let Ok(mut file) = std::fs::File::open(path) else {
-        return false;
-    };
+) -> Option<Option<MatchedLine>> {
+    let mut file = std::fs::File::open(path).ok()?;
     let mut chunk = vec![0u8; CHUNK];
-    let Some(first) = read_chunk(&mut file, &mut chunk, cancelled) else {
-        return false;
-    };
+    let first = read_chunk(&mut file, &mut chunk, cancelled)?;
     let detected = detect(&chunk[..first], first < CHUNK, EncodingPolicy::Detect);
     let mut search: Box<dyn Search> = if detected.binary {
         Box::new(BytesSearch::new(needle.as_bytes(), case_sensitive))
@@ -40,20 +53,19 @@ pub fn file_contains(
             // Case folding can lengthen text: keep a margin.
             keep_chars: needle.chars().count() * 2,
             carry: String::new(),
+            line: 1,
         })
     };
     let mut data = &chunk[detected.bom_len.min(first)..first];
     let mut last = first < CHUNK;
     loop {
-        if search.feed(data, last) {
-            return true;
+        if let Some(found) = search.feed(data, last) {
+            return Some(found);
         }
         if last {
-            return false;
+            return None;
         }
-        let Some(n) = read_chunk(&mut file, &mut chunk, cancelled) else {
-            return false;
-        };
+        let n = read_chunk(&mut file, &mut chunk, cancelled)?;
         data = &chunk[..n];
         last = n < CHUNK;
     }
@@ -83,22 +95,25 @@ fn read_chunk(
 
 /// A search fed one chunk at a time.
 trait Search {
-    /// `true` once the needle was seen (`last`: no more data follows).
-    fn feed(&mut self, data: &[u8], last: bool) -> bool;
+    /// What [`find_in_file`] returns once the needle was seen (`last`: no
+    /// more data follows).
+    fn feed(&mut self, data: &[u8], last: bool) -> Option<Option<MatchedLine>>;
 }
 
 /// Text decoded as a stream (a character cut by a chunk boundary is
-/// completed by the next chunk).
+/// completed by the next chunk) and searched line by line.
 struct TextSearch {
     decoder: encoding_rs::Decoder,
     matcher: Matcher,
     keep_chars: usize,
-    /// The end of the text seen so far.
+    /// The line being read, not ended yet.
     carry: String,
+    /// Number of the line in `carry`.
+    line: u64,
 }
 
 impl Search for TextSearch {
-    fn feed(&mut self, data: &[u8], last: bool) -> bool {
+    fn feed(&mut self, data: &[u8], last: bool) -> Option<Option<MatchedLine>> {
         let capacity = self
             .decoder
             .max_utf8_buffer_length(data.len())
@@ -106,16 +121,41 @@ impl Search for TextSearch {
         let mut text = std::mem::take(&mut self.carry);
         text.reserve(capacity);
         let _ = self.decoder.decode_to_string(data, &mut text, last);
-        if self.matcher.matches(&text) {
-            return true;
+        let mut rest = text.as_str();
+        while let Some(end) = rest.find('\n') {
+            let line = &rest[..end];
+            if self.matcher.matches(line) {
+                return Some(Some(self.found(line)));
+            }
+            self.line += 1;
+            rest = &rest[end + 1..];
         }
-        let cut = text
-            .char_indices()
-            .rev()
-            .nth(self.keep_chars.saturating_sub(1))
-            .map_or(0, |(i, _)| i);
-        self.carry = text.split_off(cut);
-        false
+        if self.matcher.matches(rest) {
+            return Some(Some(self.found(rest)));
+        }
+        // A very long line keeps only its end (enough for a match across
+        // the chunk boundary).
+        let keep = if rest.len() > MAX_LINE {
+            let cut = rest
+                .char_indices()
+                .rev()
+                .nth(self.keep_chars.saturating_sub(1))
+                .map_or(0, |(i, _)| i);
+            &rest[cut..]
+        } else {
+            rest
+        };
+        self.carry = keep.to_string();
+        None
+    }
+}
+
+impl TextSearch {
+    fn found(&self, line: &str) -> MatchedLine {
+        MatchedLine {
+            number: self.line,
+            text: line.trim().chars().take(SHOWN_LINE).collect(),
+        }
     }
 }
 
@@ -137,9 +177,9 @@ impl BytesSearch {
 }
 
 impl Search for BytesSearch {
-    fn feed(&mut self, data: &[u8], _last: bool) -> bool {
+    fn feed(&mut self, data: &[u8], _last: bool) -> Option<Option<MatchedLine>> {
         if self.needle.is_empty() {
-            return true;
+            return Some(None);
         }
         let mut haystack = std::mem::take(&mut self.carry);
         haystack.extend_from_slice(data);
@@ -152,7 +192,7 @@ impl Search for BytesSearch {
         });
         let keep = self.needle.len() - 1;
         self.carry = haystack[haystack.len().saturating_sub(keep)..].to_vec();
-        found
+        found.then_some(None)
     }
 }
 
@@ -164,7 +204,24 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("f");
         std::fs::write(&path, bytes).unwrap();
-        file_contains(&path, needle, false, &|| false)
+        find_in_file(&path, needle, false, &|| false).is_some()
+    }
+
+    #[test]
+    fn the_first_matching_line_is_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("f");
+        std::fs::write(&path, "one\ntwo\n   the Needle is here  \nneedle again\n").unwrap();
+        let found = find_in_file(&path, "needle", false, &|| false);
+        assert_eq!(
+            found,
+            Some(Some(MatchedLine {
+                number: 3,
+                text: "the Needle is here".into()
+            }))
+        );
+        std::fs::write(&path, b"\x00bin needle").unwrap();
+        assert_eq!(find_in_file(&path, "needle", false, &|| false), Some(None));
     }
 
     #[test]
@@ -192,7 +249,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("f");
         std::fs::write(&path, b"needle").unwrap();
-        assert!(!file_contains(&path, "needle", true, &|| true));
+        assert!(find_in_file(&path, "needle", true, &|| true).is_none());
     }
 
     /// Big files are searched too (they used to be skipped past 16 MiB),

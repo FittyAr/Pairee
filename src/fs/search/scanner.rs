@@ -3,25 +3,24 @@
 //! as soon as the receiver is dropped (the dialog was closed or a new
 //! search started).
 
-use super::content::file_contains;
-use super::types::{SearchQuery, SearchTarget};
+use super::content::find_in_file;
+use super::types::{SearchHit, SearchQuery, SearchTarget};
 use crate::fs::vfs::LocalVfs;
 use crate::fs::walk::{WalkOptions, Walker};
-use std::path::PathBuf;
 use tokio::sync::mpsc;
 
 /// Upper bound on the depth of the recursive directory walk.
 pub const MAX_SEARCH_DEPTH: usize = 32;
 
 /// Spawns a background task that searches for files and folders matching `query`.
-pub fn find_files(query: SearchQuery) -> mpsc::Receiver<(PathBuf, bool)> {
+pub fn find_files(query: SearchQuery) -> mpsc::Receiver<SearchHit> {
     let (tx, rx) = mpsc::channel(256);
     tokio::task::spawn_blocking(move || search(&query, &tx));
     rx
 }
 
 /// Walks the tree, sending each match until the receiver goes away.
-fn search(query: &SearchQuery, tx: &mpsc::Sender<(PathBuf, bool)>) {
+fn search(query: &SearchQuery, tx: &mpsc::Sender<SearchHit>) {
     let options = WalkOptions {
         max_depth: MAX_SEARCH_DEPTH,
         ..WalkOptions::default()
@@ -34,18 +33,22 @@ fn search(query: &SearchQuery, tx: &mpsc::Sender<(PathBuf, bool)>) {
         if !wanted(query, entry.is_dir) || !name_matches(query, &entry.name) {
             continue;
         }
-        let matches = match (&query.content, entry.is_dir) {
-            (None, _) => true,
-            (Some(_), true) => false,
+        let line = match (&query.content, entry.is_dir) {
+            (None, _) => None,
+            (Some(_), true) => continue,
             (Some(needle), false) => {
-                file_contains(&entry.path, needle, query.case_sensitive, &cancelled)
+                match find_in_file(&entry.path, needle, query.case_sensitive, &cancelled) {
+                    Some(line) => line,
+                    None => continue,
+                }
             }
         };
-        if matches
-            && tx
-                .blocking_send((entry.path.clone(), entry.is_dir))
-                .is_err()
-        {
+        let hit = SearchHit {
+            path: entry.path.clone(),
+            is_dir: entry.is_dir,
+            line,
+        };
+        if tx.blocking_send(hit).is_err() {
             return;
         }
     }

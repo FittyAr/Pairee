@@ -27,6 +27,8 @@ pub struct ListingRequest {
     pub want_attrs: bool,
     /// Branch view: every file of the subtree, named by relative path.
     pub branch: bool,
+    /// Find file results to list instead of the folder.
+    pub found: Option<std::sync::Arc<Vec<PathBuf>>>,
     /// A folder restored from the session (`state::restore_check`): when
     /// it cannot be read, list its nearest readable ancestor, else home.
     pub fallback: bool,
@@ -155,6 +157,15 @@ fn read_entries(
 ) -> anyhow::Result<Vec<FileEntry>> {
     let o = &req.options;
     let vfs = req.source.vfs();
+    if let Some(paths) = &req.found {
+        return Ok(crate::fs::list::found::read_found(
+            vfs.as_ref(),
+            path,
+            paths,
+            o,
+            cancelled,
+        ));
+    }
     if req.branch {
         let ctl = BranchControl {
             cancelled,

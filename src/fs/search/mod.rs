@@ -1,9 +1,9 @@
-mod content;
+pub mod content;
 pub mod scanner;
 pub mod types;
 
 pub use scanner::find_files;
-pub use types::{SearchQuery, SearchTarget};
+pub use types::{SearchHit, SearchQuery, SearchTarget};
 
 #[cfg(test)]
 mod tests {
@@ -27,7 +27,7 @@ mod tests {
 
         let mut rx = find_files(query);
         let mut found = Vec::new();
-        while let Some((path, _)) = rx.recv().await {
+        while let Some(SearchHit { path, .. }) = rx.recv().await {
             found.push(path);
         }
         assert_eq!(found.len(), 2);
@@ -49,7 +49,7 @@ mod tests {
 
         let mut rx = find_files(query);
         let mut found = Vec::new();
-        while let Some((path, _)) = rx.recv().await {
+        while let Some(SearchHit { path, .. }) = rx.recv().await {
             found.push(path);
         }
         assert_eq!(found.len(), 1);
@@ -73,7 +73,7 @@ mod tests {
         };
         let mut rx = find_files(query_dirs);
         let mut found_dirs = Vec::new();
-        while let Some((path, is_dir)) = rx.recv().await {
+        while let Some(SearchHit { path, is_dir, .. }) = rx.recv().await {
             found_dirs.push((path, is_dir));
         }
         assert_eq!(found_dirs.len(), 1);
@@ -90,7 +90,7 @@ mod tests {
         };
         let mut rx = find_files(query_files_cs);
         let mut found_files = Vec::new();
-        while let Some((path, is_dir)) = rx.recv().await {
+        while let Some(SearchHit { path, is_dir, .. }) = rx.recv().await {
             found_files.push((path, is_dir));
         }
         assert_eq!(found_files.len(), 1);
@@ -107,7 +107,7 @@ mod tests {
         };
         let mut rx = find_files(query_files_cs_fail);
         let mut found_files_fail = Vec::new();
-        while let Some((path, _)) = rx.recv().await {
+        while let Some(SearchHit { path, .. }) = rx.recv().await {
             found_files_fail.push(path);
         }
         assert_eq!(found_files_fail.len(), 0);
@@ -134,9 +134,10 @@ mod tests {
         let mut found = Vec::new();
         let timeout = std::time::Duration::from_secs(5);
         let start = std::time::Instant::now();
-        while let Some((path, _)) = tokio::time::timeout(timeout - start.elapsed(), rx.recv())
-            .await
-            .unwrap_or(None)
+        while let Some(SearchHit { path, .. }) =
+            tokio::time::timeout(timeout - start.elapsed(), rx.recv())
+                .await
+                .unwrap_or(None)
         {
             found.push(path);
         }

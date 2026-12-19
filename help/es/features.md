@@ -118,9 +118,11 @@ Pulse `Ctrl+Shift+F6` (`Ctrl+Shift+M` en el preset Estándar; o **Archivos → R
 
 <!-- help:search -->
 ### 3.1 Búsqueda Avanzada
+* **Carpeta:** El diálogo empieza en la carpeta del panel activo; suba al campo *Buscar en carpeta* para buscar en otra (`~` es su carpeta personal y una ruta relativa se lee desde la carpeta del panel).
 * **Filtros:** Busca archivos recursivamente con filtros por nombre (ej. `*.toml`, `src*`).
-* **Búsqueda por Contenido:** Busca palabras o fragmentos de texto dentro de los archivos.
-* **Navegación de Resultados:** La lista de resultados de búsqueda le permite seleccionar cualquier archivo y presionar `Enter` para saltar directamente a él en el panel activo.
+* **Búsqueda por Contenido:** Busca palabras o fragmentos de texto dentro de los archivos, en cualquier codificación.
+* **Resultados:** Cada coincidencia se nombra por su ruta debajo de la carpeta buscada y, al buscar contenido, también muestra la primera línea que coincide con su número (*sub/notas.txt  2: la línea buscada*). El título indica qué se buscó.
+* **Navegación de Resultados:** `Enter` cierra la búsqueda y salta al archivo en el panel activo. `F3` muestra y `F4` edita el archivo seleccionado; al cerrar el visor o el editor los resultados siguen ahí. `P` lista todos los resultados en el panel activo (*[resultados de búsqueda]* en su título), donde se pueden copiar, mover, borrar o ver como cualquier archivo; al salir de la carpeta la lista termina.
 
 <!-- help:viewer -->
 ### 3.2 Visor Interno y Vista Rápida

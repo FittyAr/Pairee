@@ -32,12 +32,16 @@ pub struct QuickFilterPrompt {
     pub input: TextField,
 }
 
-/// Find file (Alt+F7): name and content patterns, options and buttons.
+/// Find file (Alt+F7): the folder, name and content patterns, options and
+/// buttons.
 #[derive(Debug, Clone)]
 pub struct SearchPrompt {
+    /// Folder searched (`~`, and paths relative to the panel's folder).
+    pub search_root: TextField,
+    /// The active panel's folder, which a relative folder is read from.
+    pub panel_folder: PathBuf,
     pub query: TextField,
     pub content_query: TextField,
-    pub search_root: PathBuf,
     pub case_sensitive: bool,
     pub search_target: crate::fs::search::SearchTarget,
     pub cursor_idx: usize,
@@ -46,8 +50,13 @@ pub struct SearchPrompt {
 /// Files found by Find file, filled while the search runs.
 #[derive(Debug, Clone)]
 pub struct SearchResults {
-    pub query: String,
-    pub results: Vec<(PathBuf, bool)>,
+    /// Name pattern searched (may be empty).
+    pub name: String,
+    /// Text searched inside files (may be empty).
+    pub content: String,
+    /// Folder searched: the results are shown relative to it.
+    pub root: PathBuf,
+    pub results: Vec<crate::fs::search::SearchHit>,
     pub cursor_idx: usize,
     pub searching: bool,
 }

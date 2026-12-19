@@ -118,9 +118,11 @@ Press `Ctrl+Shift+F6` (`Ctrl+Shift+M` in the Standard preset; or **Files → Mul
 
 <!-- help:search -->
 ### 3.1 Advanced Search
+* **Folder:** The dialog starts on the active panel's folder; move up to the *Search folder* field to search another one (`~` is your home folder, and a relative path is read from the panel's folder).
 * **Filters:** Search folders recursively using wildcard name masks (e.g., `*.toml`, `src*`).
-* **Content Search:** Search for specific text strings inside files.
-* **Result Navigation:** The search results popup lists all matches. Select any match and press `Enter` to close the search and jump directly to that file in the active panel.
+* **Content Search:** Search for specific text strings inside files, in any encoding.
+* **Results:** Each match is named by its path below the folder searched, and a content search also shows the first matching line with its number (*sub/notes.txt  2: the needle line*). The title says what was searched.
+* **Result Navigation:** `Enter` closes the search and jumps to the file in the active panel. `F3` views and `F4` edits the selected file; the results are there again when the viewer or the editor is closed. `P` lists every result in the active panel (*[search results]* in its title), where they can be copied, moved, deleted or viewed like any files; leaving the folder ends the list.
 
 <!-- help:viewer -->
 ### 3.2 Internal Viewer & Quick View

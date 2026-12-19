@@ -83,10 +83,10 @@ pub fn process_search_updates(state: &mut AppState) {
         // Threads report in the order they finish: the finished list is
         // sorted by path, as the panels sort names.
         Some(mut hits) => {
-            hits.sort_by(|(a, _), (b, _)| {
+            hits.sort_by(|a, b| {
                 crate::fs::list::compare_names(
-                    &a.to_string_lossy(),
-                    &b.to_string_lossy(),
+                    &a.path.to_string_lossy(),
+                    &b.path.to_string_lossy(),
                     natural,
                     false,
                 )

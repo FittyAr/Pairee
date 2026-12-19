@@ -21,7 +21,7 @@ impl AppState {
             .map(|panel| WatchTarget {
                 dir: panel.current_path.clone(),
                 remote: panel.source.remote().cloned(),
-                recursive: panel.branch_view,
+                recursive: panel.branch_view || panel.found.is_some(),
             })
             .collect()
     }

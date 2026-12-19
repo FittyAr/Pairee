@@ -79,12 +79,14 @@ fn panel_prompt_action(state: &mut AppState, action: &Action) -> bool {
             input: active.quick_filter_mask.clone().unwrap_or_default().into(),
         }),
         Action::FindFile => PopupType::SearchPrompt(SearchPrompt {
+            search_root: TextField::new(active.current_path.to_string_lossy()),
+            panel_folder: active.current_path.clone(),
             query: Default::default(),
             content_query: Default::default(),
-            search_root: active.current_path.clone(),
             case_sensitive: false,
             search_target: crate::fs::search::SearchTarget::Any,
-            cursor_idx: 0,
+            // The name comes first; the folder is above it.
+            cursor_idx: crate::app::input_popup::search::ROW_NAME,
         }),
         Action::TaskList => PopupType::TaskListDialog(TaskListDialog {
             tasks: get_process_list(),

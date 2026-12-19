@@ -183,7 +183,16 @@ fn skip_identical_skips_every_identical_file_and_still_asks_for_others() {
             .and_then(|t| t.active_conflict_info.clone())
     };
     h.reread().focus("a.txt").keys("Insert*3 @copy Enter");
-    h.wait_until("first copy", |h| h.exists("work/right/c.txt"));
+    // Every job finished: nothing writes c.txt any more.
+    h.wait_until("first copy", |h| {
+        h.state.transfer.as_ref().is_some_and(|t| {
+            let jobs = t.engine.queue.get_all();
+            !jobs.is_empty()
+                && jobs
+                    .iter()
+                    .all(crate::fs::transfer::job::TransferJob::is_terminal)
+        })
+    });
     h.settle();
     // c.txt changes in the destination: no longer identical.
     h.write("work/right/c.txt", "changed");
@@ -191,18 +200,36 @@ fn skip_identical_skips_every_identical_file_and_still_asks_for_others() {
         .reread()
         .focus("a.txt")
         .keys("Insert*3 @copy Enter");
-    h.wait_until("identical conflict", |h| conflict(h).is_some());
-    let (_, file, info) = conflict(&h).unwrap();
-    assert!(info.identical, "{file:?}");
-    h.assert_screen("[i] Skip identical");
-    h.keys("i");
-    h.wait_until("c.txt asks", |h| {
-        conflict(h).is_some_and(|(_, file, _)| file.ends_with("c.txt"))
-    });
-    let (_, _, info) = conflict(&h).unwrap();
-    assert!(!info.identical);
-    h.assert_no_screen("[i] Skip identical");
-    h.keys("s");
+    // The files may be asked about in any order: [i] answers the first
+    // identical one, the others are then skipped without a question, while
+    // the changed c.txt is still asked about.
+    let mut asked = Vec::new();
+    while asked.len() < 3 {
+        h.wait_until("a question", |h| {
+            conflict(h).is_some_and(|(_, file, _)| !asked.contains(&file))
+                || h.state.transfer.as_ref().is_some_and(|t| {
+                    t.engine
+                        .queue
+                        .get_all()
+                        .iter()
+                        .all(crate::fs::transfer::job::TransferJob::is_terminal)
+                })
+        });
+        let Some((_, file, info)) = conflict(&h).filter(|(_, file, _)| !asked.contains(file))
+        else {
+            break;
+        };
+        assert_eq!(info.identical, !file.ends_with("c.txt"), "{file:?}");
+        if info.identical {
+            h.assert_screen("[i] Skip identical");
+            h.keys("i");
+        } else {
+            h.assert_no_screen("[i] Skip identical");
+            h.keys("s");
+        }
+        asked.push(file);
+    }
     h.settle();
+    assert_eq!(asked.len(), 2, "{asked:?}");
     assert_eq!(h.read("work/right/c.txt"), b"changed");
 }

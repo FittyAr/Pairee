@@ -48,6 +48,9 @@ pub struct PanelState {
     /// Branch view: every file below `current_path`, flat (Total
     /// Commander's Ctrl+B). Leaving the folder turns it off.
     pub branch_view: bool,
+    /// Files sent here from Find file's results; shown while the panel
+    /// stays on the folder searched.
+    pub found: Option<FoundList>,
     /// The running listing is an automatic refresh: no "Loading…" title.
     pub quiet_listing: bool,
     /// Directory whose contents `entries` currently show.
@@ -67,6 +70,14 @@ pub struct PanelState {
     pub nav: super::nav_history::NavHistory,
     /// Active visual selection (`visual_mode`).
     pub visual: Option<super::visual::VisualSelection>,
+}
+
+/// Find file results shown in a panel ([`PanelState::found`]).
+#[derive(Debug, Clone)]
+pub struct FoundList {
+    /// The folder searched: the files are named relative to it.
+    pub root: PathBuf,
+    pub paths: std::sync::Arc<Vec<PathBuf>>,
 }
 
 impl PanelState {
@@ -90,6 +101,7 @@ impl PanelState {
             git_statuses: std::collections::HashMap::new(),
             listing: JobSlot::new(),
             branch_view: false,
+            found: None,
             quiet_listing: false,
             listed_path: None,
             restore_check: None,
@@ -199,6 +211,17 @@ impl PanelState {
         self.current_path = path;
         self.cursor_index = 0;
         self.clear_selection();
+    }
+
+    /// Shows `paths`, found below `root`, as the panel's files (on the
+    /// local disk).
+    pub fn show_found(&mut self, root: PathBuf, paths: Vec<PathBuf>) {
+        self.open_local(root.clone());
+        self.branch_view = false;
+        self.found = Some(FoundList {
+            root,
+            paths: std::sync::Arc::new(paths),
+        });
     }
 
     /// [`Self::open_path`] for a local folder (drives, tree, histories,

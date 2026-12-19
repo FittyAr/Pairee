@@ -1,4 +1,15 @@
+use super::content::MatchedLine;
 use std::path::PathBuf;
+
+/// A file or folder that matched a search.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SearchHit {
+    pub path: PathBuf,
+    pub is_dir: bool,
+    /// The first line holding the searched text (content searches of text
+    /// files only).
+    pub line: Option<MatchedLine>,
+}
 
 /// Search query target types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

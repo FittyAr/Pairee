@@ -4,11 +4,9 @@
 
 use super::{JobContext, JobSlot};
 use crate::fs::search::SearchQuery;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// A match: its path and whether it is a folder.
-pub type SearchHit = (PathBuf, bool);
+pub use crate::fs::search::SearchHit;
 
 /// Most matches a search lists.
 pub const MAX_RESULTS: usize = 500;

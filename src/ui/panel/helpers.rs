@@ -45,7 +45,9 @@ pub(crate) fn fit_panel_title(panel: &PanelState, settings: &Settings, width: us
     let git_branch = panel.git_branch.as_deref().filter(|_| settings.git_enabled);
     let git_badge = |name: &str| format!(" [git: {name}]");
 
-    let branch = if panel.branch_view {
+    let branch = if panel.found.is_some() {
+        format!(" {}", t("panel_found_view"))
+    } else if panel.branch_view {
         format!(" {}", t("panel_branch_view"))
     } else {
         String::new()

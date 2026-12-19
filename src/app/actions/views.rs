@@ -22,6 +22,7 @@ pub fn handle(state: &mut AppState, action: &Action, context: &AppContext) -> bo
 fn toggle_branch_view(state: &mut AppState, show_hidden: bool) -> bool {
     let panel = state.get_active_panel_mut();
     panel.branch_view = !panel.branch_view;
+    panel.found = None;
     panel.cursor_index = 0;
     panel.clear_selection();
     state.refresh_panel(state.panels.active, show_hidden, true);

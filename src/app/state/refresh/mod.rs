@@ -96,6 +96,10 @@ impl AppState {
                 self.frecency.visit(&path, crate::config::frecency::now());
             }
         }
+        // Search results belong to the folder searched.
+        if panel.found.as_ref().is_some_and(|found| found.root != path) {
+            panel.found = None;
+        }
         if skip_auto_update(limit, panel.entries.len(), changed || force) {
             return;
         }
@@ -106,6 +110,7 @@ impl AppState {
             quick_filter_mask: panel.quick_filter_mask.clone(),
             want_attrs: panel.view_mode.needs_attrs(),
             branch: panel.branch_view,
+            found: panel.found.as_ref().map(|found| found.paths.clone()),
             fallback: panel
                 .restore_check
                 .as_ref()
