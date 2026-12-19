@@ -312,7 +312,17 @@ fn a_conflict_names_the_file_and_offers_the_answers() {
     h.render();
     let hit = h.state.hits.at(x, y).expect("the dialog is recorded");
     assert_eq!(hit.target, HitTarget::PopupBody);
-    assert_eq!(hit.area.width, 60, "the conflict dialog's own body");
+    // As wide as a line of answers, so none is split.
+    let widest = t("transfer_conflict_keys")
+        .lines()
+        .map(crate::text_width::display_width)
+        .max()
+        .unwrap();
+    assert_eq!(
+        usize::from(hit.area.width),
+        widest + 2,
+        "the conflict dialog's own body"
+    );
 }
 
 #[test]

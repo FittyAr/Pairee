@@ -86,6 +86,9 @@ pub fn title_cells(area: Rect) -> Vec<Rect> {
 }
 
 pub fn render_menu(f: &mut Frame, area: Rect, context: &AppContext, state: &AppState) {
+    // The bar may lie over the top row of the panels: blank it first, or
+    // the panel titles show through between the menu titles and the clock.
+    f.render_widget(ratatui::widgets::Clear, area);
     let menu_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([

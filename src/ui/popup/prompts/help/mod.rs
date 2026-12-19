@@ -47,17 +47,26 @@ fn render(
     // The key hint gets the bottom row, under both panes (not over them).
     let [panes_area, hint_area] =
         Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(area);
+    let current_docs = if *active_tab == 0 { docs } else { plugin_docs };
+    // The document list is as wide as its longest title needs (borders,
+    // the cursor marker and a space), between a quarter and two fifths.
+    let longest = current_docs
+        .iter()
+        .map(|(title, _)| crate::text_width::display_width(title))
+        .max()
+        .unwrap_or(0);
+    let wanted = u16::try_from(longest + LIST_CHROME).unwrap_or(u16::MAX);
+    let list_width = wanted.clamp(
+        panes_area.width * LIST_MIN_PERCENT / 100,
+        panes_area.width * LIST_MAX_PERCENT / 100,
+    );
     // Split into Left (list) and Right (content viewer)
     let chunks = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Percentage(25), // 25% for document list
-            Constraint::Percentage(75), // 75% for content
-        ])
+        .constraints([Constraint::Length(list_width), Constraint::Min(0)])
         .split(panes_area);
 
     // 1. Render Left panel (document selection list)
-    let current_docs = if *active_tab == 0 { docs } else { plugin_docs };
     let list = DocList {
         focused: *mode == 0,
         active_tab: *active_tab,
@@ -100,6 +109,13 @@ fn render(
         hint_area,
     );
 }
+
+/// Columns a document title needs around it in the list: the borders,
+/// the cursor marker and a space.
+const LIST_CHROME: usize = 6;
+/// Narrowest and widest share of the help window the document list takes.
+const LIST_MIN_PERCENT: u16 = 25;
+const LIST_MAX_PERCENT: u16 = 40;
 
 /// Yellow border on the focused pane, the theme border otherwise.
 fn focus_color(focused: bool, theme: &ResolvedTheme) -> Color {

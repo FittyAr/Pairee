@@ -24,6 +24,19 @@ pub fn poll_folder_scan(state: &mut AppState) -> bool {
     ) {
         state.dialogs.pop();
     }
+    // Listed in the panels' name order ("treat digits as numbers").
+    let natural = state.natural_sort();
+    let outcome = outcome.map(|mut items| {
+        items.sort_by(|a, b| {
+            crate::fs::list::compare_names(
+                &a.rel_path.to_string_lossy(),
+                &b.rel_path.to_string_lossy(),
+                natural,
+                false,
+            )
+        });
+        items
+    });
     match (outcome, purpose) {
         (Ok(items), Some(ScanPurpose::Compare)) => show_compare(state, &items),
         (Ok(items), Some(ScanPurpose::Sync)) => {

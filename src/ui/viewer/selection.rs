@@ -104,6 +104,17 @@ impl ViewerState {
         self.reveal_line(line, height);
     }
 
+    /// Whether line `line` was painted whole last frame at the current
+    /// scroll (a search hit already in view does not scroll the text).
+    pub fn is_painted(&self, line: usize) -> bool {
+        let layout = self.layout.borrow();
+        layout.rows.first().is_some_and(|r| r.0 == self.scroll)
+            && layout
+                .rows
+                .iter()
+                .any(|&(l, top, rows)| l == line && top + rows <= layout.area.bottom())
+    }
+
     /// Text rows shown last frame (a page when nothing was painted yet).
     pub fn text_rows(&self) -> usize {
         match self.layout.borrow().area.height {

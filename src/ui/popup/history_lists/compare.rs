@@ -5,7 +5,10 @@ use crate::ui::popup::centered_rect_in;
 use crate::ui::popup::kit::{ListPopup, Scroll};
 use crate::ui::popup::view::{DialogView, ViewCtx};
 use crate::ui::scrollbar::ScrollTargetId;
-use crate::ui::text_width::pad_to_width;
+use crate::ui::text_width::{fit_to_width, pad_to_width};
+
+/// Columns of the name in a result row (a longer name is cut with `…`).
+const NAME_WIDTH: usize = 40;
 use ratatui::{Frame, style::Style};
 
 impl DialogView for CompareFoldersResult {
@@ -24,7 +27,7 @@ impl DialogView for CompareFoldersResult {
                 (
                     format!(
                         " {} | {} ",
-                        pad_to_width(&entry.name, 40),
+                        fit_to_width(&entry.name, NAME_WIDTH),
                         pad_to_width(&t(status_key), 20)
                     ),
                     Style::default().fg(color),

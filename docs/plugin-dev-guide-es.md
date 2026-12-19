@@ -708,7 +708,7 @@ En el Gestor de Complementos (pestaña Instalados) `c` o Enter abre los ajustes 
 ## 14. Probar su Complemento Localmente
 
 1. **Coloque la carpeta de su complemento** bajo `~/.config/FittyAr/Pairee/plugins/<nombre>.pairee/`; el `name` del manifiesto debe ser `<nombre>`.
-2. **Dele confianza si la necesita**: carga como no confiable (aislado). Aparece en la pestaña *Instalados* del Administrador de Plugins marcado `[M]` (copiado a mano), donde `t` le da confianza y `e` lo activa o desactiva; `trusted = true` bajo `[plugins.<nombre>]` en `config.toml` hace lo mismo. No se agrega a `plugins.lock`, así que nunca se actualiza desde el registro. La confianza sigue al código: copiar una carpeta sobre un plugin instalado desde el registro, o instalar su copia local sobre él, restablece su confianza (y lo mismo ocurre al instalar la versión del registro sobre su copia).
+2. **Dele confianza si la necesita**: carga como no confiable (aislado). Aparece en la pestaña *Instalados* del Administrador de plugins marcado `[M]` (copiado a mano), donde `t` le da confianza y `e` lo activa o desactiva; `trusted = true` bajo `[plugins.<nombre>]` en `config.toml` hace lo mismo. No se agrega a `plugins.lock`, así que nunca se actualiza desde el registro. La confianza sigue al código: copiar una carpeta sobre un plugin instalado desde el registro, o instalar su copia local sobre él, restablece su confianza (y lo mismo ocurre al instalar la versión del registro sobre su copia).
 3. Ejecute Pairee y revise los registros en `~/.cache/FittyAr/Pairee/app.log` para ver los eventos de ejecución. Los errores de Lua indican el archivo y la línea de donde vienen: `<nombre>/main.lua:12:`, o `<nombre>/lib/util.lua:3:` para un módulo cargado con `require`.
 
 ---
@@ -737,7 +737,7 @@ Se ejecutan desde dentro de la carpeta del complemento (actúan sobre el directo
   * **Orden:** el `name` y el `author` del plugin se comprueban antes de descargar, escribir o borrar nada.
 
 ### 15.2 Herramientas de Desarrollo en TUI y Asistente de PR
-Las herramientas interactivas de desarrollo en TUI (accesibles a través de **Barra de menú (F9) → Archivos → Comandos plugin** → pestaña `Herramientas de Desarrollo` cuando el modo desarrollador está activo) ofrecen el siguiente conjunto de utilidades:
+Las herramientas interactivas de desarrollo en TUI (accesibles a través de **Barra de menú (F9) → Archivos → Comandos plugin** → pestaña `Herramientas de desarrollo` cuando el modo desarrollador está activo) ofrecen el siguiente conjunto de utilidades:
 
 * **Seleccionar Plugin Activo (Opción 0):** Abre un modal interactivo con la lista de plugins detectados en el sistema. Enumera todos los plugins encontrados bajo `plugins_dev_dir` (la carpeta de desarrollo, `plugins-dev` junto a la carpeta de plugins por defecto: `~/.config/FittyAr/Pairee/plugins-dev` en Linux) y escanea las rutas actuales de los paneles activos (Panel 1 y Panel 2) en busca de un archivo `manifest.toml`, permitiéndole seleccionar su objetivo de desarrollo directamente con el teclado.
 * **Inicializar plantilla (Opción 1):** Guía paso a paso al desarrollador para crear un nuevo esqueleto de plugin en el directorio de desarrollo. Después, selecciónelo en la Opción 0; mientras haya un plugin activo, la Opción 1 está deshabilitada.

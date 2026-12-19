@@ -132,7 +132,10 @@ impl PanelState {
         let Some(parent) = path.parent() else {
             return;
         };
-        self.open_path(parent.to_path_buf());
+        // Already listed here: only the cursor moves, the tags stay.
+        if parent != self.current_path {
+            self.open_path(parent.to_path_buf());
+        }
         self.pending_focus = Some(crate::fs::file_name_lossy(path));
     }
 

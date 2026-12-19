@@ -35,13 +35,7 @@ pub(crate) fn render_jobs_sidebar(
         let color = crate::ui::transfer::status_color(theme, job.status);
 
         let title_line = format!("#{} {} - {}", idx + 1, op_name, status_str);
-        let dest_str = t("transfer_job_dest").replace(
-            "{}",
-            &job.destination
-                .file_name()
-                .unwrap_or(job.destination.as_os_str())
-                .to_string_lossy(),
-        );
+        let dest_str = place_line(job);
 
         let mut item_style = Style::default().fg(color);
         if is_selected {
@@ -104,6 +98,19 @@ pub(crate) fn render_jobs_sidebar(
             id: ScrollTargetId::TransferJobs,
         },
     );
+}
+
+/// The job's second row: where it writes, or for a job with no destination
+/// (a delete) the folder its items are in.
+fn place_line(job: &crate::fs::transfer::job::TransferJob) -> String {
+    let (key, path) = if job.destination.as_os_str().is_empty() {
+        let folder = job.sources.first().and_then(|p| p.parent());
+        ("transfer_job_from", folder.unwrap_or(&job.destination))
+    } else {
+        ("transfer_job_dest", job.destination.as_path())
+    };
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    t(key).replace("{}", &name.to_string_lossy())
 }
 
 /// Rows of one job in the list: title, destination, blank.

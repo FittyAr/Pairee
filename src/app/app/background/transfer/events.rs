@@ -115,6 +115,14 @@ pub fn handle_transfer_event(
         TransferEvent::ConflictDetected { file, conflict, .. } => {
             transfer.active_conflict_info = Some((job_id, file, conflict));
             transfer.view_mode = crate::app::state::TransferViewMode::Expanded;
+            // The inspector shows the job that asks, not the one selected.
+            let jobs = transfer.engine.queue.get_all();
+            if let Some(idx) = jobs.iter().position(|j| j.id == job_id)
+                && idx != transfer.queue_cursor
+            {
+                transfer.queue_cursor = idx;
+                transfer.file_list_cursor = 0;
+            }
             state
                 .dialogs
                 .replace(crate::app::state::types::PopupType::TransferPanel(

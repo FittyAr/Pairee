@@ -66,10 +66,14 @@ pub(super) fn run(
             );
             return submit(state, direction, job, command);
         }
-        FsCommand::MakeDir { path } => crate::fs::create_directory(path, false)
+        FsCommand::MakeDir { path, .. } => crate::fs::create_directory(path, false)
             .map(drop)
             .map_err(|e| e.to_string()),
-        FsCommand::RemoveDir { path } => std::fs::remove_dir(path).map_err(|e| e.to_string()),
+        FsCommand::RemoveDir { path, levels } => path
+            .ancestors()
+            .take(*levels)
+            .try_for_each(std::fs::remove_dir)
+            .map_err(|e| e.to_string()),
         FsCommand::MakeFile { path } => {
             crate::fs::create_empty_file(path).map_err(|e| e.to_string())
         }

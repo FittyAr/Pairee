@@ -16,17 +16,14 @@ impl DialogView for TreeView {
         } = self;
         let rows = nodes
             .iter()
-            .map(|node| {
-                let prefix = if node.is_dir { "▶ " } else { "  " };
+            .zip(branches(nodes))
+            .map(|(node, prefix)| {
                 let style = if node.is_dir {
                     Style::default().fg(theme.ui.info)
                 } else {
                     theme.popup_fg()
                 };
-                (
-                    format!("{}{}{}", "  ".repeat(node.depth), prefix, node.name),
-                    style,
-                )
+                (format!("{prefix}{}", node.name), style)
             })
             .collect();
         ListPopup {
@@ -42,5 +39,58 @@ impl DialogView for TreeView {
             scrollbar: None,
         }
         .render(f, theme);
+    }
+}
+
+/// The tree lines in front of each node (`├─`, `└─` for the last child,
+/// `│ ` under a folder whose siblings go on), so the nesting reads at a
+/// glance; the top rows (the root and `..`) have none.
+fn branches(nodes: &[crate::app::state::TreeNode]) -> Vec<String> {
+    // Whether each node has a sibling further down, found from the end.
+    let mut more = vec![false; nodes.len()];
+    let mut seen: Vec<bool> = Vec::new();
+    for (i, node) in nodes.iter().enumerate().rev() {
+        seen.resize(node.depth + 1, false);
+        more[i] = seen[node.depth];
+        seen[node.depth] = true;
+    }
+    let mut open: Vec<bool> = Vec::new();
+    nodes
+        .iter()
+        .zip(more)
+        .map(|(node, more)| {
+            if node.depth == 0 {
+                return String::new();
+            }
+            open.resize(node.depth, false);
+            let mut prefix: String = open[1..]
+                .iter()
+                .map(|&on| if on { "│ " } else { "  " })
+                .collect();
+            prefix.push_str(if more { "├─" } else { "└─" });
+            open.push(more);
+            prefix
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::branches;
+    use crate::app::state::TreeNode;
+
+    fn node(depth: usize) -> TreeNode {
+        TreeNode {
+            depth,
+            name: String::new(),
+            path: Default::default(),
+            is_dir: true,
+        }
+    }
+
+    #[test]
+    fn nested_folders_get_tree_lines() {
+        let nodes = [node(0), node(1), node(2), node(2), node(1), node(2)];
+        assert_eq!(branches(&nodes), ["", "├─", "│ ├─", "│ └─", "└─", "  └─"]);
     }
 }

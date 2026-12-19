@@ -191,10 +191,17 @@ impl AppState {
             return;
         };
         let is_repeat = vw.last_search.as_ref() == Some(&query);
-        let from = if is_repeat && !backward {
-            vw.scroll + 1
+        // From the cursor line when it is in view (it moves to each hit),
+        // else from the top of the page.
+        let start = if vw.is_painted(vw.cursor) {
+            vw.cursor
         } else {
             vw.scroll
+        };
+        let from = if is_repeat && !backward {
+            start + 1
+        } else {
+            start
         };
         vw.last_search = Some(query.clone());
         vw.last_case_sensitive = case_sensitive;
@@ -252,8 +259,12 @@ fn apply_search_hit(state: &mut AppState, hit: SearchHit) {
     };
     match hit.line {
         Some(line) => {
-            vw.scroll = line as usize;
-            vw.cursor = vw.scroll;
+            let line = line as usize;
+            // A hit already on the page only moves the cursor to it.
+            if !vw.is_painted(line) {
+                vw.scroll = line;
+            }
+            vw.cursor = line;
             vw.selection = None;
         }
         None => vw.notice = Some(t("viewer_search_not_found").replacen("{}", &hit.query, 1)),

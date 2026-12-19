@@ -78,8 +78,21 @@ fn report_connect_failure(state: &mut AppState, error: &anyhow::Error) {
 pub fn process_search_updates(state: &mut AppState) {
     let finished = state.search.poll();
     let running = state.search.is_running();
+    let natural = state.natural_sort();
     let hits = match finished {
-        Some(hits) => hits,
+        // Threads report in the order they finish: the finished list is
+        // sorted by path, as the panels sort names.
+        Some(mut hits) => {
+            hits.sort_by(|(a, _), (b, _)| {
+                crate::fs::list::compare_names(
+                    &a.to_string_lossy(),
+                    &b.to_string_lossy(),
+                    natural,
+                    false,
+                )
+            });
+            hits
+        }
         None if running => match state.search.progress() {
             Some(hits) => hits,
             None => return,

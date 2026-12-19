@@ -198,7 +198,11 @@ fn status_text(panel: &PanelState) -> String {
         entry.name,
         size,
         panel.selected_paths.len(),
-        t("label_tagged")
+        t(if panel.selected_paths.len() == 1 {
+            "label_tagged_one"
+        } else {
+            "label_tagged"
+        })
     )
 }
 

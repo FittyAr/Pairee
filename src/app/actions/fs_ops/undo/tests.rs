@@ -115,6 +115,7 @@ fn escape_keeps_the_entry() {
     std::fs::create_dir(tmp.path().join("d")).unwrap();
     state.journal.record(FsCommand::MakeDir {
         path: tmp.path().join("d"),
+        levels: 1,
     });
     request(&mut state, Direction::Undo);
     press(&mut state, &mut context, KeyCode::Esc);
@@ -265,6 +266,7 @@ fn confirmation_is_rendered() {
     std::fs::create_dir(tmp.path().join("folder")).unwrap();
     state.journal.record(FsCommand::MakeDir {
         path: tmp.path().join("folder"),
+        levels: 1,
     });
     request(&mut state, Direction::Undo);
     let mut terminal = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 40)).unwrap();

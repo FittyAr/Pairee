@@ -40,3 +40,32 @@ fn the_redo_hotkey_runs_redo_not_delete() {
     assert!(shown, "{:?}", h.state.dialogs.top());
     assert!(h.exists("work/left/keep.txt"));
 }
+
+#[test]
+fn right_in_a_submenu_moves_to_the_next_menu() {
+    let mut h = Harness::builder().keymap("norton").build();
+    // "Left" drop-down: its first row opens the "View mode" submenu.
+    h.keys("F9 Down Right");
+    assert!(matches!(
+        h.state.dialogs.top(),
+        Some(PopupType::Menu(Menu {
+            active_menu_idx: 0,
+            active_submenu_idx: Some(_),
+            ..
+        }))
+    ));
+    h.keys("Right");
+    assert!(
+        matches!(
+            h.state.dialogs.top(),
+            Some(PopupType::Menu(Menu {
+                active_menu_idx: 1,
+                active_item_idx: Some(0),
+                active_submenu_idx: None,
+                ..
+            }))
+        ),
+        "{:?}",
+        h.state.dialogs.top()
+    );
+}

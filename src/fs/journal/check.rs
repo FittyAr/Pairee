@@ -85,8 +85,11 @@ pub fn check(command: &FsCommand) -> Checked {
             entry_exists(p).then_some(SkipReason::Occupied)
         })
         .map(|paths| FsCommand::Restore { paths }),
-        FsCommand::MakeDir { path } => single(path, &mut skipped, occupied(path), command),
-        FsCommand::RemoveDir { path } => single(path, &mut skipped, dir_removal(path), command),
+        FsCommand::MakeDir { path, levels } => {
+            let first = super::command::outermost(path, *levels);
+            single(&first, &mut skipped, occupied(&first), command)
+        }
+        FsCommand::RemoveDir { path, .. } => single(path, &mut skipped, dir_removal(path), command),
         FsCommand::MakeFile { path } => single(path, &mut skipped, occupied(path), command),
         FsCommand::RemoveFile { path } => single(path, &mut skipped, file_removal(path), command),
         FsCommand::Link { link, target, .. } => {

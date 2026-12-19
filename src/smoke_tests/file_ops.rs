@@ -38,8 +38,8 @@ fn make_several_folders_at_once() {
     assert!(h.left().join("two").is_dir());
 }
 
-/// QA-03: a nested path makes every missing folder; undo removes them
-/// one by one, innermost first.
+/// QA-03: a nested path makes every missing folder; one undo removes
+/// them all (it was one operation).
 #[test]
 fn make_nested_folders_then_undo() {
     let mut h = Harness::new();
@@ -48,11 +48,12 @@ fn make_nested_folders_then_undo() {
     assert!(h.state.dialogs.is_empty(), "{:?}", h.state.dialogs.top());
     assert!(h.left().join("X1").join("Y2").is_dir());
 
+    assert_eq!(h.state.journal.len(crate::fs::journal::Direction::Undo), 1);
     h.keys("@undo_file_operation Enter");
-    h.wait_until("undo of Y2", |h| !h.left().join("X1").join("Y2").exists());
-    assert!(h.left().join("X1").is_dir());
-    h.keys("@undo_file_operation Enter");
-    h.wait_until("undo of X1", |h| !h.left().join("X1").exists());
+    h.wait_until("undo of X1/Y2", |h| !h.left().join("X1").exists());
+    // Redo makes both again.
+    h.keys("@redo_file_operation Enter");
+    h.wait_until("redo of X1/Y2", |h| h.left().join("X1").join("Y2").is_dir());
 }
 
 /// QA-19: "Print file" is never silent: with only a folder under the

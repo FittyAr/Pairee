@@ -15,3 +15,20 @@
 - **Help:** the in-app help (English and Spanish) matches the program again: the keys of each preset for undo, redo, new tabs, folder sizes, disk usage, multi-rename and the Git panel, the columns of each view, the conflict options, the plugin manager keys, the themes and the plugin API examples.
 - **Plugin developer tools:** the description of the Lint option says what it checks; it claimed to validate the Lua syntax, which it does not.
 - **WinGet:** the privacy link of the package opens the privacy policy instead of the license.
+- **Panels hidden (Ctrl+O):** the command line and the key bar stay at the bottom and a command's output, the viewer and the editor get the screen; they were drawn in zero rows.
+- **Menus:** an entry shows only the shortcut the active keymap binds to its action; entries showed fixed keys that ran something else in some presets (Standard: "Show long names Ctrl+N" made a folder, "User menu F2" renamed). Right in an open submenu moves to the next menu. The menu bar no longer shows a piece of the panel title beside the clock.
+- **Cursor:** after F7 or Shift+F4 the cursor is on the new folder or file (on `a` for `a/b/c`), and after a rename it follows the renamed file. A nested `a/b/c` is one undo step.
+- **Inactive panel:** its cursor row is readable (the type colors gave red or blue text on grey); so is the cursor row of the Git panel.
+- **Viewer:** the cursor line drops the syntax colors (text on the bar was invisible); the matches of the last search stay marked; a hit already on the page moves the cursor without scrolling; F4 says "Text" in the hex view; an image shows its size in pixels and its format instead of "UTF-8", without the text-only keys.
+- **Help:** Markdown tables are drawn as aligned columns, code without backticks, one blank line between blocks; the document list is wide enough for its titles.
+- **Panels:** in a narrow terminal the Full and other column views leave out the columns that do not fit instead of cutting them ("4.8" without unit, "19/12/202"); a long name ends with `…` in every view; `..` shows no attributes in the Detailed view instead of `?????????`.
+- **Transfer Engine:** the file list shows paths relative to the job and cut from the left, so the file name is visible; a finished job no longer shows "0 B/s | ETA --"; a delete job shows its folder instead of an empty "Dest:"; a conflict selects the job that asks; the conflict dialog is wide enough for its answers and never splits one.
+- **Compress:** the name offered is the file's name without its extension, or the folder's name for several items (it was "file.txt" + ".zip" of the first item).
+- **Find file:** the results are sorted by path when the search ends; going to a result in the folder already shown keeps the tags.
+- **Compare and synchronize folders:** the lists follow "treat digits as numbers"; long names are cut with `…` instead of hiding the status or running to the border.
+- **Folder tree:** tree lines (`├─`, `└─`, `│`) show the nesting instead of a `▶` on every folder.
+- **Git panel:** "Abort" is offered only while a merge, cherry-pick or revert is in progress; the commit prompt says it commits the staged changes.
+- **Terminal screen:** F8 Kill is hidden once the process ended.
+- **Plugins:** an empty Installed tab says how to install one.
+- **SFTP:** a refused connection and an unreachable host are reported as such, not as a timeout.
+- **Texts:** "Discard" key label (was "Discar"), "Carpeta" for F7 in Spanish, "1 marcado" in the singular, error boxes titled "Error", Spanish titles in sentence case, padded title of the attributes dialog, no colon in the "Internal editor" settings header, and the Spanish viewer title no longer names F2 for the hex view (it is F4).

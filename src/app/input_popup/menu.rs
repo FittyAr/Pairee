@@ -43,7 +43,8 @@ pub fn handle(
         }
         KeyCode::Esc | KeyCode::Left if submenu.is_some() => (menu, item, None, None),
         KeyCode::Left => (wrap_prev(menu, TOP_MENUS), item.map(|_| 0), None, None),
-        KeyCode::Right if submenu.is_some() => return Ok(None),
+        // From an open submenu, Right goes on to the next menu of the bar.
+        KeyCode::Right if submenu.is_some() => (wrap_next(menu, TOP_MENUS), Some(0), None, None),
         KeyCode::Right => match item
             .and_then(|i| items.get(i))
             .and_then(|it| it.submenu_idx)

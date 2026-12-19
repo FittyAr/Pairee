@@ -14,8 +14,8 @@ pub struct AppLayout {
 /// Splits the screen into segments respecting panel visibility flags.
 ///
 /// Panel visibility rules:
-/// - `both_panels_hidden` (`Ctrl+O`): the main area collapses to 0 height,
-///   showing only the CLI and f-key bar, revealing the terminal scrollback below.
+/// - `both_panels_hidden` (`Ctrl+O`): no panel is drawn; the main area stays
+///   (empty on the panels screen) so the CLI and f-key bar sit at the bottom.
 /// - `left_panel_visible` / `right_panel_visible`: when one panel is hidden,
 ///   the other expands to fill the full width (100 %).
 pub fn calculate_layout(
@@ -57,10 +57,13 @@ pub fn calculate_layout(
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(menu_height), // Dropdown menu bar (F9)
+            // With both panels hidden (Ctrl+O) the area still fills the
+            // screen: the command line and key bar stay at the bottom, and
+            // the viewer, editor and terminal screens keep their room.
             if state.panels.both_hidden {
-                Constraint::Length(0) // Both panels hidden → 0 height
+                Constraint::Min(0)
             } else {
-                Constraint::Min(3) // Normal: panels take remaining space
+                Constraint::Min(3)
             },
             Constraint::Length(transfer_height), // Transfer Compact Bar
             Constraint::Length(1),               // Command-line bar

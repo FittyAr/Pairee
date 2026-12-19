@@ -7,12 +7,13 @@ use std::path::PathBuf;
 fn mkdir(name: &str) -> FsCommand {
     FsCommand::MakeDir {
         path: PathBuf::from(name),
+        levels: 1,
     }
 }
 
 fn path_of(command: Option<&FsCommand>) -> Option<PathBuf> {
     match command? {
-        FsCommand::MakeDir { path } | FsCommand::RemoveDir { path } => Some(path.clone()),
+        FsCommand::MakeDir { path, .. } | FsCommand::RemoveDir { path, .. } => Some(path.clone()),
         _ => None,
     }
 }

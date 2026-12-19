@@ -28,10 +28,14 @@ pub(super) fn render(
     size: Rect,
 ) {
     let summary = review.summary();
+    let area = centered_rect_in(90, 80, size);
+    // What the borders and the other columns leave to the path.
+    let path_width = usize::from(area.width.saturating_sub(2))
+        .saturating_sub(ACTION_WIDTH + KIND_WIDTH + SIZE_WIDTH + 5);
     let rows = review
         .visible()
         .into_iter()
-        .map(|idx| row(&review.items[idx], theme))
+        .map(|idx| row(&review.items[idx], path_width, theme))
         .collect();
     let header = vec![
         Line::from(summary_text(&summary)),
@@ -45,7 +49,7 @@ pub(super) fn render(
         .style(Style::default().add_modifier(Modifier::BOLD)),
     ];
     ListPopup {
-        area: centered_rect_in(90, 80, size),
+        area,
         title: super::title(dialog.options.direction),
         border: theme.ui.warning,
         empty: Some(t("sync_no_differences")),
@@ -62,7 +66,9 @@ pub(super) fn render(
     }
 }
 
-fn row(item: &SyncItem, theme: &ResolvedTheme) -> (String, Style) {
+/// A review row; a path longer than `path_width` is cut from the left with
+/// `…`, so its file name stays visible.
+fn row(item: &SyncItem, path_width: usize, theme: &ResolvedTheme) -> (String, Style) {
     let color = match item.action {
         SyncAction::CopyToRight => theme.ui.success_alt,
         SyncAction::CopyToLeft => theme.ui.accent_alt,
@@ -79,7 +85,7 @@ fn row(item: &SyncItem, theme: &ResolvedTheme) -> (String, Style) {
         t(item.action.label_key()),
         t(item.kind.label_key()),
         bytes(size),
-        path,
+        crate::text_width::shorten_left(&path, path_width),
     );
     (text, Style::default().fg(color))
 }

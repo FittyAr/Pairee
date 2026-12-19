@@ -4,6 +4,7 @@
 //! `docs/IMPROVEMENT_PLAN.md`.
 
 mod archives;
+mod beta_audit;
 mod bookmarks;
 mod command_line;
 mod config_colors;

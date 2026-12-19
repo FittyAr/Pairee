@@ -112,3 +112,36 @@ fn an_entry_lacks_a_hotkey_only_when_its_letters_are_taken() {
     free.dedup();
     assert!(free.is_empty(), "{free:#?}");
 }
+
+#[test]
+fn every_menu_shortcut_runs_its_own_action() {
+    let mut wrong = Vec::new();
+    for (preset, _) in crate::keybindings::embedded::PRESETS {
+        let mut config = AppConfig::default();
+        config.keybindings.preset = preset.to_string();
+        config.settings.ssh_enabled = true;
+        config.settings.git_enabled = true;
+        config.settings.plugins_enabled = true;
+        let resolver = KeybindingResolver::new(&config);
+        let state = AppState::new(PathBuf::from("."), PathBuf::from("."));
+        for menu in MENUS {
+            for item in get_menu_items(menu, &state, &resolver, &config.settings) {
+                let (Some(action), false) = (item.action, item.shortcut.is_empty()) else {
+                    continue;
+                };
+                let runs = resolver.resolve_for_key_string(&item.shortcut);
+                if runs != Some(action) {
+                    wrong.push(format!(
+                        "{preset}: {action:?} shows {} -> {runs:?}",
+                        item.shortcut
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "menu shortcuts that lie:\n{}",
+        wrong.join("\n")
+    );
+}

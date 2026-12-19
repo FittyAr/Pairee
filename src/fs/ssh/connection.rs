@@ -25,11 +25,9 @@ pub fn open_session(login: &SshLogin<'_>) -> Result<Session> {
         use std::io::ErrorKind as K;
         let key = match e.kind() {
             K::AddrNotAvailable => "error_ssh_no_socket_addr",
-            K::TimedOut
-            | K::ConnectionRefused
-            | K::ConnectionReset
-            | K::HostUnreachable
-            | K::NetworkUnreachable => "error_ssh_connect_timeout",
+            K::TimedOut => "error_ssh_connect_timeout",
+            K::ConnectionRefused | K::ConnectionReset => "error_ssh_connect_refused",
+            K::HostUnreachable | K::NetworkUnreachable => "error_ssh_connect_unreachable",
             _ => "error_ssh_resolve_host",
         };
         anyhow::Error::new(e).context(t(key).replace("{}", host))

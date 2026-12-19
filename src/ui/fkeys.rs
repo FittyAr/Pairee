@@ -4,8 +4,9 @@ use crate::config::localization::t;
 use crate::keybindings::Action;
 use crate::keybindings::keymap::ContextKeymap;
 use crate::keybindings::registry::is_global;
-use crate::keybindings::screens::ScreenCommand;
+use crate::keybindings::screens::{ScreenCommand, TerminalAction, ViewerAction};
 use crate::text_width::{grapheme_width, pad_to_width};
+use crate::ui::viewer::{ViewerMode, ViewerState};
 use crossterm::event::KeyModifiers;
 use ratatui::{
     Frame,
@@ -103,16 +104,19 @@ fn keymap_cells(context: &AppContext, prefix: &str) -> Vec<(String, String)> {
 /// Editor / viewer row for the held modifiers: the F-key label of the
 /// command `keymap` binds to `<prefix>F<n>`, else of a global panel action
 /// (help, screens) bound there.
+/// `label_of` gives the label of a command in the screen's present state
+/// (`None` hides a key that does nothing there).
 fn screen_cells<B: ScreenCommand>(
     keymap: &ContextKeymap<B>,
     context: &AppContext,
     prefix: &str,
+    label_of: impl Fn(B) -> Option<&'static str>,
 ) -> Vec<(String, String)> {
     cells(|slot| {
         let chord = format!("{prefix}F{}", slot + 1);
         keymap
             .resolve_key_string(&chord)
-            .and_then(|command| command.def().fkey)
+            .and_then(&label_of)
             .or_else(|| {
                 context
                     .resolver
@@ -123,6 +127,20 @@ fn screen_cells<B: ScreenCommand>(
             .map(t)
             .unwrap_or_default()
     })
+}
+
+/// The viewer's label of `command`: F4 names the mode it switches to, and
+/// an image hides the keys that only work on text.
+fn viewer_label(vw: &ViewerState, command: ViewerAction) -> Option<&'static str> {
+    match command {
+        ViewerAction::ToggleHex | ViewerAction::Search | ViewerAction::Encoding
+            if vw.mode == ViewerMode::Image =>
+        {
+            None
+        }
+        ViewerAction::ToggleHex if vw.mode == ViewerMode::Hex => Some("fkey_vw_text"),
+        other => other.def().fkey,
+    }
 }
 
 /// `(key number, label)` cells of the twelve F-keys, labels produced by
@@ -136,9 +154,18 @@ fn bar_cells(context: &AppContext, state: &AppState) -> Vec<(String, String)> {
     let modifiers = bar_modifiers(state);
     let prefix = modifier_prefix(modifiers);
     match Some(state.screens.active()) {
-        Some(Screen::Editor(_)) => screen_cells(&context.resolver.editor, context, &prefix),
-        Some(Screen::Viewer(_)) => screen_cells(&context.resolver.viewer, context, &prefix),
-        Some(Screen::Terminal(_)) => screen_cells(&context.resolver.terminal, context, &prefix),
+        Some(Screen::Editor(_)) => {
+            screen_cells(&context.resolver.editor, context, &prefix, |c| c.def().fkey)
+        }
+        Some(Screen::Viewer(vw)) => screen_cells(&context.resolver.viewer, context, &prefix, |c| {
+            viewer_label(vw, c)
+        }),
+        Some(Screen::Terminal(ts)) => {
+            screen_cells(&context.resolver.terminal, context, &prefix, |c| match c {
+                TerminalAction::Kill if !ts.is_running() => None,
+                other => other.def().fkey,
+            })
+        }
         _ => {
             let mut row = keymap_cells(context, &prefix);
             if modifiers == KeyModifiers::SHIFT && is_dev_plugin_dir(context, state) {

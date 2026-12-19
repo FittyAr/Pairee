@@ -226,7 +226,10 @@ fn mkdir_and_link_round_trip() {
     let root = tempfile::tempdir().unwrap();
     let dir = p(root.path(), "made");
     std::fs::create_dir(&dir).unwrap();
-    let entry = FsCommand::MakeDir { path: dir.clone() };
+    let entry = FsCommand::MakeDir {
+        path: dir.clone(),
+        levels: 1,
+    };
     write(&dir.join("inside.txt"), "x");
     let checked = check(&entry.inverse().unwrap());
     assert_eq!(checked.skipped[0].reason, SkipReason::NotEmpty);

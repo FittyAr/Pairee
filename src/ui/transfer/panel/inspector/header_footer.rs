@@ -77,7 +77,12 @@ pub(crate) fn render_header(
         );
     f.render_widget(gauge, gauge_chunk[0]);
 
-    let info_text = format!(" {}/s | {} ", speed_formatted, eta_text);
+    // Speed and time left mean nothing once the job stopped moving.
+    let info_text = if moving {
+        format!(" {}/s | {} ", speed_formatted, eta_text)
+    } else {
+        String::new()
+    };
     f.render_widget(
         Paragraph::new(info_text).style(Style::default().fg(theme.ui.warning)),
         gauge_chunk[1],

@@ -111,11 +111,16 @@ pub enum FsCommand {
     Restore {
         paths: Vec<PathBuf>,
     },
+    /// A folder was created, with the `levels - 1` missing folders above it
+    /// (a nested `a/b/c` is one operation).
     MakeDir {
         path: PathBuf,
+        levels: usize,
     },
+    /// The folder `path` and the `levels - 1` folders above it were removed.
     RemoveDir {
         path: PathBuf,
+        levels: usize,
     },
     /// An empty file was created.
     MakeFile {
@@ -139,6 +144,14 @@ pub enum FsCommand {
         kind: Irreversible,
         count: usize,
     },
+}
+
+/// The first of the `levels` folders ending at `path` (`a` of `a/b/c`).
+pub fn outermost(path: &std::path::Path, levels: usize) -> PathBuf {
+    path.ancestors()
+        .nth(levels.saturating_sub(1))
+        .unwrap_or(path)
+        .to_path_buf()
 }
 
 impl FsCommand {
@@ -176,8 +189,14 @@ impl FsCommand {
             Self::Restore { paths } => Self::Trash {
                 paths: paths.clone(),
             },
-            Self::MakeDir { path } => Self::RemoveDir { path: path.clone() },
-            Self::RemoveDir { path } => Self::MakeDir { path: path.clone() },
+            Self::MakeDir { path, levels } => Self::RemoveDir {
+                path: path.clone(),
+                levels: *levels,
+            },
+            Self::RemoveDir { path, levels } => Self::MakeDir {
+                path: path.clone(),
+                levels: *levels,
+            },
             Self::MakeFile { path } => Self::RemoveFile { path: path.clone() },
             Self::RemoveFile { path } => Self::MakeFile { path: path.clone() },
             Self::Link { link, target, kind } => Self::Unlink {
@@ -217,10 +236,10 @@ impl FsCommand {
             Self::Trash { paths } | Self::Restore { paths } => {
                 paths.iter().map(|p| (p.clone(), None)).collect()
             }
-            Self::MakeDir { path }
-            | Self::RemoveDir { path }
-            | Self::MakeFile { path }
-            | Self::RemoveFile { path } => vec![(path.clone(), None)],
+            Self::MakeDir { path, levels } | Self::RemoveDir { path, levels } => {
+                vec![(outermost(path, *levels), None)]
+            }
+            Self::MakeFile { path } | Self::RemoveFile { path } => vec![(path.clone(), None)],
             Self::Link { link, target, .. } | Self::Unlink { link, target, .. } => {
                 vec![(link.clone(), Some(target.clone()))]
             }

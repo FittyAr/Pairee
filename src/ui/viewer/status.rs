@@ -9,7 +9,12 @@ const SEP: &str = " │ ";
 /// `" UTF-8 │ Line 12 of 3400 │ Indexing… 40% "` and similar.
 /// `rows`: the rows of text shown (hex mode names the bytes on screen).
 pub(crate) fn status_text(state: &ViewerState, search_progress: Option<u8>, rows: usize) -> String {
-    let mut fields = vec![state.doc.encoding().name().to_string()];
+    // An image has no text encoding: its size in pixels and format instead.
+    let mut fields = match (&state.mode, &state.image_data) {
+        (ViewerMode::Image, Some(image)) => vec![image_text(&state.path, image)],
+        (ViewerMode::Image, None) => Vec::new(),
+        _ => vec![state.doc.encoding().name().to_string()],
+    };
     let indexing = state.doc.index_progress();
     match state.mode {
         ViewerMode::Text => {
@@ -49,6 +54,18 @@ pub(crate) fn status_text(state: &ViewerState, search_progress: Option<u8>, rows
         fields.push(notice.clone());
     }
     format!(" {} ", fields.join(SEP))
+}
+
+/// `"640 × 480 · PNG"`: the image's size in pixels and its file format.
+fn image_text(path: &std::path::Path, image: &image::DynamicImage) -> String {
+    let format = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_uppercase())
+        .unwrap_or_default();
+    t("viewer_status_image")
+        .replacen("{}", &image.width().to_string(), 1)
+        .replacen("{}", &image.height().to_string(), 1)
+        .replacen("{}", &format, 1)
 }
 
 #[cfg(test)]

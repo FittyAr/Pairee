@@ -147,7 +147,7 @@ fn render_inspector(
             f,
             chunks[2],
             transfer_state,
-            results,
+            selected_job,
             theme,
             Some(&state.scrollbar),
         ),

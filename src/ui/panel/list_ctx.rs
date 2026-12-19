@@ -105,7 +105,10 @@ impl ListCtx<'_> {
         }
         match (is_cursor, self.is_active) {
             (true, true) => style.patch(theme.selection()).add_modifier(Modifier::BOLD),
-            (true, false) => style.bg(theme.ui.muted),
+            // The other panel's cursor drops the type colors (red on grey
+            // is unreadable) but keeps the tag color.
+            (true, false) if is_selected => style.bg(theme.ui.muted),
+            (true, false) => style.fg(theme.panel_fg).bg(theme.ui.muted),
             _ => style,
         }
     }

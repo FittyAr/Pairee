@@ -9,7 +9,7 @@ pub mod branch;
 pub(crate) use admin::write_listing;
 mod sort;
 
-pub use sort::{SortField, sort_entries};
+pub use sort::{SortField, compare_names, sort_entries};
 
 /// Sorting / visibility options of a directory listing (local or remote).
 #[derive(Debug, Clone)]

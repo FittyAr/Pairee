@@ -11,10 +11,28 @@ use crate::ui::popup::kit;
 use crate::ui::popup::view::{DialogView, ViewCtx};
 use ratatui::Frame;
 
+/// Height of a one-field prompt: a blank row, the text, a blank row, the
+/// field, a blank row and the hint, inside the border.
+const PROMPT_HEIGHT: u16 = 9;
+/// Height of the in-panel search box: the field row inside the border.
+const SEARCH_HEIGHT: u16 = 3;
+/// Width the prompts start from (wider when their text needs it).
+const PROMPT_WIDTH: u16 = 50;
+
 /// A one-field prompt: `keys` are the title and text translation keys.
-fn one_field(f: &mut Frame, cx: &ViewCtx<'_>, input: &TextField, (title, text): (&str, &str)) {
+fn one_field(f: &mut Frame, cx: &ViewCtx<'_>, input: &TextField, keys: (&str, &str)) {
+    field_box(f, cx, input, keys, PROMPT_HEIGHT);
+}
+
+fn field_box(
+    f: &mut Frame,
+    cx: &ViewCtx<'_>,
+    input: &TextField,
+    (title, text): (&str, &str),
+    height: u16,
+) {
     kit::PromptBox {
-        size: (50, 9),
+        size: (PROMPT_WIDTH, height),
         title: t(title),
         border: kit::fg(cx.theme.ui.accent),
         template: &t(text),
@@ -29,7 +47,8 @@ impl DialogView for PanelSearch {
             NameMatch::Substring => ("prompt_panel_search_title", "prompt_panel_search_text"),
             NameMatch::Prefix => ("prompt_quick_search_title", "prompt_quick_search_text"),
         };
-        one_field(f, cx, &self.query, keys);
+        // One row, as Far's quick search: the list stays in view.
+        field_box(f, cx, &self.query, keys, SEARCH_HEIGHT);
     }
 }
 

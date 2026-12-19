@@ -124,9 +124,11 @@ fn syntax_colors_follow_the_theme_and_the_setting() {
     assert_ne!(fg_of(&mut h, "fn main"), keyword);
     h.keys("F10");
 
-    // The viewer colors the same file.
+    // The viewer colors the same file (off the cursor line, which takes
+    // the selection colors so it reads on the bar).
     h.ctx.config.settings.syntax_highlighting = true;
     h.focus("main.rs").keys("@view");
     h.wait_for_text("fn main");
-    assert_eq!(fg_of(&mut h, "fn main"), keyword);
+    assert_ne!(fg_of(&mut h, "fn main"), keyword, "cursor line");
+    assert_eq!(fg_of(&mut h, "let año2"), keyword);
 }

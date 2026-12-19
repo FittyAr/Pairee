@@ -5,11 +5,14 @@ use crate::config::localization::t;
 use crate::ui::popup::view::{DialogView, ViewCtx};
 use ratatui::{
     Frame,
-    layout::{Constraint, Direction, Layout},
+    layout::{Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
-    text::{Line, Text},
+    text::Line,
     widgets::{Paragraph, Wrap},
 };
+
+/// Columns the description of a preset is indented under its title.
+const DESC_INDENT: u16 = 4;
 
 /// The presets offered, in the order of the built-in list.
 pub fn preset_ids() -> Vec<&'static str> {
@@ -66,16 +69,32 @@ impl DialogView for OnboardingKeymap {
                 Style::default().fg(theme.popup_fg)
             };
             let mark = if selected { ">" } else { " " };
-            // Title and description on rows of their own (a newline
-            // inside a span is not drawn).
+            // The title on its own row; the description wraps in a box
+            // indented under it, so its second row keeps the indent.
+            let row = chunks[i + 1];
             f.render_widget(
-                Paragraph::new(Text::from(vec![
-                    Line::from(format!(" {mark} {title}")),
-                    Line::from(format!("    {desc}")),
-                ]))
-                .style(style)
-                .wrap(Wrap { trim: false }),
-                chunks[i + 1],
+                Paragraph::new(Line::from(format!(" {mark} {title}"))).style(style),
+                Rect { height: 1, ..row },
+            );
+            let indent = DESC_INDENT.min(row.width);
+            f.render_widget(
+                Paragraph::new("").style(style),
+                Rect {
+                    y: row.y + 1,
+                    height: row.height.saturating_sub(1),
+                    ..row
+                },
+            );
+            f.render_widget(
+                Paragraph::new(desc.as_str())
+                    .style(style)
+                    .wrap(Wrap { trim: true }),
+                Rect {
+                    x: row.x + indent,
+                    y: row.y + 1,
+                    width: row.width - indent,
+                    height: row.height.saturating_sub(1),
+                },
             );
         }
 

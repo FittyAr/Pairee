@@ -110,6 +110,11 @@ pub fn commit(
     }
     match std::fs::rename(&src_path, &target) {
         Ok(_) => {
+            let panel = state.get_active_panel_mut();
+            if panel.current_path == parent_dir {
+                // The cursor follows the file to its new place in the list.
+                panel.pending_focus = Some(trimmed.clone());
+            }
             state.journal.record(FsCommand::Rename {
                 steps: vec![Step {
                     from: src_path,

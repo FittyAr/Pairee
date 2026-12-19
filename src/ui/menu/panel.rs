@@ -21,15 +21,15 @@ fn side(panel: ActivePanel) -> Side {
             view_submenu: 5,
             sort_submenu: 6,
             tabs_submenu: 9,
-            toggle: ("menu_panel_on_off", Action::TogglePanelLeft, "Ctrl+F1"),
-            drive: ("menu_change_drive", Action::DriveSelectLeft, "Alt+F1"),
+            toggle: ("menu_panel_on_off", Action::TogglePanelLeft),
+            drive: ("menu_change_drive", Action::DriveSelectLeft),
         },
         ActivePanel::Right => Side {
             view_submenu: 7,
             sort_submenu: 8,
             tabs_submenu: 10,
-            toggle: ("menu_panel_on_off", Action::TogglePanelRight, "Ctrl+F2"),
-            drive: ("menu_change_drive", Action::DriveSelectRight, "Alt+F2"),
+            toggle: ("menu_panel_on_off", Action::TogglePanelRight),
+            drive: ("menu_change_drive", Action::DriveSelectRight),
         },
     }
 }
@@ -48,45 +48,45 @@ pub fn get_items(
     };
     // Repo detection is cached by the background listing (no I/O while drawing).
     let git_row = if p.git_branch.is_some() {
-        ("menu_git", Action::OpenGitPanel, "Alt+G")
+        ("menu_git", Action::OpenGitPanel)
     } else {
-        ("menu_git_init", Action::GitInit, "")
+        ("menu_git_init", Action::GitInit)
     };
     let menu = MenuBuilder::new(resolver)
         .submenu("menu_view_mode", side.view_submenu)
         .submenu("menu_tabs", side.tabs_submenu)
         .separator()
         .toggle(
-            ("menu_info_panel", Action::InfoPanel, "Ctrl+L"),
+            ("menu_info_panel", Action::InfoPanel),
             matches!(state.dialogs.top(), Some(PopupType::InfoPanel(_))),
         )
         .toggle(
-            ("menu_quick_view", Action::QuickView, "Ctrl+Q"),
+            ("menu_quick_view", Action::QuickView),
             state.panels.quick_view_active,
         )
         .separator()
-        .action(("menu_sort_modes", Action::SortModes, "Ctrl+F12"))
+        .action(("menu_sort_modes", Action::SortModes))
         .submenu("menu_sort_by", side.sort_submenu)
         .toggle(
-            ("menu_show_long_names", Action::ToggleLongNames, "Ctrl+N"),
+            ("menu_show_long_names", Action::ToggleLongNames),
             p.show_long_names,
         )
         .toggle(side.toggle, visible)
-        .action(("menu_re_read", Action::RereadPanel, "Ctrl+R"))
+        .action(("menu_re_read", Action::RereadPanel))
         .action(side.drive)
         .actions_if(
             settings.ssh_enabled,
-            &[("menu_connect_ssh", Action::SshConnect, "Ctrl+Alt+R")],
+            &[("menu_connect_ssh", Action::SshConnect)],
         )
         .actions_if(
             p.source.remote().is_some(),
-            &[("menu_disconnect_ssh", Action::SshDisconnect, "")],
+            &[("menu_disconnect_ssh", Action::SshDisconnect)],
         );
     if !settings.git_enabled {
         return menu.build();
     }
     menu.separator()
         .action(git_row)
-        .action(("menu_git_clone", Action::GitClone, ""))
+        .action(("menu_git_clone", Action::GitClone))
         .build()
 }

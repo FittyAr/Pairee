@@ -7,10 +7,12 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 use crate::app::state::TransferUIState;
 use crate::config::localization::t;
 use crate::ui::panel::helpers::format_date;
-use crate::ui::wrap::wrap_text;
+use crate::ui::wrap::{wrap_key_hints, wrap_text};
 
-/// Width of the conflict dialog, borders included.
+/// Narrowest width of the conflict dialog, borders included.
 const DIALOG_WIDTH: u16 = 60;
+/// Index of the key help among the dialog's sections.
+const KEYS_SECTION: usize = 2;
 
 pub fn render_conflict_dialog(
     f: &mut Frame,
@@ -26,7 +28,15 @@ pub fn render_conflict_dialog(
     // The texts, each wrapped at the dialog's inner width so the dialog
     // grows to show every line: long paths take several lines, and both
     // the source and the destination are shown whole.
-    let width = DIALOG_WIDTH.min(area.width);
+    let options_text = t("transfer_conflict_keys");
+    // As wide as the key lines need, so each stays one row when it fits.
+    let widest = options_text
+        .lines()
+        .map(crate::text_width::display_width)
+        .max()
+        .unwrap_or(0);
+    let wanted = u16::try_from(widest + 2).unwrap_or(u16::MAX);
+    let width = wanted.max(DIALOG_WIDTH).min(area.width);
     let inner_width = usize::from(width.saturating_sub(2));
 
     let title_text = t("transfer_conflict_exists").replace(
@@ -46,21 +56,37 @@ pub fn render_conflict_dialog(
         .replace("{dst}", &crate::fs::display_path(&conflict.dst_path))
         .replace("{dst_size}", &dst_size_str)
         .replace("{dst_time}", &time(conflict.dst_modified));
-    let options_text = t("transfer_conflict_keys");
 
     let sections = [
         (title_text, theme.ui.strong, Modifier::BOLD),
         (comparison_text, theme.ui.secondary, Modifier::empty()),
         (options_text, theme.ui.warning, Modifier::BOLD),
     ]
-    .map(|(text, color, modifier)| {
-        let lines: Vec<Line<'static>> = wrap_text(&text, inner_width)
-            .into_iter()
+    .into_iter()
+    .enumerate()
+    .map(|(i, (text, color, modifier))| {
+        // The key lines break between entries, never inside "[S] Skip all".
+        let wrap = |line: &str| match i {
+            _ if crate::text_width::display_width(line) <= inner_width => vec![line.to_string()],
+            KEYS_SECTION => wrap_key_hints(line, inner_width),
+            _ => wrap_text(line, inner_width),
+        };
+        let lines: Vec<Line<'static>> = text
+            .split('\n')
+            .flat_map(|line| {
+                let parts = wrap(line);
+                if parts.is_empty() {
+                    vec![String::new()]
+                } else {
+                    parts
+                }
+            })
             .map(Line::raw)
             .collect();
         let style = Style::default().fg(color).add_modifier(modifier);
         (lines, style)
-    });
+    })
+    .collect::<Vec<_>>();
     let content_height: usize = sections.iter().map(|(lines, _)| lines.len()).sum();
     let height = u16::try_from(content_height + 2).unwrap_or(u16::MAX);
 

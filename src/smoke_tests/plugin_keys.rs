@@ -102,7 +102,7 @@ fn plugin_notifications_honour_their_level() {
     use crate::plugin::manager::{PluginRequest, apply_request};
     let mut h = Harness::new();
     for (level, title) in [
-        ("error", " Error Dialog "),
+        ("error", " Error "),
         ("warn", " Warning "),
         ("info", " Information "),
     ] {

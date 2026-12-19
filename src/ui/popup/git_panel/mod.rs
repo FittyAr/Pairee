@@ -60,6 +60,8 @@ impl DialogView for GitPanelState {
         // The key help wraps between its entries, so no key is cut off.
         let hint_key = match tab_keys(panel.active_tab).2 {
             "git_hint_log" if panel.log_ref.is_some() => "git_hint_log_other",
+            // Abort is offered only while there is something to abort.
+            "git_hint_status" if panel.operation.is_some() => "git_hint_status_operation",
             key => key,
         };
         let hints: Vec<Line> = crate::ui::wrap::wrap_key_hints(&t(hint_key), inner.width.into())

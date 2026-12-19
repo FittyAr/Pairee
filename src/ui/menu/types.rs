@@ -38,9 +38,10 @@ impl MenuItemData {
     }
 }
 
-/// A menu row that runs an action: label key, action, and the shortcut shown
-/// when the keymap does not bind the action.
-pub type ActionRow = (&'static str, Action, &'static str);
+/// A menu row that runs an action: label key and action. Its shortcut is
+/// the chord the live keymap binds to the action, or none: a fixed text
+/// could name a key that does something else in another preset.
+pub type ActionRow = (&'static str, Action);
 
 /// Builds a menu (Builder): rows take their shortcut from the live keymap.
 pub struct MenuBuilder<'a> {
@@ -56,26 +57,26 @@ impl<'a> MenuBuilder<'a> {
         }
     }
 
-    /// The keymap's chord for `action`, or `fallback`.
-    fn shortcut(&self, action: Action, fallback: &str) -> String {
+    /// The keymap's chord for `action` (empty when it binds none).
+    fn shortcut(&self, action: Action) -> String {
         self.resolver
             .key_for_action(action)
-            .unwrap_or(fallback)
+            .unwrap_or_default()
             .to_string()
     }
 
     /// A row running `action`, marked when `active`.
-    pub fn toggle(self, (label, action, fallback): ActionRow, active: bool) -> Self {
-        self.push_action(t(label), action, fallback, active)
+    pub fn toggle(self, (label, action): ActionRow, active: bool) -> Self {
+        self.push_action(t(label), action, active)
     }
 
     /// A row running `action` with an already translated `label`.
-    pub fn labeled(self, label: String, action: Action, fallback: &str) -> Self {
-        self.push_action(label, action, fallback, false)
+    pub fn labeled(self, label: String, action: Action) -> Self {
+        self.push_action(label, action, false)
     }
 
-    fn push_action(mut self, label: String, action: Action, fallback: &str, active: bool) -> Self {
-        let shortcut = self.shortcut(action, fallback);
+    fn push_action(mut self, label: String, action: Action, active: bool) -> Self {
+        let shortcut = self.shortcut(action);
         self.items
             .push(MenuItemData::new(label, &shortcut, active).with_action(action));
         self

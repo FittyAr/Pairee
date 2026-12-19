@@ -376,7 +376,7 @@ El motor de ayuda realiza la búsqueda del archivo adecuado según el idioma act
 
 ## 14. Herramientas del Modo Desarrollador y TUI de Envío de Pull Request
 
-Con `plugins_developer_mode = true` en `config.toml` aparece la pestaña Herramientas de Desarrollo en el menú de plugins; los comandos de CLI de abajo funcionan sin esa opción:
+Con `plugins_developer_mode = true` en `config.toml` aparece la pestaña Herramientas de desarrollo en el menú de plugins; los comandos de CLI de abajo funcionan sin esa opción:
 
 ### 14.1 Comandos de Desarrollador en CLI
 `pairee developer <cmd>` (`src/run/dev_cli.rs`) actúa sobre el directorio actual y no requiere el modo desarrollador:

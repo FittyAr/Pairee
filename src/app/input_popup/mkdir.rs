@@ -71,6 +71,19 @@ fn resolve(text: &str, kind: CreateKind) -> (String, CreateKind) {
     }
 }
 
+/// Puts the active panel's cursor on what was created at `path` (on `a`
+/// for a nested `a/b/c`) once the listing is read again.
+fn focus_created(state: &mut AppState, path: &std::path::Path) {
+    let panel = state.get_active_panel_mut();
+    let first = path
+        .strip_prefix(&panel.current_path)
+        .ok()
+        .and_then(|rel| rel.components().next());
+    if let Some(first) = first {
+        panel.pending_focus = Some(first.as_os_str().to_string_lossy().into_owned());
+    }
+}
+
 /// Creates an empty file `name` in the active panel; `false` when an error
 /// is shown.
 fn create_file(state: &mut AppState, context: &AppContext, name: &str) -> bool {
@@ -93,6 +106,7 @@ fn create_file(state: &mut AppState, context: &AppContext, name: &str) -> bool {
             false
         }
         Ok(()) => {
+            focus_created(state, &path);
             state
                 .journal
                 .record(crate::fs::journal::FsCommand::MakeFile { path });
@@ -135,11 +149,15 @@ fn create(state: &mut AppState, context: &AppContext, name: &str) -> bool {
             false
         }
         Ok(created) => {
-            // One entry per folder, so undo removes the innermost first.
-            for path in created {
+            focus_created(state, &path);
+            // One entry for the whole nested `a/b/c`: undo removes all.
+            if !created.is_empty() {
                 state
                     .journal
-                    .record(crate::fs::journal::FsCommand::MakeDir { path });
+                    .record(crate::fs::journal::FsCommand::MakeDir {
+                        levels: created.len(),
+                        path,
+                    });
             }
             if settings.req_admin_modification {
                 state.redraw.needs_clear = true;

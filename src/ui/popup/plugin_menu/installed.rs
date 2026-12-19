@@ -32,10 +32,16 @@ pub fn render_installed(f: &mut Frame, pane: &Pane, menu: &PluginMenuState) {
 
     let detail_lines = match installed.get(menu.cursor_idx) {
         Some(plugin) => plugin_details(pane, plugin, &menu.index_load),
-        None if installed.is_empty() => vec![Line::from(Span::styled(
-            t("plugin_no_selected"),
-            Style::default().fg(pane.theme.ui.muted),
-        ))],
+        // Nothing installed yet: say so and point to the registry tab.
+        None if installed.is_empty() => t("plugin_none_installed")
+            .lines()
+            .map(|line| {
+                Line::from(Span::styled(
+                    line.to_string(),
+                    Style::default().fg(pane.theme.ui.muted),
+                ))
+            })
+            .collect(),
         None => Vec::new(),
     };
     render_details(f, pane, detail_lines);

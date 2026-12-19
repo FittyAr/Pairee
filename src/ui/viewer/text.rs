@@ -17,7 +17,12 @@ pub(crate) fn text_lines(
     let theme = opts.theme;
     let search_info = match opts.active_popup {
         Some(crate::app::state::PopupType::ViewerSearchPrompt(search)) => search.active_query(),
-        _ => None,
+        // After a search the matches stay marked, so the hit stands out.
+        _ => state
+            .last_search
+            .as_deref()
+            .filter(|q| !q.is_empty())
+            .map(|q| (q, state.last_case_sensitive)),
     };
     let first = state.scroll;
     let lines = state.doc.lines(first as u64, height);
@@ -37,16 +42,6 @@ pub(crate) fn text_lines(
         .iter()
         .enumerate()
         .map(|(i, line)| {
-            let mut layers: Vec<Layer> = tokens
-                .get(i)
-                .into_iter()
-                .flatten()
-                .map(|t| (t.range.clone(), theme.syntax(t.kind)))
-                .collect();
-            if let Some((query, case)) = search_info {
-                let found = match_ranges(line, query, case);
-                layers.extend(found.into_iter().map(|r| (r, theme.search_match())));
-            }
             // The cursor line reads like a selected one (Ctrl+C copies it
             // when nothing is selected); inside a selection it is the end
             // that moves, marked by an underline.
@@ -59,7 +54,21 @@ pub(crate) fn text_lines(
                 None if n == state.cursor => Some(theme.selection()),
                 _ => None,
             };
-            // Under the syntax colors: they keep their color on the bar.
+            // A highlighted row drops the syntax colors (blue text on the
+            // blue bar would not read); search matches show on any row.
+            let mut layers: Vec<Layer> = match row_style {
+                Some(_) => Vec::new(),
+                None => tokens
+                    .get(i)
+                    .into_iter()
+                    .flatten()
+                    .map(|t| (t.range.clone(), theme.syntax(t.kind)))
+                    .collect(),
+            };
+            if let Some((query, case)) = search_info {
+                let found = match_ranges(line, query, case);
+                layers.extend(found.into_iter().map(|r| (r, theme.search_match())));
+            }
             let base = row_style.unwrap_or_default();
             let spans = Line::from(styled_spans(line, base, &layers, view));
             match row_style {

@@ -62,6 +62,18 @@ fn cmp_standard(a: &str, b: &str, case_sensitive: bool) -> std::cmp::Ordering {
     }
 }
 
+/// Name order of the panels: digit runs compare as numbers when `natural`
+/// ("treat digits as numbers"), letter case is ignored unless
+/// `case_sensitive`. Lists outside the panels (search results, folder
+/// comparisons) use it so they read in the same order.
+pub fn compare_names(a: &str, b: &str, natural: bool, case_sensitive: bool) -> std::cmp::Ordering {
+    if natural {
+        cmp_natural(a, b, case_sensitive)
+    } else {
+        cmp_standard(a, b, case_sensitive)
+    }
+}
+
 fn entry_sort_key_ext(entry: &FileEntry, sort_folder_names_by_extension: bool) -> String {
     if entry.is_dir && !sort_folder_names_by_extension {
         String::new()
