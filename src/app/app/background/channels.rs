@@ -213,12 +213,9 @@ mod tests {
     #[test]
     fn a_failed_connection_keeps_its_dialog_open_under_the_error() {
         let mut state = state();
-        state
-            .dialogs
-            .replace(PopupType::ConnectionPrompt(ConnectionPromptState::new(
-                ActivePanel::Left,
-                &[],
-            )));
+        state.dialogs.replace(PopupType::ConnectionPrompt(Box::new(
+            ConnectionPromptState::new(ActivePanel::Left, &[]),
+        )));
         state.dialogs.push(PopupType::info("connecting"));
         report_connect_failure(&mut state, &anyhow::anyhow!("no such host"));
         assert_eq!(state.dialogs.depth(), 2);

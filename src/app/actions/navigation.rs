@@ -193,12 +193,12 @@ fn open_ssh_connect(state: &mut AppState, context: &AppContext) {
             .replace(PopupType::info(t("feature_ssh_disabled")));
         return;
     }
-    state.dialogs.replace(PopupType::ConnectionPrompt(
+    state.dialogs.replace(PopupType::ConnectionPrompt(Box::new(
         crate::app::state::ConnectionPromptState::new(
             state.panels.active,
             &context.config.settings.connections,
         ),
-    ));
+    )));
 }
 
 /// Returns a remote panel to the local working directory and ends the

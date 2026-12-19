@@ -190,7 +190,7 @@ macro_rules! dialog_list {
             FilesHighlightingDialog(FilesHighlightingDialog),
             UpdateAvailable(UpdateAvailable),
             // Remote connections
-            ConnectionPrompt(ConnectionPromptState),
+            ConnectionPrompt(Box<ConnectionPromptState>),
             CredentialPrompt(CredentialPrompt),
             // Git
             GitPanel(GitPanelState),

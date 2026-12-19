@@ -249,7 +249,9 @@ mod tests {
         context.config.settings.connections = vec![saved];
         let mut state = AppState::new(".".into(), ".".into());
         let prompt = Prompt::new(ActivePanel::Left, &context.config.settings.connections);
-        state.dialogs.replace(PopupType::ConnectionPrompt(prompt));
+        state
+            .dialogs
+            .replace(PopupType::ConnectionPrompt(Box::new(prompt)));
         let Some(PopupType::ConnectionPrompt(prompt)) = state.dialogs.top_mut() else {
             unreachable!()
         };
