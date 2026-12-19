@@ -58,10 +58,12 @@ Muestra el historial de commits de la rama activa con paginación continua y scr
   - **Commit Hash:** Identificador hexadecimal corto de 7 caracteres.
   - **Fecha:** Fecha del commit formateada como `AAAA-MM-DD`.
   - **Autor:** Nombre del autor.
+  - **Ramas y etiquetas:** Los nombres que apuntan al commit, como los muestra `git log --decorate`: `(HEAD, main, origin/main, tag: v1.0)` antes del mensaje (*Mostrar ramas y etiquetas en el historial*, activado por defecto).
   - **Mensaje:** Primera línea del mensaje del commit.
+  - **Grafo** (opcional, *Dibujar el grafo de commits en el historial* en **Configuración → Git**): una columna por línea de historia antes del hash, `●` para el commit y `│` para una línea que continúa; un merge abre una columna para la rama que unió.
 * **Comandos de Teclado:**
   - **`Enter`**: Hace checkout del commit en modo **HEAD desasociada** (con confirmación).
-  - **`d`**: Abre el visor de diff con los cambios del commit.
+  - **`d`**: Abre el visor de diff con los cambios del commit, después de su hash, autor, fecha y mensaje completo como los escribe `git show` (*El diff de un commit empieza con autor, fecha y mensaje*, activado por defecto).
   - **`b` / `n`**: Crea una nueva rama apuntando al commit seleccionado.
   - **`t`**: Crea una nueva etiqueta apuntando al commit seleccionado.
   - **`c`**: Realiza cherry-pick del commit hacia la rama actual (con confirmación).

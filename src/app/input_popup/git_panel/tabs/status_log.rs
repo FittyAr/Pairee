@@ -153,9 +153,9 @@ pub fn handle_log_tab(
     state: &mut AppState,
     code: KeyCode,
     repo_path: &Path,
-    log_entries: &[CommitInfo],
-    cursor_idx: usize,
+    (log_entries, cursor_idx): (&[CommitInfo], usize),
     log_ref: Option<&str>,
+    commit_header: bool,
 ) -> bool {
     // `v` goes back from another branch's log to the checked-out one.
     if matches!(code, KeyCode::Char('v' | 'V')) {
@@ -178,7 +178,11 @@ pub fn handle_log_tab(
         KeyCode::Char('d' | 'D') => {
             let label = Some(commit.hash_short.clone());
             open_diff(state, repo_path, None, label, move |r| {
-                crate::git::diff::get_commit_diff(r, &hash)
+                if commit_header {
+                    crate::git::diff::get_commit_show(r, &hash)
+                } else {
+                    crate::git::diff::get_commit_diff(r, &hash)
+                }
             });
         }
         KeyCode::Char('s') => confirm_reset(state, repo_path, commit, ResetMode::Soft),

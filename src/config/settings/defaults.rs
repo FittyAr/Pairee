@@ -23,7 +23,6 @@ impl Default for Settings {
             right_panel_visible: true,
             panel_split: default_panel_split(),
             confirmations: ConfirmationSettings::default(),
-
             // Tab 0
             delete_to_recycle_bin: true,
             save_commands_history: true,
@@ -37,7 +36,6 @@ impl Default for Settings {
             treat_digits_as_numbers: true,
             case_sensitive_sort: false,
             auto_save_setup: false,
-
             // Tab 1
             highlight_files: true,
             select_folders: true,
@@ -56,7 +54,6 @@ impl Default for Settings {
             show_sort_mode_letter: true,
             show_dotdot_in_root_folders: false,
             always_show_tab_bar: false,
-
             // Tab 2
             interface_clock: true,
             interface_show_key_bar: true,
@@ -66,12 +63,10 @@ impl Default for Settings {
             restore_session: true,
             left_start_folder: super::default_left_start_folder(),
             right_start_folder: super::default_right_start_folder(),
-
             // Tab 4
             language: "English".to_string(),
             plugins_developer_mode: false,
             plugins_dev_dir: default_plugins_dev_dir(),
-
             // Tab 5
             enter_use_external: false,
             editor_expand_tabs: TabExpansion::Keep,
@@ -90,11 +85,9 @@ impl Default for Settings {
             viewer_autodetect_codepage: true,
             viewer_default_codepage: super::default_viewer_codepage(),
             terminal_scrollback_lines: super::default_terminal_scrollback_lines(),
-
             // Tab 6
             highlight_rules: crate::ui::highlight::default_highlight_rules(),
             connections: Vec::new(),
-
             // Git integration
             git_enabled: true,
             ssh_enabled: true,
@@ -109,14 +102,13 @@ impl Default for Settings {
             git_author_name: String::new(),
             git_author_email: String::new(),
             git_log_limit: 100,
-
+            git_view: super::GitViewSettings::default(),
             // Update
             auto_update_check: true,
             telemetry_asked: false,
             telemetry_crash_reports: false,
             telemetry_usage_stats: false,
             dismissed_update_version: None,
-
             // Plugins
             plugins: std::collections::HashMap::new(),
             plugin_settings: std::collections::HashMap::new(),

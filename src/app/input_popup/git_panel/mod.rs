@@ -42,7 +42,7 @@ pub fn handle(
         }
         // On the Tags tab `u` pushes the tags (handled by the tab).
         KeyCode::Char('u' | 'U') if tab != TAGS_TAB => remote::handle_push(state, repo),
-        _ if tab_action(state, &panel, key.code) => {}
+        _ if tab_action(state, &panel, key.code, context) => {}
         KeyCode::Char('r' | 'R') | KeyCode::F(5) => {
             state.refresh_git_panel(repo, tab, cursor);
         }
@@ -81,6 +81,7 @@ fn tab_action(
     state: &mut AppState,
     panel: &crate::app::state::GitPanelState,
     code: KeyCode,
+    context: &AppContext,
 ) -> bool {
     let (repo, cursor) = (&panel.repo_path, panel.cursor_idx);
     match panel.active_tab {
@@ -89,9 +90,9 @@ fn tab_action(
             state,
             code,
             repo,
-            &panel.log_entries,
-            cursor,
+            (&panel.log_entries, cursor),
             panel.log_ref.as_deref(),
+            context.config.settings.git_view.commit_header,
         ),
         2 => tabs::handle_branch_tab(
             state,

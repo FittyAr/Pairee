@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 mod confirmations;
 mod connection;
 mod defaults;
+mod git_view;
 #[cfg(test)]
 mod tests;
 mod transfer;
@@ -11,6 +12,7 @@ pub mod types;
 
 pub use confirmations::ConfirmationSettings;
 pub use connection::{Connection, RemoteKind};
+pub use git_view::GitViewSettings;
 pub use transfer::TransferSettings;
 pub use types::{
     MouseMode, PluginConfig, RightClick, SecuritySettings, StartFolder, TabExpansion,
@@ -288,6 +290,9 @@ pub struct Settings {
     /// Maximum number of commits to load in the log view
     #[serde(default = "default_git_log_limit")]
     pub git_log_limit: u32,
+    /// Log and commit view options, stored as flat `git_*` keys.
+    #[serde(flatten)]
+    pub git_view: GitViewSettings,
 
     // ── Auto-update settings ────────────────────────────────────────────────
     /// Whether Pairee should check GitHub Releases for updates on startup

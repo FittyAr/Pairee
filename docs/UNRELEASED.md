@@ -12,6 +12,7 @@
 - **Find file:** the folder searched can be typed in the dialog (`~` and relative paths work); `F3`/`F4` view or edit a result and return to the list; `P` sends every result to the active panel, named by its path below the folder searched.
 - **Panels:** named pipes (`|`), sockets (`=`) and devices (`#`) are marked before their names on local panels, as `ls -F` does (*Mark pipes, sockets and devices*, `special_file_marks`).
 - **Hidden panels (Ctrl+O):** show what the last command printed, as Far's user screen, even after its terminal screen closed (*Show the last command's output behind hidden panels*, `show_last_output`).
+- **Git log:** branches and tags are named next to their commits (`git_log_refs`), an optional commit graph column (`git_log_graph`), and `d` shows the commit's author, date and whole message before its diff, as `git show` (`git_diff_commit_header`).
 
 ### Improved
 

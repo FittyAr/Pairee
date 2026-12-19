@@ -194,9 +194,9 @@ fn the_log_of_another_branch_is_shown_and_left() {
         &mut state,
         KeyCode::Char('v'),
         &path,
-        &p.log_entries,
-        0,
+        (&p.log_entries, 0),
         p.log_ref.as_deref(),
+        true,
     ));
     state.poll_git_panel();
     let p = panel(&state);

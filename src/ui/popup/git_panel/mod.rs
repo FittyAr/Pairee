@@ -86,7 +86,12 @@ impl DialogView for GitPanelState {
             ),
             chunks[1],
         );
-        render_content(f, chunks[2], panel, loading, theme, scrollbar);
+        let settings = &cx.context.config.settings;
+        let log_view = lines::LogView {
+            refs: settings.git_view.log_refs,
+            graph: settings.git_view.log_graph,
+        };
+        render_content(f, chunks[2], (panel, log_view), loading, theme, scrollbar);
         f.render_widget(Paragraph::new(hints), chunks[3]);
     }
 }
@@ -185,7 +190,7 @@ fn render_tab_header(f: &mut Frame, area: Rect, panel: &GitPanelState, theme: &R
 fn render_content(
     f: &mut Frame,
     area: Rect,
-    panel: &GitPanelState,
+    (panel, log_view): (&GitPanelState, lines::LogView),
     loading: bool,
     theme: &ResolvedTheme,
     scrollbar: Option<&ScrollbarUiState>,
@@ -195,7 +200,12 @@ fn render_content(
     let offset = crate::ui::scrollbar::follow_scroll(cursor, panel.scroll, height);
     let rows: Vec<Line> = match panel.active_tab {
         0 => lines::render_status_lines(&panel.status_entries, cursor, offset, height, theme),
-        1 => lines::render_log_lines(&panel.log_entries, cursor, offset, height, theme),
+        1 => lines::render_log_lines(
+            &panel.log_entries,
+            (cursor, offset, height),
+            log_view,
+            theme,
+        ),
         2 => lines::render_branch_lines(&panel.branch_entries, cursor, offset, height, theme),
         3 => lines::render_stash_lines(&panel.stash_entries, cursor, offset, height, theme),
         4 => lines::render_tag_lines(&panel.tag_entries, cursor, offset, height, theme),

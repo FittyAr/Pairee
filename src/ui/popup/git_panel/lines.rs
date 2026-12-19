@@ -60,11 +60,19 @@ pub fn render_status_lines(
         .collect()
 }
 
+/// What the log rows show besides hash, date, author and message.
+#[derive(Debug, Clone, Copy)]
+pub struct LogView {
+    /// Branches and tags of each commit.
+    pub refs: bool,
+    /// The commit graph column.
+    pub graph: bool,
+}
+
 pub fn render_log_lines(
     entries: &[crate::git::log::CommitInfo],
-    cursor_idx: usize,
-    scroll: usize,
-    height: usize,
+    (cursor_idx, scroll, height): (usize, usize, usize),
+    view: LogView,
     theme: &ResolvedTheme,
 ) -> Vec<Line<'static>> {
     entries
@@ -78,7 +86,14 @@ pub fn render_log_lines(
             // Colored parts take the row's text color on the cursor row,
             // where they would not read on the selection background.
             let tint = |color| if is_cursor { fg } else { color };
-            Line::from(vec![
+            let mut spans = Vec::new();
+            if view.graph {
+                spans.push(Span::styled(
+                    format!(" {}", commit.graph),
+                    Style::default().fg(tint(theme.ui.info)).bg(bg),
+                ));
+            }
+            spans.extend([
                 Span::styled(
                     format!(" {} ", commit.hash_short.clone()),
                     Style::default()
@@ -94,8 +109,21 @@ pub fn render_log_lines(
                     format!("{} ", pad_to_width(&commit.author, 20)),
                     Style::default().fg(tint(theme.ui.success)).bg(bg),
                 ),
-                Span::styled(commit.message.clone(), Style::default().fg(fg).bg(bg)),
-            ])
+            ]);
+            if view.refs && !commit.refs.is_empty() {
+                spans.push(Span::styled(
+                    format!("({}) ", commit.refs.join(", ")),
+                    Style::default()
+                        .fg(tint(theme.ui.warning))
+                        .bg(bg)
+                        .add_modifier(Modifier::BOLD),
+                ));
+            }
+            spans.push(Span::styled(
+                commit.message.clone(),
+                Style::default().fg(fg).bg(bg),
+            ));
+            Line::from(spans)
         })
         .collect()
 }

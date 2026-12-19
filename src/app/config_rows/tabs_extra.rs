@@ -298,6 +298,9 @@ pub fn git() -> Vec<Row> {
                 }
             },
         ),
+        toggle!("git_log_refs", git_view.log_refs),
+        toggle!("git_log_graph", git_view.log_graph),
+        toggle!("git_diff_commit_header", git_view.commit_header),
         Row::Hint(Label::Key("git_hint_config")),
     ]
 }

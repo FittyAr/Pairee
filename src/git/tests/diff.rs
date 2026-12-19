@@ -152,3 +152,31 @@ fn test_merge_and_reset_confirmation_formatting() {
     assert!(msg_reset.contains("1234abc"));
     assert!(msg_reset.contains(&mode_soft));
 }
+
+/// The log names the branches and tags of each commit, and a commit's
+/// "show" starts with its author, date and whole message.
+#[test]
+fn the_log_is_decorated_and_a_commit_shows_its_header() {
+    let (_dir, repo) = setup_temp_repo();
+    let first = write_and_commit(&repo, "a.txt", "1\n", "first");
+    write_and_commit(&repo, "a.txt", "2\n", "second\n\nwith a body");
+    create_branch(&repo, "side", &first.to_string()).unwrap();
+    let identity = Identity::default();
+    create_tag(&repo, "v1", &first.to_string(), None, &identity).unwrap();
+
+    let log = get_log(&repo, 10);
+    assert_eq!(log.len(), 2);
+    assert!(log[0].refs.iter().any(|r| r == "master" || r == "main"));
+    assert_eq!(log[1].refs, ["side", "tag: v1"]);
+    assert_eq!(log[0].graph, "●");
+
+    let show = get_commit_show(&repo, &log[0].hash_full).unwrap();
+    let t = crate::config::localization::t;
+    assert!(show.starts_with(&format!("{} {}", t("git_show_commit"), log[0].hash_full)));
+    assert!(show.contains("Test User <test@example.com>"));
+    assert!(
+        show.contains("    second\n    \n    with a body\n"),
+        "{show}"
+    );
+    assert!(show.contains("+2"));
+}

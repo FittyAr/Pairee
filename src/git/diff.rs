@@ -47,6 +47,39 @@ pub fn get_commit_diff(repo: &git2::Repository, commit_hash: &str) -> anyhow::Re
     diff_to_string(&diff)
 }
 
+/// [`get_commit_diff`] after the commit's author, date and whole message,
+/// as `git show` writes them.
+pub fn get_commit_show(repo: &git2::Repository, commit_hash: &str) -> anyhow::Result<String> {
+    use crate::config::localization::t;
+    let commit = repo.find_commit(git2::Oid::from_str(commit_hash)?)?;
+    let author = commit.author();
+    let when = chrono::DateTime::from_timestamp(author.when().seconds(), 0)
+        .map(|dt| {
+            dt.with_timezone(&chrono::Local)
+                .format("%Y-%m-%d %H:%M:%S %z")
+                .to_string()
+        })
+        .unwrap_or_default();
+    let mut out = format!(
+        "{} {}\n{} {} <{}>\n{} {}\n\n",
+        t("git_show_commit"),
+        commit.id(),
+        t("git_show_author"),
+        author.name().unwrap_or(""),
+        author.email().unwrap_or(""),
+        t("git_show_date"),
+        when
+    );
+    for line in commit.message().unwrap_or("").trim_end().lines() {
+        out.push_str("    ");
+        out.push_str(line);
+        out.push('\n');
+    }
+    out.push('\n');
+    out.push_str(&get_commit_diff(repo, commit_hash)?);
+    Ok(out)
+}
+
 /// Returns the unified diff showing changes saved in a stash entry.
 pub fn get_stash_diff(repo: &git2::Repository, stash_oid: &str) -> anyhow::Result<String> {
     get_commit_diff(repo, stash_oid)

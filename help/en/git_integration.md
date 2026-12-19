@@ -58,10 +58,12 @@ Displays commit history of the active branch with incremental pagination and con
   - **Commit Hash:** Shortened 7-character identifier.
   - **Date:** Commit timestamp formatted as `YYYY-MM-DD`.
   - **Author:** Author name.
+  - **Branches and tags:** The names pointing at the commit, as `git log --decorate` shows them: `(HEAD, main, origin/main, tag: v1.0)` before the message (*Show branches and tags in the log*, on by default).
   - **Message:** First line of the commit message.
+  - **Graph** (optional, *Draw the commit graph in the log* in **Settings → Git**): a column per line of history before the hash, `●` for the commit and `│` for a line that goes on; a merge opens a column for the branch it joined.
 * **Keyboard Commands:**
   - **`Enter`**: Checks out the selected commit in **detached HEAD** mode (with confirmation).
-  - **`d`**: Opens the commit diff viewer showing changes introduced by the commit.
+  - **`d`**: Opens the commit diff viewer showing changes introduced by the commit, after its hash, author, date and whole message as `git show` writes them (*Commit diff starts with author, date and message*, on by default).
   - **`b` / `n`**: Creates a new branch pointing to the selected commit.
   - **`t`**: Creates a new tag pointing to the selected commit.
   - **`c`**: Cherry-picks the selected commit onto the current branch (with confirmation).
