@@ -22,6 +22,15 @@ pub fn handle_conflict(
         KeyCode::Char('S') => Some(crate::fs::transfer::conflict::ConflictResolution::SkipAll),
         KeyCode::Char('r') => Some(crate::fs::transfer::conflict::ConflictResolution::Rename),
         KeyCode::Char('R') => Some(crate::fs::transfer::conflict::ConflictResolution::RenameAll),
+        // Offered only when this file and its destination are identical.
+        KeyCode::Char('i' | 'I')
+            if transfer
+                .active_conflict_info
+                .as_ref()
+                .is_some_and(|(_, _, info)| info.identical) =>
+        {
+            Some(crate::fs::transfer::conflict::ConflictResolution::SkipIdentical)
+        }
         KeyCode::Char('x') | KeyCode::Char('X') => {
             Some(crate::fs::transfer::conflict::ConflictResolution::Cancel)
         }

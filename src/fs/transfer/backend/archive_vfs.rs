@@ -396,6 +396,7 @@ async fn resolve_conflicts(
         src_fs: &LocalVfs,
         dst_fs: &vfs,
         auto: None,
+        skip_identical: false,
     };
     let mut kept = Vec::with_capacity(edit.add.len());
     for (rel, source) in std::mem::take(&mut edit.add) {
@@ -440,6 +441,7 @@ async fn extract_conflicts(
         src_fs: &vfs,
         dst_fs: &LocalVfs,
         auto: None,
+        skip_identical: false,
     };
     // Skips are reported by the extraction (a move keeps those entries).
     let mut ignored = TransferResults::default();

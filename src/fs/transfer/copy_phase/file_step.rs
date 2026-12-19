@@ -62,6 +62,7 @@ impl<'a> CopyJob<'a> {
                 src_fs: fs.src.as_ref(),
                 dst_fs: fs.dst.as_ref(),
                 auto: None,
+                skip_identical: false,
             },
             results,
             new_dirs: HashSet::new(),

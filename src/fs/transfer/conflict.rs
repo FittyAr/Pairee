@@ -12,6 +12,9 @@ pub enum ConflictResolution {
     Rename,
     RenameAll,
     KeepBoth,
+    /// Skip this file, which holds the same data as the destination, and
+    /// every later one that does; the others are still asked about.
+    SkipIdentical,
     Cancel,
 }
 
@@ -23,6 +26,9 @@ pub struct ConflictInfo {
     pub dst_size: u64,
     pub src_modified: Option<std::time::SystemTime>,
     pub dst_modified: Option<std::time::SystemTime>,
+    /// Both hold the same data: same size and modification time, or the
+    /// same hash when the job verifies its copies.
+    pub identical: bool,
 }
 
 /// Autogenera un nombre de archivo no conflictivo en el directorio destino.

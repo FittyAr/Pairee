@@ -8,6 +8,7 @@
 - **Keyboard shortcuts:** the dialog explains its marks (● changed by you, ⚠ shared key, ∅ no key, ≈ some terminals cannot send the key).
 - **Help:** F1 opens the help at the section for where you are: the viewer, the editor, a terminal screen, or the dialog on top (copy, search, Git, settings, connections...); Esc returns to that dialog.
 - **Messages:** successes (a commit, a checkout, a saved setup, a copied path, reloaded syntax definitions, an installed plugin) are short messages in the bottom-right corner that go away by themselves instead of a box to close. Plugins get them with `level = "success"` or an `"info"` `timeout`, which is now honoured.
+- **Copy conflicts:** the dialog says when both files are identical (same size and date, or the same hash when verifying) and offers `i` *Skip identical*, which skips that file and every later identical one while still asking about the others.
 
 ### Improved
 

@@ -39,6 +39,9 @@ pub struct ConflictResolver<'a> {
     pub dst_fs: &'a dyn Vfs,
     /// Answer applied to every later conflict ("Overwrite all"...).
     pub auto: Option<ConflictResolution>,
+    /// "Skip identical" was chosen: files holding the same data as their
+    /// destination are skipped without asking.
+    pub skip_identical: bool,
 }
 
 /// Size and modification time of `path` on `fs` (links followed).
@@ -61,6 +64,9 @@ impl ConflictResolver<'_> {
         }
         let chosen = match self.auto {
             Some(answer) => answer,
+            None if self.skip_identical && self.identical(src, dst) => {
+                return Ok("skip_identical".to_string());
+            }
             None => self.ask(src, dst).await?,
         };
         Ok(match chosen {
@@ -74,6 +80,10 @@ impl ConflictResolver<'_> {
             ConflictResolution::Cancel => {
                 self.ctl.is_cancelled.store(true, Ordering::SeqCst);
                 return Err(crate::fs::error::cancelled());
+            }
+            ConflictResolution::SkipIdentical => {
+                self.skip_identical = true;
+                "skip_identical"
             }
             _ => "skip",
         }
@@ -95,6 +105,7 @@ impl ConflictResolver<'_> {
                 dst_size,
                 src_modified,
                 dst_modified,
+                identical: self.identical(src, dst),
             },
         });
         let Some(answer) = self.slot.wait(self.ctl.is_cancelled.as_ref()).await else {
@@ -123,6 +134,7 @@ impl ConflictResolver<'_> {
     ) -> anyhow::Result<ConflictAction> {
         match self.mode(src, dst).await?.as_str() {
             "skip" => Ok(self.skipped(src, results, "transfer_skip_exists")),
+            "skip_identical" => Ok(self.skipped(src, results, "transfer_skip_identical")),
             "rename" | "keep_both" => {
                 *dst = resolve_filename_conflict(dst, &|p| self.dst_fs.exists(p));
                 Ok(ConflictAction::Proceed)
@@ -140,6 +152,39 @@ impl ConflictResolver<'_> {
             "overwrite" => Ok(ConflictAction::Proceed),
             _ => Ok(self.skipped(src, results, "transfer_skip_exists")),
         }
+    }
+
+    /// Whether `src` and `dst` hold the same data: the same size and, when
+    /// the job verifies its copies, the same hash; otherwise the same
+    /// modification time (within the FAT granularity folder compare uses).
+    fn identical(&self, src: &Path, dst: &Path) -> bool {
+        let (src_size, src_time) = meta_on(self.src_fs, src);
+        let (dst_size, dst_time) = meta_on(self.dst_fs, dst);
+        if src_size != dst_size {
+            return false;
+        }
+        if self.options.verify_after_copy {
+            return self
+                .hash_of(self.src_fs, src)
+                .is_some_and(|a| self.hash_of(self.dst_fs, dst).is_some_and(|b| a == b));
+        }
+        let tolerance =
+            std::time::Duration::from_secs(crate::fs::compare::DEFAULT_MTIME_TOLERANCE_SECS);
+        match (src_time, dst_time) {
+            (Some(a), Some(b)) => {
+                let gap = a.duration_since(b).or_else(|_| b.duration_since(a));
+                gap.is_ok_and(|gap| gap <= tolerance)
+            }
+            _ => false,
+        }
+    }
+
+    /// The hash of `path` on `fs` with the job's algorithm (`None` when it
+    /// cannot be read, or the job is cancelled meanwhile).
+    fn hash_of(&self, fs: &dyn Vfs, path: &Path) -> Option<String> {
+        let mut file = fs.open_read(path).ok()?;
+        let cancelled = || self.ctl.is_cancelled.load(Ordering::SeqCst);
+        super::hash::hash_reader(&mut file, self.options.hash_algorithm, &cancelled).ok()
     }
 
     /// Records `src` as skipped for the reason with translation `key`.

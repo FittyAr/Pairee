@@ -74,7 +74,7 @@ File operations in Pairee are asynchronous, running on a background worker queue
 <!-- help:copy -->
 ### 2.2 Copy & Move/Rename
 * **Background Processing:** Both copy and move tasks run asynchronously, showing real-time progress bars, byte transfer counts, file names, and percentages.
-* **Overwrite Resolution:** If a file exists at the target path, the *Already existing files* option decides: Ask, Overwrite, Skip, Overwrite older or Rename. With Ask, a dialog offers `o` overwrite, `a` overwrite older, `s` skip and `r` rename copy (the incoming file gets a free name), uppercase for all the files, and `x` to cancel the job.
+* **Overwrite Resolution:** If a file exists at the target path, the *Already existing files* option decides: Ask, Overwrite, Skip, Overwrite older or Rename. With Ask, a dialog offers `o` overwrite, `a` overwrite older, `s` skip and `r` rename copy (the incoming file gets a free name), uppercase for all the files, and `x` to cancel the job. When both files hold the same data (same size and modification time, or the same hash when *Verify* is on) the dialog says so and offers `i` *Skip identical*: this file and every later identical one are skipped without asking, while the others are still asked about.
 * **Tags:** When the job ends, the entries it copied or moved are no longer tagged; the ones that failed or were skipped stay tagged, so they can be tried again.
 * **Symbolic Links Options:**
   - *Copy link:* Copies the symlink pointer itself.

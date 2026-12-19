@@ -74,7 +74,7 @@ Las operaciones de archivo en Pairee son asíncronas, procesándose en una cola 
 <!-- help:copy -->
 ### 2.2 Copiar y Mover/Renombrar
 * **Procesamiento en Segundo Plano:** Las tareas de copia y movimiento se ejecutan de forma asíncrona, mostrando barras de progreso en tiempo real, bytes transferidos, nombres de archivos y porcentajes.
-* **Resolución de Duplicados:** Si un archivo ya existe en el destino, decide la opción *Archivos ya existentes*: Preguntar, Sobrescribir, Omitir, Sobrescribir más antiguos o Renombrar. Con Preguntar, un diálogo ofrece `o` sobrescribir, `a` sobrescribir anteriores, `s` omitir y `r` renombrar copia (el archivo entrante recibe un nombre libre), en mayúscula para todos los archivos, y `x` para cancelar el trabajo.
+* **Resolución de Duplicados:** Si un archivo ya existe en el destino, decide la opción *Archivos ya existentes*: Preguntar, Sobrescribir, Omitir, Sobrescribir más antiguos o Renombrar. Con Preguntar, un diálogo ofrece `o` sobrescribir, `a` sobrescribir anteriores, `s` omitir y `r` renombrar copia (el archivo entrante recibe un nombre libre), en mayúscula para todos los archivos, y `x` para cancelar el trabajo. Cuando los dos archivos tienen los mismos datos (mismo tamaño y fecha de modificación, o el mismo hash con *Verificar* activado) el diálogo lo indica y ofrece `i` *Saltar idénticos*: este archivo y todos los idénticos siguientes se omiten sin preguntar, y por los demás se sigue preguntando.
 * **Marcas:** Al terminar el trabajo, los elementos copiados o movidos dejan de estar marcados; los que fallaron o se omitieron siguen marcados, para poder intentarlo de nuevo.
 * **Opciones para Enlaces Simbólicos:**
   - *Copiar enlace:* Copia la referencia del enlace simbólico.

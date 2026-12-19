@@ -298,6 +298,7 @@ fn a_conflict_names_the_file_and_offers_the_answers() {
         dst_size: 1,
         src_modified: None,
         dst_modified: None,
+        identical: false,
     };
     h.state.transfer.as_mut().unwrap().active_conflict_info = Some((id, dst, conflict));
     let screen = h.screen_text();
@@ -345,6 +346,7 @@ fn a_conflict_wraps_long_paths_and_shows_both_whole() {
         dst_size: 1,
         src_modified: None,
         dst_modified: None,
+        identical: false,
     };
     h.state.transfer.as_mut().unwrap().active_conflict_info = Some((id, dst, conflict));
     let screen = h.screen_text();

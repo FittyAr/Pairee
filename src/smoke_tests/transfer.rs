@@ -169,3 +169,40 @@ fn the_transfer_engine_closes_when_done_only_if_asked() {
         assert_eq!(open, !close, "close_panel_when_done = {close}");
     }
 }
+
+#[test]
+fn skip_identical_skips_every_identical_file_and_still_asks_for_others() {
+    let mut h = Harness::new();
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        h.write(&format!("work/left/{name}"), "same");
+    }
+    let conflict = |h: &Harness| {
+        h.state
+            .transfer
+            .as_ref()
+            .and_then(|t| t.active_conflict_info.clone())
+    };
+    h.reread().focus("a.txt").keys("Insert*3 @copy Enter");
+    h.wait_until("first copy", |h| h.exists("work/right/c.txt"));
+    h.settle();
+    // c.txt changes in the destination: no longer identical.
+    h.write("work/right/c.txt", "changed");
+    h.keys("Esc")
+        .reread()
+        .focus("a.txt")
+        .keys("Insert*3 @copy Enter");
+    h.wait_until("identical conflict", |h| conflict(h).is_some());
+    let (_, file, info) = conflict(&h).unwrap();
+    assert!(info.identical, "{file:?}");
+    h.assert_screen("[i] Skip identical");
+    h.keys("i");
+    h.wait_until("c.txt asks", |h| {
+        conflict(h).is_some_and(|(_, file, _)| file.ends_with("c.txt"))
+    });
+    let (_, _, info) = conflict(&h).unwrap();
+    assert!(!info.identical);
+    h.assert_no_screen("[i] Skip identical");
+    h.keys("s");
+    h.settle();
+    assert_eq!(h.read("work/right/c.txt"), b"changed");
+}

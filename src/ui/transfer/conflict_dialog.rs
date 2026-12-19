@@ -28,7 +28,16 @@ pub fn render_conflict_dialog(
     // The texts, each wrapped at the dialog's inner width so the dialog
     // grows to show every line: long paths take several lines, and both
     // the source and the destination are shown whole.
-    let options_text = t("transfer_conflict_keys");
+    // Identical files also offer to skip every identical one.
+    let options_text = if conflict.identical {
+        format!(
+            "{}\n{}",
+            t("transfer_conflict_keys"),
+            t("transfer_conflict_key_identical")
+        )
+    } else {
+        t("transfer_conflict_keys")
+    };
     // As wide as the key lines need, so each stays one row when it fits.
     let widest = options_text
         .lines()
@@ -49,13 +58,17 @@ pub fn render_conflict_dialog(
         Some(_) => format_date(time),
         None => t("transfer_unknown"),
     };
-    let comparison_text = t("transfer_conflict_compare")
+    let mut comparison_text = t("transfer_conflict_compare")
         .replace("{src}", &crate::fs::display_path(&conflict.src_path))
         .replace("{src_size}", &src_size_str)
         .replace("{src_time}", &time(conflict.src_modified))
         .replace("{dst}", &crate::fs::display_path(&conflict.dst_path))
         .replace("{dst_size}", &dst_size_str)
         .replace("{dst_time}", &time(conflict.dst_modified));
+    if conflict.identical {
+        comparison_text.push('\n');
+        comparison_text.push_str(&t("transfer_conflict_identical"));
+    }
 
     let sections = [
         (title_text, theme.ui.strong, Modifier::BOLD),
