@@ -125,12 +125,7 @@ mod tests {
         let mut state = AppState::new(".".into(), ".".into());
         state
             .dialogs
-            .replace(PopupType::TaskListDialog(TaskListDialog {
-                tasks: Vec::new(),
-                cursor_idx: 0,
-                filter_query: Default::default(),
-                is_filtering: false,
-            }));
+            .replace(PopupType::TaskListDialog(TaskListDialog::new(Vec::new())));
         let start = Instant::now();
         assert!(!reread_live_list(&mut state, start), "just opened");
         let one = start + Duration::from_secs(1);
@@ -140,7 +135,8 @@ mod tests {
         #[cfg(target_os = "linux")]
         {
             let tasks = &state.dialogs.top_as::<TaskListDialog>().unwrap().tasks;
-            assert!(tasks.iter().any(|p| p.pid == std::process::id()));
+            let me = tasks.iter().find(|p| p.pid == std::process::id());
+            assert!(me.is_some_and(|me| !me.kernel_thread && me.cpu_ticks.is_some()));
         }
         state.dialogs.clear();
         assert!(!reread_live_list(&mut state, two + LIVE_LIST_PERIOD));

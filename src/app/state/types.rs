@@ -155,11 +155,18 @@ pub struct FileAttrsSnapshot {
 }
 
 // OS Process entry (for TaskList popup)
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ProcessEntry {
     pub pid: u32,
     pub name: String,
     pub memory_kb: u64,
+    /// Processor time used so far, in clock ticks (Linux).
+    pub cpu_ticks: Option<u64>,
+    /// Share of one processor used since the list was last read, in percent
+    /// (over 100 for a process busy on several); unknown on the first read.
+    pub cpu_percent: Option<f32>,
+    /// A thread of the operating system's kernel rather than a program.
+    pub kernel_thread: bool,
 }
 
 // Tree view node

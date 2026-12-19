@@ -5,9 +5,8 @@
 use crate::app::context::AppContext;
 use crate::app::state::popup::{ConfirmEndProcess, TaskListDialog};
 use crate::app::state::popup::{Dialog, KeyHandler, KeyOutcome};
-use crate::app::state::{AppState, PopupType, ProcessEntry};
+use crate::app::state::{AppState, PopupType};
 use crate::app::sys_helpers::{EndSignal, end_process, get_process_list, wait_for_exit};
-use crate::app::text_filter::TextFilter;
 use crate::config::localization::t;
 use crate::keybindings::Action;
 use crossterm::event::{KeyCode, KeyEvent};
@@ -22,49 +21,48 @@ pub fn handle(
     key: KeyEvent,
     _context: &mut AppContext,
 ) -> Result<Option<Action>, ()> {
-    let Some(TaskListDialog {
-        tasks,
-        cursor_idx,
-        filter_query,
-        is_filtering,
-    }) = state.dialogs.top_mut_as::<TaskListDialog>()
-    else {
+    let Some(dialog) = state.dialogs.top_mut_as::<TaskListDialog>() else {
         return Err(());
     };
-    if *is_filtering {
+    if dialog.is_filtering {
         match key.code {
             KeyCode::Esc => {
-                filter_query.clear();
-                *is_filtering = false;
-                *cursor_idx = 0;
-                apply_filter(tasks, filter_query.text());
+                dialog.filter_query.clear();
+                dialog.is_filtering = false;
+                dialog.cursor_idx = 0;
+                dialog.arrange();
             }
-            KeyCode::Enter => {
-                *is_filtering = false;
-                clamp_cursor(tasks, filter_query.text(), cursor_idx);
-            }
+            KeyCode::Enter => dialog.is_filtering = false,
             _ => {
-                if filter_query.handle_edit_key(&key).consumed() {
-                    apply_filter(tasks, filter_query.text());
-                    clamp_cursor(tasks, filter_query.text(), cursor_idx);
+                if dialog.filter_query.handle_edit_key(&key).consumed() {
+                    dialog.arrange();
                 }
             }
         }
         return Ok(None);
     }
     match key.code {
-        KeyCode::Esc if !filter_query.is_empty() => {
-            filter_query.clear();
-            *cursor_idx = 0;
-            apply_filter(tasks, filter_query.text());
+        KeyCode::Esc if !dialog.filter_query.is_empty() => {
+            dialog.filter_query.clear();
+            dialog.cursor_idx = 0;
+            dialog.arrange();
         }
         KeyCode::Esc => state.dialogs.clear(),
-        KeyCode::Char('/') => *is_filtering = true,
-        KeyCode::Up => *cursor_idx = cursor_idx.saturating_sub(1),
+        KeyCode::Char('/') => dialog.is_filtering = true,
+        KeyCode::Up => dialog.cursor_idx = dialog.cursor_idx.saturating_sub(1),
         KeyCode::Down => {
-            if *cursor_idx + 1 < get_matching_count(tasks, filter_query.text()) {
-                *cursor_idx += 1;
+            if dialog.cursor_idx + 1 < dialog.shown_count() {
+                dialog.cursor_idx += 1;
             }
+        }
+        KeyCode::Char('s' | 'S') => {
+            dialog.sort = dialog.sort.next();
+            dialog.cursor_idx = 0;
+            dialog.arrange();
+        }
+        KeyCode::Char('h' | 'H') => {
+            dialog.show_kernel = !dialog.show_kernel;
+            dialog.arrange();
         }
         KeyCode::Delete | KeyCode::Char('k' | 'K') => ask_to_end(state, false),
         KeyCode::Char('r' | 'R') => ask_to_end(state, true),
@@ -73,21 +71,13 @@ pub fn handle(
     Ok(None)
 }
 
-/// The process under the cursor, when the filter shows it.
-fn selected_task(dialog: &TaskListDialog) -> Option<&ProcessEntry> {
-    let shown = get_matching_count(&dialog.tasks, dialog.filter_query.text());
-    (dialog.cursor_idx < shown)
-        .then(|| dialog.tasks.get(dialog.cursor_idx))
-        .flatten()
-}
-
 /// Asks before ending (or restarting) the selected process; nothing when
 /// no row is selected (an empty list, or a filter matching nothing).
 fn ask_to_end(state: &mut AppState, restart: bool) {
     let Some(task) = state
         .dialogs
         .top_as::<TaskListDialog>()
-        .and_then(selected_task)
+        .and_then(TaskListDialog::selected)
     else {
         return;
     };
@@ -143,35 +133,15 @@ fn end_confirmed(state: &mut AppState, question: &ConfirmEndProcess, signal: End
     state.dialogs.push(message);
 }
 
-/// Reads the processes again, keeping the filter and the cursor.
+/// Reads the processes again, keeping the filter, the order and the
+/// cursor, and measures each one's share of the processor since then.
 pub(super) fn reload(state: &mut AppState) {
-    if let Some(TaskListDialog {
-        tasks,
-        cursor_idx,
-        filter_query,
-        ..
-    }) = state.dialogs.top_mut_as::<TaskListDialog>()
-    {
-        *tasks = get_process_list();
-        apply_filter(tasks, filter_query.text());
-        clamp_cursor(tasks, filter_query.text(), cursor_idx);
+    if let Some(dialog) = state.dialogs.top_mut_as::<TaskListDialog>() {
+        dialog.replace_tasks(
+            get_process_list(),
+            crate::app::sys_helpers::process::clock_ticks_per_second(),
+        );
     }
-}
-
-/// Keeps the cursor on a row matching the filter.
-fn clamp_cursor(tasks: &[ProcessEntry], query: &str, cursor: &mut usize) {
-    *cursor = (*cursor).min(get_matching_count(tasks, query).saturating_sub(1));
-}
-
-fn apply_filter(tasks: &mut Vec<ProcessEntry>, query: &str) {
-    tasks.sort_by_key(|p| p.pid);
-    let filter = TextFilter::new(query);
-    *tasks = filter.matching_first(std::mem::take(tasks), |t| &t.name);
-}
-
-fn get_matching_count(tasks: &[ProcessEntry], query: &str) -> usize {
-    let filter = TextFilter::new(query);
-    tasks.iter().filter(|t| filter.matches(&t.name)).count()
 }
 
 impl Dialog for TaskListDialog {
@@ -192,6 +162,7 @@ impl Dialog for ConfirmEndProcess {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::state::ProcessEntry;
     use crate::config::AppConfig;
     use crossterm::event::KeyModifiers;
 
@@ -199,20 +170,16 @@ mod tests {
         ProcessEntry {
             pid,
             name: name.to_string(),
-            memory_kb: 0,
+            ..Default::default()
         }
     }
 
     /// A task list of `tasks` filtered by `filter`.
     fn task_list(tasks: Vec<ProcessEntry>, filter: &str) -> AppState {
         let mut state = AppState::new(".".into(), ".".into());
-        let mut dialog = TaskListDialog {
-            tasks,
-            cursor_idx: 0,
-            filter_query: filter.into(),
-            is_filtering: false,
-        };
-        apply_filter(&mut dialog.tasks, filter);
+        let mut dialog = TaskListDialog::new(tasks);
+        dialog.filter_query = filter.into();
+        dialog.arrange();
         state.dialogs.replace(PopupType::TaskListDialog(dialog));
         state
     }
@@ -256,6 +223,33 @@ mod tests {
         assert!(state.dialogs.top_as::<TaskListDialog>().is_some());
     }
 
+    #[test]
+    fn s_changes_the_order_and_h_shows_kernel_threads() {
+        let kernel = ProcessEntry {
+            kernel_thread: true,
+            ..entry(2, "kthreadd")
+        };
+        let big = ProcessEntry {
+            memory_kb: 900,
+            ..entry(30, "big")
+        };
+        let mut state = task_list(vec![entry(10, "small"), big, kernel], "");
+        let pids = |state: &AppState| {
+            let dialog = state.dialogs.top_as::<TaskListDialog>().unwrap();
+            dialog.tasks[..dialog.shown_count()]
+                .iter()
+                .map(|t| t.pid)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(pids(&state), [10, 30]);
+        press(&mut state, KeyCode::Char('h'));
+        assert_eq!(pids(&state), [2, 10, 30]);
+        // PID → CPU → memory.
+        press(&mut state, KeyCode::Char('s'));
+        press(&mut state, KeyCode::Char('s'));
+        assert_eq!(pids(&state)[0], 30);
+    }
+
     #[cfg(unix)]
     #[test]
     fn confirming_ends_the_process_and_rereads_the_list() {
@@ -276,58 +270,16 @@ mod tests {
     }
 
     #[test]
-    fn test_apply_filter_empty() {
-        let mut tasks = vec![
-            ProcessEntry {
-                pid: 10,
-                name: "foo".to_string(),
-                memory_kb: 100,
-            },
-            ProcessEntry {
-                pid: 5,
-                name: "bar".to_string(),
-                memory_kb: 200,
-            },
-        ];
-        apply_filter(&mut tasks, "");
-        assert_eq!(tasks[0].pid, 5);
-        assert_eq!(tasks[1].pid, 10);
-    }
-
-    #[test]
-    fn test_apply_filter_matching() {
-        let mut tasks = vec![
-            ProcessEntry {
-                pid: 1,
-                name: "nginx".to_string(),
-                memory_kb: 100,
-            },
-            ProcessEntry {
-                pid: 2,
-                name: "systemd".to_string(),
-                memory_kb: 200,
-            },
-            ProcessEntry {
-                pid: 3,
-                name: "bash".to_string(),
-                memory_kb: 300,
-            },
-            ProcessEntry {
-                pid: 4,
-                name: "sh".to_string(),
-                memory_kb: 400,
-            },
-        ];
-        apply_filter(&mut tasks, "sh");
-        // Matches "bash" and "sh"
-        // Since we stable partition, matching should be first: "bash" (pid 3) and "sh" (pid 4)
-        // Non-matching next: "nginx" (pid 1) and "systemd" (pid 2)
-        assert_eq!(tasks[0].name, "bash");
-        assert_eq!(tasks[1].name, "sh");
-        assert_eq!(tasks[2].name, "nginx");
-        assert_eq!(tasks[3].name, "systemd");
-
-        let count = get_matching_count(&tasks, "sh");
-        assert_eq!(count, 2);
+    fn the_filter_puts_the_matches_first() {
+        let tasks = ["nginx", "systemd", "bash", "sh"]
+            .iter()
+            .enumerate()
+            .map(|(i, name)| entry(i as u32 + 1, name))
+            .collect();
+        let state = task_list(tasks, "sh");
+        let dialog = state.dialogs.top_as::<TaskListDialog>().unwrap();
+        let names: Vec<&str> = dialog.tasks.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["bash", "sh", "nginx", "systemd"]);
+        assert_eq!(dialog.shown_count(), 2);
     }
 }

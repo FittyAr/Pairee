@@ -115,6 +115,9 @@ pub fn get_process_list() -> Vec<ProcessEntry> {
                         .to_string();
                     // Read VmRSS from status for memory approximation
                     let memory_kb = read_proc_memory(pid);
+                    let stat = std::fs::read_to_string(entry.path().join("stat"))
+                        .ok()
+                        .and_then(|text| parse_proc_stat(&text));
                     processes.push(ProcessEntry {
                         pid,
                         name: if proc_name.is_empty() {
@@ -123,6 +126,9 @@ pub fn get_process_list() -> Vec<ProcessEntry> {
                             proc_name
                         },
                         memory_kb,
+                        cpu_ticks: stat.map(|s| s.ticks),
+                        kernel_thread: stat.is_some_and(|s| s.kernel_thread),
+                        cpu_percent: None,
                     });
                 }
             }
@@ -144,6 +150,45 @@ pub fn get_process_list() -> Vec<ProcessEntry> {
     }
 
     processes
+}
+
+/// What the task list reads from `/proc/<pid>/stat`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProcStat {
+    /// Processor time in user and kernel mode, in clock ticks.
+    pub ticks: u64,
+    /// The `PF_KTHREAD` flag: a kernel thread.
+    pub kernel_thread: bool,
+}
+
+/// Parses `/proc/<pid>/stat`. The name, in parentheses, may itself hold
+/// spaces and parentheses, so the fields are counted after its last `)`.
+#[cfg(any(target_os = "linux", test))]
+pub fn parse_proc_stat(text: &str) -> Option<ProcStat> {
+    const PF_KTHREAD: u64 = 0x0020_0000;
+    let fields: Vec<&str> = text
+        .get(text.rfind(')')? + 1..)?
+        .split_whitespace()
+        .collect();
+    // After the name: state (3), ppid (4) ... flags (9) ... utime (14), stime (15).
+    let field = |n: usize| fields.get(n - 3)?.parse::<u64>().ok();
+    Some(ProcStat {
+        ticks: field(14)? + field(15)?,
+        kernel_thread: field(9)? & PF_KTHREAD != 0,
+    })
+}
+
+/// Clock ticks per second of the processor times in `/proc`.
+#[cfg(target_os = "linux")]
+pub fn clock_ticks_per_second() -> f32 {
+    // SAFETY: `sysconf` only reads a system constant.
+    let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+    if ticks > 0 { ticks as f32 } else { 100.0 }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn clock_ticks_per_second() -> f32 {
+    100.0
 }
 
 #[cfg(target_os = "linux")]
@@ -342,10 +387,14 @@ fn parse_tasklist_line(line: &str) -> Option<ProcessEntry> {
         return None;
     }
     let digits_only: String = parts[4].chars().filter(char::is_ascii_digit).collect();
+    let pid = parts[1].parse::<u32>().unwrap_or(0);
     Some(ProcessEntry {
-        pid: parts[1].parse::<u32>().unwrap_or(0),
+        pid,
         name: parts[0].to_string(),
         memory_kb: digits_only.parse::<u64>().unwrap_or(0),
+        // "System Idle Process" and "System" are the kernel.
+        kernel_thread: matches!(pid, 0 | 4),
+        ..Default::default()
     })
 }
 
@@ -438,5 +487,26 @@ mod signal_tests {
         assert_eq!(rustix::process::getsid(Some(raw)).unwrap(), raw);
         end_process(new, EndSignal::Kill).unwrap();
         assert!(wait_for_exit(new, std::time::Duration::from_secs(5)));
+    }
+}
+
+#[cfg(test)]
+mod stat_tests {
+    use super::*;
+
+    #[test]
+    fn stat_lines_give_the_ticks_and_the_kernel_flag() {
+        // A name with spaces and a parenthesis, as `comm` allows.
+        let user = "4242 (my (odd) app) S 1 4242 4242 0 -1 4194560 100 0 0 0 30 12 0 0 20 0 1";
+        assert_eq!(
+            parse_proc_stat(user),
+            Some(ProcStat {
+                ticks: 42,
+                kernel_thread: false
+            })
+        );
+        let kernel = "57 (kworker/0:1) I 2 0 0 0 -1 69238880 0 0 0 0 0 7 0 0 20 0 1";
+        assert!(parse_proc_stat(kernel).unwrap().kernel_thread);
+        assert_eq!(parse_proc_stat("garbage"), None);
     }
 }

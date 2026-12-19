@@ -88,12 +88,7 @@ fn panel_prompt_action(state: &mut AppState, action: &Action) -> bool {
             // The name comes first; the folder is above it.
             cursor_idx: crate::app::input_popup::search::ROW_NAME,
         }),
-        Action::TaskList => PopupType::TaskListDialog(TaskListDialog {
-            tasks: get_process_list(),
-            cursor_idx: 0,
-            filter_query: Default::default(),
-            is_filtering: false,
-        }),
+        Action::TaskList => PopupType::TaskListDialog(TaskListDialog::new(get_process_list())),
         _ => return false,
     };
     state.dialogs.replace(popup);

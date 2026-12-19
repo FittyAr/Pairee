@@ -1,4 +1,4 @@
-use crate::app::state::popup::{ConfirmEndProcess, TaskListDialog};
+use crate::app::state::popup::{ConfirmEndProcess, TaskListDialog, TaskSort};
 use crate::config::localization::t;
 use crate::ui::popup::centered_rect_in;
 use crate::ui::popup::kit::{self, ListPopup, Scroll};
@@ -10,48 +10,69 @@ use ratatui::{
     text::{Line, Span},
 };
 
+/// Widths of the PID, name, processor and memory columns.
+const WIDTHS: [usize; 4] = [8, 32, 7, 12];
+
 impl DialogView for TaskListDialog {
     fn render(&self, f: &mut Frame, cx: &ViewCtx<'_>) {
         let (theme, size) = (cx.theme, cx.area);
-        let TaskListDialog {
-            tasks,
-            cursor_idx,
-            filter_query,
-            is_filtering,
-        } = self;
+        let (filter_query, is_filtering) = (&self.filter_query, self.is_filtering);
+        // The column the list is sorted by is marked: ▲ smallest first,
+        // ▼ largest first.
+        let columns = [
+            (TaskSort::Pid, "col_pid", "▲"),
+            (TaskSort::Name, "col_process_name", "▲"),
+            (TaskSort::Cpu, "col_cpu", "▼"),
+            (TaskSort::Memory, "col_memory", "▼"),
+        ];
+        let titles: Vec<String> = columns
+            .iter()
+            .zip(WIDTHS)
+            .map(|((sort, key, mark), width)| {
+                let title = if self.sort == *sort {
+                    format!("{} {mark}", t(key))
+                } else {
+                    t(key)
+                };
+                pad_to_width(&title, width)
+            })
+            .collect();
         let mut header = vec![Line::from(Span::styled(
-            format!(
-                " {} | {} | {} ",
-                pad_to_width(&t("col_pid"), 8),
-                pad_to_width(&t("col_process_name"), 35),
-                pad_to_width(&t("col_memory"), 12)
-            ),
+            format!(" {} ", titles.join(" | ")),
             Style::default().add_modifier(Modifier::UNDERLINED),
         ))];
-        if *is_filtering || !filter_query.is_empty() {
-            let typing = if *is_filtering { "_" } else { "" };
+        if is_filtering || !filter_query.is_empty() {
+            let typing = if is_filtering { "_" } else { "" };
             header.push(Line::from(Span::styled(
                 format!(" {}: {}{}", t("task_list_filter"), filter_query, typing),
                 Style::default().fg(theme.ui.warning),
             )));
             header.push(Line::from(""));
         }
-        // A filter hides the processes it does not match (they are listed
-        // after the matching ones): only a shown row can be picked.
-        let filter = crate::app::text_filter::TextFilter::new(filter_query.text());
-        let rows: Vec<(String, Style)> = tasks
+        // Only the shown processes (they come first) can be picked.
+        let rows: Vec<(String, Style)> = self.tasks[..self.shown_count()]
             .iter()
-            .take_while(|task| filter.matches(&task.name))
             .map(|task| {
-                let mem_mb = (task.memory_kb as f64) / 1024.0;
+                let cpu = task
+                    .cpu_percent
+                    .map_or_else(|| "-".to_string(), |share| format!("{share:.1}"));
+                let style = if task.kernel_thread {
+                    Style::default().fg(theme.ui.muted)
+                } else {
+                    theme.popup_fg()
+                };
                 (
                     format!(
-                        " {:<8} | {} | {:<12.1} ",
+                        " {:<w0$} | {} | {:>w2$} | {:>w3$.1} ",
                         task.pid,
-                        pad_to_width(&task.name, 35),
-                        mem_mb
+                        pad_to_width(&task.name, WIDTHS[1]),
+                        cpu,
+                        task.memory_kb as f64 / 1024.0,
+                        w0 = WIDTHS[0],
+                        w2 = WIDTHS[2],
+                        w3 = WIDTHS[3],
                     ),
-                    theme.popup_fg(),
+                    style,
                 )
             })
             .collect();
@@ -62,24 +83,29 @@ impl DialogView for TaskListDialog {
                 Style::default().fg(theme.ui.muted),
             )));
         }
-        let hint_key = if *is_filtering {
+        let hint_key = if is_filtering {
             "task_list_hint_filtering"
         } else if !filter_query.is_empty() {
             "task_list_hint_filtered"
         } else {
             "task_list_hint_normal"
         };
+        let kernel_key = if self.show_kernel {
+            "task_list_kernel_hide"
+        } else {
+            "task_list_kernel_show"
+        };
         ListPopup {
-            area: centered_rect_in(70, 60, size),
+            area: centered_rect_in(75, 60, size),
             title: t("task_list_title"),
             border: theme.ui.accent,
             // With a filter the header says that nothing matches.
             empty: (!filtered).then(|| t("task_list_empty")),
             header,
             rows,
-            cursor: *cursor_idx,
+            cursor: self.cursor_idx,
             scroll: Scroll::HalfPage,
-            hint: Some(t(hint_key)),
+            hint: Some(t(hint_key).replacen("{}", &t(kernel_key), 1)),
             scrollbar: None,
         }
         .render(f, theme);

@@ -36,6 +36,7 @@
 - **Tagged files** have their own background (`marked_bg`, new and optional in theme files) and bold text, so they never pass for a file type of a similar color; the cursor over a tagged file is a bar of the tag color.
 - **Attributes (Ctrl+A):** read, write and execute boxes for owner, group and others, plus setuid, setgid and sticky, kept in step with the octal mode (arrows move, `Space` or a click toggles); the dialog also shows the group and the last access date, and fits its content instead of a share of the screen.
 - **Drive list (Alt+F1):** each drive shows its file system, free space and size (and its name on Windows); a drive that does not answer in time is listed without them.
+- **Task list (Ctrl+W):** a processor column (Linux), sorting by PID, processor, memory or name (`s`), kernel threads hidden unless shown with `h`, and the hint says `[r] Restart process`, since it restarts the process, not the list.
 
 ### Deprecated
 

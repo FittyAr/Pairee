@@ -2,7 +2,7 @@
 //! progress, the task list, file associations, the folder tree, file
 //! attributes and the transfer panel focus.
 
-use crate::app::state::types::{FileAttrsSnapshot, ProcessEntry, TreeNode, TreeViewCaller};
+use crate::app::state::types::{FileAttrsSnapshot, TreeNode, TreeViewCaller};
 use crate::app::text_input::TextField;
 use std::path::PathBuf;
 
@@ -41,15 +41,6 @@ pub struct CompareFoldersResult {
 /// Recursive folder comparison running (Esc cancels).
 #[derive(Debug, Clone)]
 pub struct FolderScanProgress;
-
-/// Running processes, with a filter.
-#[derive(Debug, Clone)]
-pub struct TaskListDialog {
-    pub tasks: Vec<ProcessEntry>,
-    pub cursor_idx: usize,
-    pub filter_query: TextField,
-    pub is_filtering: bool,
-}
 
 /// End (or, with `restart`, restart) process `pid` called `name`? Asked
 /// over the task list, which stays open underneath.

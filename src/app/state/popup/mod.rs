@@ -27,6 +27,7 @@ mod prompts;
 mod quickview;
 mod settings;
 pub mod sync;
+mod task_list;
 mod text_search;
 mod tools;
 mod views;
@@ -77,11 +78,12 @@ pub use prompts::{
 pub use quickview::QuickViewDialog;
 pub use settings::{ColorGroupsDialog, FilesHighlightingDialog, UpdateAvailable};
 pub use sync::{SyncDialog, SyncReview};
+pub use task_list::{TaskListDialog, TaskSort};
 pub use text_search::{SearchKey, TextSearchState};
 pub use tools::{
     CommandHistoryList, CompareFoldersResult, ConfirmEndProcess, DiskUsage, FileAssociationsDialog,
     FileAttributesDialog, FileViewHistoryList, FolderScanProgress, FoldersHistoryList,
-    TaskListDialog, TransferPanel, TreeView,
+    TransferPanel, TreeView,
 };
 pub use views::{
     CompareStatus, DiffViewer, DupeOptionsPrompt, DuplicatesView, FileCompareView, FolderJump,
