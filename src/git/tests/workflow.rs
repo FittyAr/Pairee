@@ -268,7 +268,7 @@ fn test_checkout_local_and_remote_branch() {
     let upstream = local_branch
         .upstream()
         .expect("upstream should be configured");
-    assert_eq!(upstream.name().unwrap(), Some("origin/feature-remote"));
+    assert_eq!(upstream.name().unwrap(), "origin/feature-remote");
 
     // Verify working tree contains remote commit content
     let content = std::fs::read_to_string(&file_path).unwrap();

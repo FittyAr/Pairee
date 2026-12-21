@@ -43,7 +43,7 @@ pub fn get_branches(repo: &git2::Repository) -> Vec<BranchInfo> {
             for branch_res in branches.flatten() {
                 let (branch, _) = branch_res;
                 let name = match branch.name() {
-                    Ok(Some(n)) => n.to_string(),
+                    Ok(n) => n.to_string(),
                     _ => continue,
                 };
 

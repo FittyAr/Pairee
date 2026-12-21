@@ -153,7 +153,7 @@ fn clone_from_template(
     }
 
     let mut builder = git2::build::RepoBuilder::new();
-    builder.branch(TEMPLATE_BRANCH);
+    builder.branch(TEMPLATE_BRANCH)?;
 
     // We clone the template branch directly to target_path
     match builder.clone(url, target_path) {

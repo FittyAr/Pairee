@@ -29,29 +29,27 @@ pub struct TagInfo {
 pub fn list_tags(repo: &git2::Repository) -> anyhow::Result<Vec<TagInfo>> {
     let tag_names = repo.tag_names(None)?;
     let mut result = Vec::new();
-    for name_opt in &tag_names {
-        if let Ok(Some(name)) = name_opt {
-            let refname = format!("refs/tags/{}", name);
-            if let Ok(reference) = repo.find_reference(&refname) {
-                let target_oid = reference
-                    .target()
-                    .map(|id| id.to_string())
-                    .unwrap_or_else(|| {
-                        reference
-                            .peel_to_commit()
-                            .map(|c| c.id().to_string())
-                            .unwrap_or_default()
-                    });
-                let message = reference.peel(git2::ObjectType::Tag).ok().and_then(|obj| {
-                    obj.as_tag()
-                        .and_then(|t| t.message().ok().flatten().map(ToString::to_string))
+    for name in tag_names.iter().flatten() {
+        let refname = format!("refs/tags/{}", name);
+        if let Ok(reference) = repo.find_reference(&refname) {
+            let target_oid = reference
+                .target()
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| {
+                    reference
+                        .peel_to_commit()
+                        .map(|c| c.id().to_string())
+                        .unwrap_or_default()
                 });
-                result.push(TagInfo {
-                    name: name.to_string(),
-                    target_oid,
-                    message,
-                });
-            }
+            let message = reference.peel(git2::ObjectType::Tag).ok().and_then(|obj| {
+                obj.as_tag()
+                    .and_then(|t| t.message().ok().flatten().map(ToString::to_string))
+            });
+            result.push(TagInfo {
+                name: name.to_string(),
+                target_oid,
+                message,
+            });
         }
     }
     result.sort_by(|a, b| a.name.cmp(&b.name));
@@ -73,10 +71,8 @@ pub fn push_tags(
     let mut remote = repo.find_remote(remote_name)?;
     let tag_names = repo.tag_names(None)?;
     let mut refspecs = Vec::new();
-    for name_opt in &tag_names {
-        if let Ok(Some(name)) = name_opt {
-            refspecs.push(format!("refs/tags/{}:refs/tags/{}", name, name));
-        }
+    for name in tag_names.iter().flatten() {
+        refspecs.push(format!("refs/tags/{}:refs/tags/{}", name, name));
     }
     if !refspecs.is_empty() {
         crate::git::push::push_refspecs(&mut remote, &refspecs, hooks)?;

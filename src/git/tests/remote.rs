@@ -119,7 +119,7 @@ fn test_remote_push_upstream_and_delete_branch() {
     let upstream = local_head_branch.upstream().unwrap();
     assert_eq!(
         upstream.name().unwrap(),
-        Some(format!("test-remote/{}", default_branch).as_str())
+        format!("test-remote/{}", default_branch).as_str()
     );
 
     // Create a new branch, push it, and then delete it remotely

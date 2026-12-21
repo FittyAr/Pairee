@@ -165,7 +165,7 @@ fn has_pairee_remote(repo: &git2::Repository) -> bool {
     let Ok(names) = repo.remotes() else {
         return false;
     };
-    names.iter().flatten().flatten().any(|name| {
+    names.iter().flatten().any(|name| {
         repo.find_remote(name)
             .ok()
             .and_then(|remote| remote.url().ok().map(str::to_string))

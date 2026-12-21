@@ -72,7 +72,7 @@ pub fn get_status_scoped(
 ) -> Result<Vec<GitFileStatus>, git2::Error> {
     let mut opts = git2::StatusOptions::new();
     if let Some(spec) = pathspec {
-        opts.pathspec(spec);
+        opts.pathspec(spec)?;
     }
     opts.include_untracked(true)
         .recurse_untracked_dirs(true)

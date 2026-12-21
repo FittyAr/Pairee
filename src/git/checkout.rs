@@ -34,7 +34,7 @@ pub fn checkout_branch(repo: &git2::Repository, branch_name: &str) -> anyhow::Re
     if let Ok(remote_branches) = repo.branches(Some(git2::BranchType::Remote)) {
         for branch_res in remote_branches.flatten() {
             let (rem_branch, _) = branch_res;
-            if let Ok(Some(rem_name)) = rem_branch.name()
+            if let Ok(rem_name) = rem_branch.name()
                 && !rem_name.ends_with("/HEAD")
                 && local_branch_name_for_remote(repo, rem_name) == branch_name
             {

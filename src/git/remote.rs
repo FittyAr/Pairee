@@ -103,7 +103,7 @@ pub fn split_remote_branch<'n>(
     let remotes = repo.remotes().ok();
     let names: Vec<&str> = remotes
         .as_ref()
-        .map(|r| r.iter().flatten().flatten().collect())
+        .map(|r| r.iter().flatten().collect())
         .unwrap_or_default();
     split_with_remotes(names, name)
 }
@@ -131,7 +131,7 @@ pub fn resolve_remote_name(
     if let Some(b_name) = branch_name
         && let Ok(local_branch) = repo.find_branch(b_name, git2::BranchType::Local)
         && let Ok(upstream) = local_branch.upstream()
-        && let Ok(Some(upstream_name)) = upstream.name()
+        && let Ok(upstream_name) = upstream.name()
         && let Some((remote, _)) = split_remote_branch(repo, upstream_name)
     {
         return Ok(remote.to_string());
@@ -144,10 +144,8 @@ pub fn resolve_remote_name(
 
     // Otherwise use first available remote
     let remotes = repo.remotes()?;
-    for name in &remotes {
-        if let Ok(Some(n)) = name {
-            return Ok(n.to_string());
-        }
+    if let Some(n) = remotes.iter().flatten().next() {
+        return Ok(n.to_string());
     }
 
     anyhow::bail!(crate::config::localization::t("git_error_no_remote"))
@@ -158,7 +156,7 @@ pub fn list_remotes(repo: &git2::Repository) -> anyhow::Result<Vec<RemoteInfo>> 
     let remotes = repo.remotes()?;
     let mut result = Vec::new();
     for name in &remotes {
-        if let Ok(Some(n)) = name
+        if let Ok(n) = name
             && let Ok(remote) = repo.find_remote(n)
         {
             result.push(RemoteInfo {

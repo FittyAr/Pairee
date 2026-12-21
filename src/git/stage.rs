@@ -109,7 +109,7 @@ pub fn discard_file_changes(repo: &git2::Repository, file_path: &str) -> anyhow:
         let tree = commit.tree()?;
         if tree.get_path(Path::new(file_path)).is_ok() {
             let mut opts = git2::build::CheckoutBuilder::new();
-            opts.force().disable_pathspec_match(true).path(file_path);
+            opts.force().disable_pathspec_match(true).path(file_path)?;
             repo.checkout_head(Some(&mut opts))?;
             return Ok(());
         }
@@ -117,7 +117,7 @@ pub fn discard_file_changes(repo: &git2::Repository, file_path: &str) -> anyhow:
     // A staged rename's old file comes back too.
     if let Some(source) = rename_source {
         let mut opts = git2::build::CheckoutBuilder::new();
-        opts.force().disable_pathspec_match(true).path(&source);
+        opts.force().disable_pathspec_match(true).path(&source)?;
         repo.checkout_head(Some(&mut opts))?;
     }
 

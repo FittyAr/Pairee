@@ -76,7 +76,7 @@ pub fn abort_merge(repo: &git2::Repository) -> anyhow::Result<()> {
     let mut any_restore = false;
     for path in &touched {
         if head_tree.get_path(path).is_ok() {
-            restore.path(path);
+            restore.path(path)?;
             any_restore = true;
         } else {
             // Added by the merge: not part of HEAD, so it goes away.

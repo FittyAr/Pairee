@@ -47,7 +47,7 @@ fn clone_first(temp_dir: &std::path::Path, sources: &[String]) -> anyhow::Result
         let _ = std::fs::remove_dir_all(temp_dir);
         std::fs::create_dir_all(temp_dir)?;
         let mut builder = git2::build::RepoBuilder::new();
-        builder.branch(BRANCH);
+        builder.branch(BRANCH)?;
         match builder.clone(url, temp_dir) {
             Ok(repo) => return Ok(repo),
             Err(error) => {
@@ -158,7 +158,7 @@ mod tests {
 
     fn clone_of(source: &git2::Repository, dir: &std::path::Path) -> git2::Repository {
         let mut builder = git2::build::RepoBuilder::new();
-        builder.branch(BRANCH);
+        builder.branch(BRANCH).unwrap();
         builder
             .clone(source.workdir().unwrap().to_str().unwrap(), dir)
             .unwrap()
