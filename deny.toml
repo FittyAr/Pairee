@@ -31,7 +31,6 @@ ignore = [
     { id = "RUSTSEC-2026-0543", reason = "chrono: Pairee's own date formatting, to move to jiff" },
     { id = "RUSTSEC-2026-0370", reason = "zvariant: only through zbus 5 of keyring's Secret Service store" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names: only through zbus 5 of keyring's Secret Service store" },
-    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: only through zbus 5 of keyring's Secret Service store" },
 ]
 
 [licenses]

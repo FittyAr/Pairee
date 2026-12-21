@@ -61,9 +61,10 @@ ansi-to-tui = "9.0"
 # Text only: no clipboard images (their image-data feature pulls in image codecs).
 arboard = { version = "3.7.0", default-features = false }
 sevenz-rust2 = "0.29.0"
-# tar.bz2 / tar.xz: pure-Rust decoders (static musl builds keep working).
+# tar.bz2 / tar.xz: pure-Rust decoders (static musl builds keep working);
+# lzma-rust2 stays at the version sevenz-rust2 uses (one copy, cargo deny).
 bzip2 = "0.6.1"
-lzma-rust2 = { version = "0.27.0", default-features = false, features = ["std", "xz", "encoder"] }
+lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz", "encoder"] }
 nucleo-matcher = "0.3.1"
 # Line diffs of two files (Compare files).
 similar = "3.3.0"
