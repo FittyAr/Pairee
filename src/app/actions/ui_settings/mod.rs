@@ -79,7 +79,10 @@ fn app_control_action(state: &mut AppState, action: &Action, context: &mut AppCo
         Action::RereadPanel => {
             state.force_refresh_both_panels(context.config.settings.show_hidden);
         }
-        Action::InfoPanel if context.config.settings.info_in_passive_panel => {
+        // A hidden passive panel cannot show it: the window does.
+        Action::InfoPanel
+            if context.config.settings.info_in_passive_panel && passive_visible(state) =>
+        {
             let panels = &mut state.panels;
             panels.info_active = !panels.info_active;
             // The passive panel shows one of them at a time.
@@ -177,6 +180,14 @@ fn open_context_menu(state: &mut AppState) {
 }
 
 /// Esc: closes dialogs, clears the command line and stops folder size calculations.
+/// The panel that is not active is on screen.
+fn passive_visible(state: &AppState) -> bool {
+    match state.panels.active {
+        crate::app::state::ActivePanel::Left => state.panels.right_visible,
+        crate::app::state::ActivePanel::Right => state.panels.left_visible,
+    }
+}
+
 fn unfocus(state: &mut AppState) {
     state.dialogs.clear();
     state.cli.field.clear();

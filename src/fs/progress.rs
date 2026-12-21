@@ -61,6 +61,11 @@ impl ArchiveReport {
         self.skipped_because(rel, "archive_entry_skipped_unsupported", true);
     }
 
+    /// `path` is a pipe, socket or device, which is never packed.
+    pub fn special(&mut self, path: &Path) {
+        self.skipped_because(path, "archive_entry_skipped_special", true);
+    }
+
     /// The entry `rel` was not written, for the reason under `key`
     /// (`unasked`: see [`SkippedFile::unasked`]).
     fn skipped_because(&mut self, rel: &Path, key: &str, unasked: bool) {

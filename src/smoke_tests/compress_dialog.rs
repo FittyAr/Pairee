@@ -24,6 +24,15 @@ fn the_chosen_format_and_password_reach_the_archive() {
 }
 
 #[test]
+fn a_typed_extension_shows_as_the_format() {
+    let mut h = Harness::new();
+    h.write("work/left/notes.md", "# notes");
+    h.reread().focus("notes.md").keys("@compress_files");
+    h.keys("End").text(".7z");
+    h.assert_screen("Format: < .7z >");
+}
+
+#[test]
 fn tar_formats_take_no_password_and_are_readable() {
     let mut h = Harness::new();
     h.write("work/left/notes.md", "# notes");
@@ -31,10 +40,11 @@ fn tar_formats_take_no_password_and_are_readable() {
     h.keys("Down Right Right");
     h.assert_screen("Format: < .tar.zst >");
     h.assert_screen("Password: only for .zip and .7z");
-    h.keys("Down Down")
-        .text("ignored")
-        .keys("Enter")
-        .wait_for_transfers();
+    // A password typed anyway is refused, never dropped; once cleared the
+    // archive is made.
+    h.keys("Down Down").text("pw").keys("Enter");
+    h.assert_screen("A password needs a .zip or .7z archive");
+    h.keys("Esc Backspace Backspace Enter").wait_for_transfers();
     let archive = h.right().join("notes.tar.zst");
     let entries = browsable_reader(&archive)
         .unwrap()

@@ -21,23 +21,27 @@ pub struct CommitInfo {
 }
 
 /// Reads up to `limit` commits from the HEAD of the active branch.
+#[cfg(test)]
 pub fn get_log(repo: &git2::Repository, limit: usize) -> Vec<CommitInfo> {
     get_log_paged(repo, 0, limit)
 }
 
 /// Reads up to `limit` commits skipping `skip` commits from the HEAD of the active branch.
+#[cfg(test)]
 pub fn get_log_paged(repo: &git2::Repository, skip: usize, limit: usize) -> Vec<CommitInfo> {
-    get_log_from(repo, None, skip, limit).unwrap_or_default()
+    get_log_from(repo, None, skip, (limit, true)).unwrap_or_default()
 }
 
 /// Reads up to `limit` commits skipping `skip` from `start` (a branch,
 /// remote branch, tag or commit; HEAD when `None`). `None` when `start`
-/// names nothing.
+/// names nothing. With `graph`, children always come before their parents
+/// (what the graph column needs), which makes libgit2 read the whole
+/// history first; without it the commits are read as the walk finds them.
 pub fn get_log_from(
     repo: &git2::Repository,
     start: Option<&str>,
     skip: usize,
-    limit: usize,
+    (limit, graph): (usize, bool),
 ) -> Option<Vec<CommitInfo>> {
     let mut revwalk = match repo.revwalk() {
         Ok(r) => r,
@@ -56,8 +60,10 @@ pub fn get_log_from(
         }
     }
 
-    // Children before parents, newest first: what the graph needs.
-    let _ = revwalk.set_sorting(git2::Sort::TOPOLOGICAL | git2::Sort::TIME);
+    if graph {
+        // Children before parents, newest first: what the graph needs.
+        let _ = revwalk.set_sorting(git2::Sort::TOPOLOGICAL | git2::Sort::TIME);
+    }
     let refs = decorations(repo);
     let mut lanes = crate::git::graph::Lanes::default();
     let commits = revwalk

@@ -80,21 +80,17 @@ pub fn build_info_panel_lines(
             lines.push(row(MODIFIED, format_date(entry.modified)));
         }
         // The local disk tells permissions and owners cheaply.
-        let meta = panel
-            .source
-            .is_local()
-            .then(|| std::fs::symlink_metadata(&entry.path).ok())
-            .flatten()
-            .filter(|_| entry.name != "..");
-        if let Some(meta) = &meta {
-            if let Some(mode) = crate::fs::attrs::mode_text_of(meta) {
-                lines.push(row(PERMISSIONS, mode));
-            }
-            if let Some(owner) = crate::fs::attrs::owner_of(meta) {
-                lines.push(row(OWNER, owner));
-            }
-            if let Some(group) = crate::fs::attrs::group_of(meta) {
-                lines.push(row(GROUP, group));
+        if panel.source.is_local() && entry.name != ".." {
+            let access = cached_access(&entry.path);
+            let labelled = [
+                (PERMISSIONS, access.mode),
+                (OWNER, access.owner),
+                (GROUP, access.group),
+            ];
+            for (label, value) in labelled {
+                if let Some(value) = value {
+                    lines.push(row(label, value));
+                }
             }
         }
         lines.push(String::new());
@@ -118,6 +114,50 @@ pub fn build_info_panel_lines(
         (InfoPlace::Panel, None) => String::new(),
     });
     lines
+}
+
+/// Permissions, owner and group of a local entry.
+#[derive(Debug, Clone, Default)]
+struct Access {
+    mode: Option<String>,
+    owner: Option<String>,
+    group: Option<String>,
+}
+
+/// How long the access of the entry shown is reused: the lines are built
+/// on every frame, the disk (and the user database) is read at most this
+/// often.
+const ACCESS_TTL: std::time::Duration = std::time::Duration::from_secs(2);
+
+thread_local! {
+    static ACCESS: std::cell::RefCell<Option<(std::path::PathBuf, std::time::Instant, Access)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// [`Access`] of `path`, read again only for another path or once
+/// [`ACCESS_TTL`] has passed.
+fn cached_access(path: &std::path::Path) -> Access {
+    ACCESS.with_borrow_mut(|cache| {
+        if let Some((cached, at, access)) = cache.as_ref()
+            && cached == path
+            && at.elapsed() < ACCESS_TTL
+        {
+            return access.clone();
+        }
+        let access = std::fs::symlink_metadata(path)
+            .map(|meta| Access {
+                mode: crate::fs::attrs::mode_text_of(&meta),
+                owner: crate::fs::attrs::owner_of(&meta),
+                group: crate::fs::attrs::group_of(&meta),
+            })
+            .unwrap_or_default();
+        *cache = Some((
+            path.to_path_buf(),
+            std::time::Instant::now(),
+            access.clone(),
+        ));
+        access
+    })
 }
 
 /// Folder, link, special file or file.

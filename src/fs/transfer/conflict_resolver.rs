@@ -14,6 +14,11 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::SystemTime;
 
+/// Largest file whose hash is compared before a conflict question (when
+/// the job verifies copies); larger files are compared by size and date,
+/// so the question never waits long on reading them.
+const IDENTICAL_HASH_LIMIT: u64 = 64 * 1024 * 1024;
+
 /// Conflict settings applied without asking.
 const KNOWN_MODES: &[&str] = &[
     "overwrite",
@@ -155,15 +160,17 @@ impl ConflictResolver<'_> {
     }
 
     /// Whether `src` and `dst` hold the same data: the same size and, when
-    /// the job verifies its copies, the same hash; otherwise the same
-    /// modification time (within the FAT granularity folder compare uses).
+    /// the job verifies its copies and the files are small enough to read
+    /// before asking ([`IDENTICAL_HASH_LIMIT`]), the same hash; otherwise
+    /// the same modification time (within the FAT granularity folder
+    /// compare uses).
     fn identical(&self, src: &Path, dst: &Path) -> bool {
         let (src_size, src_time) = meta_on(self.src_fs, src);
         let (dst_size, dst_time) = meta_on(self.dst_fs, dst);
         if src_size != dst_size {
             return false;
         }
-        if self.options.verify_after_copy {
+        if self.options.verify_after_copy && src_size <= IDENTICAL_HASH_LIMIT {
             return self
                 .hash_of(self.src_fs, src)
                 .is_some_and(|a| self.hash_of(self.dst_fs, dst).is_some_and(|b| a == b));

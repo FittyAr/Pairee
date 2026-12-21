@@ -49,6 +49,9 @@ pub struct GitPanelLoader {
     loading: Option<PathBuf>,
     /// Local operation (stage, commit, stash, …) in flight.
     pub local: crate::app::git_local::GitLocalJob,
+    /// The log is read in graph order (`git_log_graph`), which walks the
+    /// whole history first; otherwise commits are read as they come.
+    pub graph: bool,
 }
 
 impl GitPanelLoader {
@@ -66,8 +69,9 @@ impl GitPanelLoader {
         let requested = path.to_path_buf();
         self.loading = Some(requested.clone());
         self.log_page.cancel();
+        let graph = self.graph;
         self.snapshot.start(move |_| SnapshotResult {
-            snapshot: snapshot::load(&requested, log_limit, log_ref),
+            snapshot: snapshot::load(&requested, (log_limit, graph), log_ref),
             requested,
             log_limit,
         });
@@ -159,8 +163,9 @@ impl AppState {
         let repo = panel.repo_path.clone();
         let log_ref = panel.log_ref.clone();
         let skip = panel.log_entries.len();
+        let graph = self.git_panel.graph;
         self.git_panel.log_page.start(move |_| LogPage {
-            commits: snapshot::load_log_page(&repo, log_ref.as_deref(), skip, LOG_PAGE),
+            commits: snapshot::load_log_page(&repo, log_ref.as_deref(), skip, (LOG_PAGE, graph)),
             repo,
             log_ref,
             skip,

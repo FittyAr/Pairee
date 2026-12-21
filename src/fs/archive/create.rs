@@ -205,7 +205,9 @@ fn each_item(
         report.ensure_running()?;
         let top = src.file_name().unwrap_or_default().to_os_string();
         let top_name = top.to_string_lossy().into_owned();
-        let is_dir = src.is_dir();
+        let Some(is_dir) = packable(src, report)? else {
+            continue;
+        };
         add(
             report,
             Item {
@@ -230,7 +232,9 @@ fn each_item(
                 )
                 .collect::<Vec<_>>()
                 .join("/");
-            let is_dir = item.entry.is_dir;
+            let Some(is_dir) = packable(item.path(), report)? else {
+                continue;
+            };
             add(
                 report,
                 Item {
@@ -242,6 +246,18 @@ fn each_item(
         }
     }
     report.ensure_running()
+}
+
+/// Whether `path` (followed when it is a link) is a folder, `None` for a
+/// pipe, socket or device: those are reported as skipped, since reading
+/// one would wait forever or never end.
+fn packable(path: &Path, report: &mut ArchiveReport) -> Result<Option<bool>> {
+    let meta = fs::metadata(path)?;
+    if meta.is_dir() || meta.is_file() {
+        return Ok(Some(meta.is_dir()));
+    }
+    report.special(path);
+    Ok(None)
 }
 
 /// Reports the file `item` as packed (folders are not counted).
@@ -433,6 +449,61 @@ mod tests {
             format!("{:?}", ArchivePassword::new("x").unwrap()),
             "ArchivePassword(…)"
         );
+    }
+
+    #[test]
+    fn a_7z_opens_only_with_its_password() {
+        use sevenz_rust2::{ArchiveReader, Password};
+        let (dir, sources) = sample();
+        let dest = dir.path().join("locked.7z");
+        let options = CompressOptions {
+            format: CompressFormat::SevenZ,
+            level: CompressLevel::Fast,
+            password: ArchivePassword::new("s3cret"),
+        };
+        create_archive(
+            &sources,
+            &dest,
+            &options,
+            &mut ArchiveReport::detached(false),
+        )
+        .unwrap();
+        // The names are encrypted too: nothing lists without the password.
+        for wrong in ["", "nope"] {
+            let file = fs::File::open(&dest).unwrap();
+            assert!(
+                ArchiveReader::new(file, Password::from(wrong)).is_err(),
+                "{wrong:?}"
+            );
+        }
+        let file = fs::File::open(&dest).unwrap();
+        let mut reader = ArchiveReader::new(file, Password::from("s3cret")).unwrap();
+        assert_eq!(reader.read_file("docs/sub/b.txt").unwrap(), b"beta");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn pipes_are_skipped_instead_of_waited_on() {
+        let (dir, sources) = sample();
+        let fifo = sources[0].join("pipe");
+        let c_path = std::ffi::CString::new(fifo.to_string_lossy().as_bytes()).unwrap();
+        // SAFETY: a valid NUL-terminated path.
+        assert_eq!(unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) }, 0);
+        for format in CompressFormat::ALL {
+            let dest = dir.path().join(format!("with-pipe{}", format.extension()));
+            let options = CompressOptions {
+                format,
+                ..Default::default()
+            };
+            let mut report = ArchiveReport::detached(false);
+            create_archive(&sources, &dest, &options, &mut report).unwrap();
+            assert_eq!(
+                files(&dest),
+                ["docs/a.txt", "docs/sub/b.txt", "note.md"],
+                "{format:?}"
+            );
+            assert_eq!(report.results().skipped_files.len(), 1, "{format:?}");
+        }
     }
 
     #[test]

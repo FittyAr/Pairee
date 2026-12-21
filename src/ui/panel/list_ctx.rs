@@ -104,10 +104,12 @@ impl ListCtx<'_> {
         // Tagged files get their own background and bold text, so they
         // never pass for a file type colored like the tag color.
         if is_selected {
-            style = style
-                .fg(theme.marked_fg)
-                .bg(theme.marked_bg)
-                .add_modifier(Modifier::BOLD);
+            style = style.fg(theme.marked_fg).add_modifier(Modifier::BOLD);
+            // `Reset` (theme files without `marked_bg`) keeps the panel's
+            // background instead of the terminal's.
+            if theme.marked_bg != ratatui::style::Color::Reset {
+                style = style.bg(theme.marked_bg);
+            }
         }
         match (is_cursor, self.is_active) {
             // The cursor on a tagged file: the tag color as the bar.

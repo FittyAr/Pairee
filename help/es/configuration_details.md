@@ -274,7 +274,7 @@ Las definiciones incorporadas están en la carpeta [`syntax`](https://github.com
 * **Author name / Author email (Nombre / Correo del autor):** Sobrescribe los datos de usuario al confirmar cambios (commits). Si se deja en blanco, utiliza los datos configurados en el Git del sistema.
 * **Max log entries (Límite del historial):** Determina la cantidad máxima de registros leídos en la pestaña de Log.
 * **Show branches and tags in the log (Mostrar ramas y etiquetas en el historial)** (`git_log_refs`, activado por defecto): nombra las ramas y etiquetas que apuntan a cada commit.
-* **Draw the commit graph in the log (Dibujar el grafo de commits en el historial)** (`git_log_graph`, desactivado por defecto): una columna de grafo antes de cada commit.
+* **Draw the commit graph in the log (Dibujar el grafo de commits en el historial)** (`git_log_graph`, desactivado por defecto): una columna de grafo antes de cada commit. El historial se lee entonces en el orden del grafo (hijos antes que padres), lo que obliga a leerlo completo primero: en repositorios muy grandes el historial tarda más en abrirse.
 * **Commit diff starts with author, date and message (El diff de un commit empieza con autor, fecha y mensaje)** (`git_diff_commit_header`, activado por defecto): `d` en la pestaña de Historial muestra la cabecera del commit antes de su diff, como `git show`.
 
 ---

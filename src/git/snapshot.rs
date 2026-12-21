@@ -42,9 +42,13 @@ pub fn current_branch(repo: &git2::Repository) -> Option<String> {
 }
 
 /// Reads the repository containing `path`, with up to `log_limit` commits
-/// of `log_ref` (HEAD when `None` or when it names nothing). `None` when
-/// `path` is not inside a repository.
-pub fn load(path: &Path, log_limit: usize, log_ref: Option<String>) -> Option<RepoSnapshot> {
+/// of `log_ref` (HEAD when `None` or when it names nothing), in graph order
+/// when `graph`. `None` when `path` is not inside a repository.
+pub fn load(
+    path: &Path,
+    (log_limit, graph): (usize, bool),
+    log_ref: Option<String>,
+) -> Option<RepoSnapshot> {
     let mut repo = crate::git::repo::find_repo(path)?;
     let (status, status_error) = match crate::git::status::get_status(&repo) {
         Ok(status) => (status, None),
@@ -53,12 +57,11 @@ pub fn load(path: &Path, log_limit: usize, log_ref: Option<String>) -> Option<Re
             (Vec::new(), Some(e.message().to_string()))
         }
     };
-    let (log, log_ref) = match log_ref
-        .as_deref()
-        .and_then(|name| crate::git::log::get_log_from(&repo, Some(name), 0, log_limit))
-    {
+    let read =
+        |start: Option<&str>| crate::git::log::get_log_from(&repo, start, 0, (log_limit, graph));
+    let (log, log_ref) = match log_ref.as_deref().and_then(|name| read(Some(name))) {
         Some(log) => (log, log_ref),
-        None => (crate::git::log::get_log(&repo, log_limit), None),
+        None => (read(None).unwrap_or_default(), None),
     };
     Some(RepoSnapshot {
         workdir: repo.workdir().unwrap_or(path).to_path_buf(),
@@ -75,14 +78,14 @@ pub fn load(path: &Path, log_limit: usize, log_ref: Option<String>) -> Option<Re
 }
 
 /// The `limit` commits of `log_ref` (HEAD when `None`) after the first
-/// `skip` ones (log paging).
+/// `skip` ones (log paging), in graph order when `graph`.
 pub fn load_log_page(
     path: &Path,
     log_ref: Option<&str>,
     skip: usize,
-    limit: usize,
+    (limit, graph): (usize, bool),
 ) -> Vec<crate::git::log::CommitInfo> {
     crate::git::repo::find_repo(path)
-        .and_then(|repo| crate::git::log::get_log_from(&repo, log_ref, skip, limit))
+        .and_then(|repo| crate::git::log::get_log_from(&repo, log_ref, skip, (limit, graph)))
         .unwrap_or_default()
 }

@@ -115,7 +115,16 @@ pub fn apply_start_folders(
             StartFolder::Launch => launch.to_path_buf(),
             StartFolder::Last if settings.restore_session && session.is_some() => continue,
             StartFolder::Last => match session.and_then(|s| last_local_folder(s, side)) {
-                Some(folder) => nearest_existing_dir(&folder),
+                // Not looked at here (a dead network share would hang the
+                // start): the listing falls back to the nearest readable
+                // folder, as a restored tab does.
+                Some(folder) => {
+                    open_in_shown_tab(state, side, folder.clone(), None);
+                    let check = crate::app::state::restore_check::RestoreCheck::new(folder);
+                    let tab = state.panels.tabs_mut(side).active_mut();
+                    tab.panel.restore_check = Some(check);
+                    continue;
+                }
                 None => home_dir(),
             },
         };

@@ -79,11 +79,16 @@ async fn run_job(queue: TransferQueue, event_tx: EventSender, job: TransferJob) 
         Ok(results) => queue.update_job(job_id, |j| {
             j.status = TransferJobStatus::Completed;
             j.results = results;
+            // Only a job that left something to retry keeps the password.
+            if j.results.failed_files.is_empty() {
+                j.compress.password = None;
+            }
         }),
         Err(e) => {
             let is_cancel = cancelled.load(std::sync::atomic::Ordering::Relaxed);
             queue.update_job(job_id, |j| {
                 j.status = if is_cancel {
+                    j.compress.password = None;
                     TransferJobStatus::Cancelled
                 } else {
                     TransferJobStatus::Failed

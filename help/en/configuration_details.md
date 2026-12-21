@@ -277,7 +277,7 @@ The built-in definitions are in the [`syntax`](https://github.com/FittyAr/Pairee
 * **Author name / Author email:** Override author details for commits. If left blank, Pairee reads from system git config files.
 * **Max log entries:** Limits how many commits to show in log listings.
 * **Show branches and tags in the log** (`git_log_refs`, on by default): names the branches and tags pointing at each commit.
-* **Draw the commit graph in the log** (`git_log_graph`, off by default): a graph column before each commit.
+* **Draw the commit graph in the log** (`git_log_graph`, off by default): a graph column before each commit. The history is then read in graph order (children before parents), which reads all of it first: on very large repositories the log takes longer to open.
 * **Commit diff starts with author, date and message** (`git_diff_commit_header`, on by default): `d` on the Log tab shows the commit's header before its diff, as `git show`.
 
 ---

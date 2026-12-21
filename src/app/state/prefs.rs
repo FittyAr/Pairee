@@ -72,6 +72,7 @@ impl AppState {
     pub fn apply_settings(&mut self, settings: &Settings) {
         self.prefs = PanelPrefs::from_settings(settings);
         self.screens.terminal_lines = settings.terminal_scrollback_lines as usize;
+        self.git_panel.graph = settings.git_view.log_graph;
         self.auto_refresh.configure(settings);
         // Open editors show, insert and select with the new tab width.
         let tab_size = crate::app::editor::EditorOptions::from(settings).tab_size;

@@ -8,15 +8,15 @@
 - **Keyboard shortcuts:** the dialog explains its marks (● changed by you, ⚠ shared key, ∅ no key, ≈ some terminals cannot send the key).
 - **Help:** F1 opens the help at the section for where you are: the viewer, the editor, a terminal screen, or the dialog on top (copy, search, Git, settings, connections...); Esc returns to that dialog.
 - **Messages:** successes (a commit, a checkout, a saved setup, a copied path, reloaded syntax definitions, an installed plugin) are short messages in the bottom-right corner that go away by themselves instead of a box to close. Plugins get them with `level = "success"` or an `"info"` `timeout`, which is now honoured.
-- **Copy conflicts:** the dialog says when both files are identical (same size and date, or the same hash when verifying) and offers `i` *Skip identical*, which skips that file and every later identical one while still asking about the others.
+- **Copy conflicts:** the dialog says when both files are identical (same size and date, or the same hash when verifying files up to 64 MiB) and offers `i` *Skip identical*, which skips that file and every later identical one while still asking about the others.
 - **Find file:** the folder searched can be typed in the dialog (`~` and relative paths work); `F3`/`F4` view or edit a result and return to the list; `P` sends every result to the active panel, named by its path below the folder searched.
 - **Panels:** named pipes (`|`), sockets (`=`) and devices (`#`) are marked before their names on local panels, as `ls -F` does (*Mark pipes, sockets and devices*, `special_file_marks`).
 - **Hidden panels (Ctrl+O):** show what the last command printed, as Far's user screen, even after its terminal screen closed (*Show the last command's output behind hidden panels*, `show_last_output`).
-- **Git log:** branches and tags are named next to their commits (`git_log_refs`), an optional commit graph column (`git_log_graph`), and `d` shows the commit's author, date and whole message before its diff, as `git show` (`git_diff_commit_header`).
+- **Git log:** branches and tags are named next to their commits (`git_log_refs`), an optional commit graph column (`git_log_graph`; the history is then read in graph order, which takes longer on very large repositories), and `d` shows the commit's author, date and whole message before its diff, as `git show` (`git_diff_commit_header`).
 - **Settings → Colors:** the theme is previewed on the whole screen while you go through the themes (`Esc` goes back to the one you had), and your own `themes/*.toml` are listed after the built-in ones.
 - **Settings → Colors → Terminal colors** (`color_depth`): detected by default; on a terminal without 24-bit color the exact theme colors become the nearest of its 256 or 16 colors.
-- Compress (Shift+F1) now chooses the format (zip, tar.gz, tar.zst or 7z), the level (fast, normal, maximum) and, for zip and 7z, an optional AES-256 password.
-- tar.zst / .tzst archives are read natively: they open as folders and can be changed like the other tar formats.
+- **Compress (Shift+F1):** choose the format (zip, tar.gz, tar.zst or 7z; a name typed with one of these extensions picks it), the level (fast, normal, maximum) and, for zip and 7z, an optional AES-256 password (7z encrypts the names too). A password is never dropped: a tar name with one is refused. Pipes, sockets and devices inside packed folders are skipped and listed instead of hanging the job, and a retried compress keeps its format, level and password.
+- **Archives:** `.tar.zst` / `.tzst` are read natively: they open as folders and can be changed like the other tar formats.
 
 ### Improved
 

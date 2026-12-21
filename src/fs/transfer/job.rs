@@ -145,6 +145,7 @@ impl TransferJob {
         retry.destination_kind = self.destination_kind;
         retry.remote = self.remote.clone();
         retry.shell_template = self.shell_template.clone();
+        retry.compress = self.compress.clone();
         retry.pairs = self.pairs.clone();
         retry.prune_dirs = self.prune_dirs.clone();
         Some(retry)
@@ -453,5 +454,24 @@ mod tests {
             delete.retry_failed().unwrap().sources,
             [PathBuf::from("src/proj/f")]
         );
+    }
+
+    /// A retried compress writes the same format, level and password.
+    #[test]
+    fn a_retried_compress_keeps_its_options() {
+        use crate::fs::archive::create::{
+            ArchivePassword, CompressFormat, CompressLevel, CompressOptions,
+        };
+        let job = with_failure(TransferOperation::Compress, "src/proj", "").with_compress(
+            CompressOptions {
+                format: CompressFormat::SevenZ,
+                level: CompressLevel::Maximum,
+                password: ArchivePassword::new("pw"),
+            },
+        );
+        let retry = job.retry_failed().unwrap().compress;
+        assert_eq!(retry.format, CompressFormat::SevenZ);
+        assert_eq!(retry.level, CompressLevel::Maximum);
+        assert!(retry.password.is_some());
     }
 }

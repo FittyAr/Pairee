@@ -138,10 +138,6 @@ impl AppConfig {
         }
     }
 
-    /// Switches to theme `name`: its file in the themes folder when there
-    /// is one (an invalid file keeps the built-in look and is not
-    /// overwritten), else the built-in theme. Returns the load error to
-    /// show, if any.
     /// Shows theme `name` without choosing it (the settings dialog's live
     /// preview): the theme in use and its file state stay as they are.
     pub fn preview_theme(&mut self, name: &str) {
@@ -151,6 +147,10 @@ impl AppConfig {
         };
     }
 
+    /// Switches to theme `name`: its file in the themes folder when there
+    /// is one (an invalid file keeps the built-in look and is not
+    /// overwritten), else the built-in theme. Returns the load error to
+    /// show, if any.
     pub fn switch_theme(&mut self, name: &str) -> Option<String> {
         if !loading::valid_theme_name(name) {
             return Some(localization::t("error_theme_name_invalid").replacen("{}", name, 1));

@@ -208,7 +208,7 @@ fn the_log_of_another_branch_is_shown_and_left() {
 #[test]
 fn a_log_ref_that_no_longer_exists_falls_back_to_head() {
     let dir = repo_with_commits(2);
-    let snapshot = snapshot::load(dir.path(), 100, Some("gone".into())).unwrap();
+    let snapshot = snapshot::load(dir.path(), (100, false), Some("gone".into())).unwrap();
     assert_eq!(snapshot.log_ref, None);
     assert_eq!(snapshot.log.len(), 2);
 }

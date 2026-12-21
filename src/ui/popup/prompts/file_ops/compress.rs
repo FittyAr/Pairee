@@ -62,7 +62,9 @@ impl DialogView for CompressPrompt {
         kit::form_option(f, rows[2], &format, ROW_FORMAT, form, styles);
         let level = t("compress_level").replace("{}", &t(self.level.label_key()));
         kit::form_option(f, rows[3], &level, ROW_LEVEL, form, styles);
-        if self.format.takes_password() {
+        // A tar format shows why it takes none, unless one was typed (it
+        // stays visible so it can be cleared).
+        if self.format.takes_password() || !self.password.text().is_empty() {
             let shown = kit::masked(&self.password);
             let label = t("compress_password");
             kit::form_inline_field(f, rows[4], (&label, &shown), ROW_PASSWORD, form, styles);
