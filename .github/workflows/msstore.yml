@@ -6,7 +6,9 @@ name: Publish to the Microsoft Store
 # new" of every listing from docs/technical/store-listing.md and submits it
 # for certification (.github/scripts/msstore-publish.ps1).
 # docs/technical/microsoft-store-publishing.md has the one-time setup
-# (Entra ID app, Partner Center access, the MSSTORE_* secrets).
+# (Entra ID app, Partner Center access, the MSSTORE_* secrets). There is no
+# client secret: the job signs in with its GitHub OIDC token, which the app
+# only accepts from the `microsoft-store` environment of this repository.
 on:
   workflow_call:
     inputs:
@@ -24,15 +26,16 @@ on:
       MSSTORE_CLIENT_ID:
         description: Application (client) ID of the Entra ID app
         required: false
-      MSSTORE_CLIENT_SECRET:
-        description: Client secret of the Entra ID app
-        required: false
   workflow_dispatch:
     inputs:
       tag:
         description: Release tag (vX.Y.Z)
         required: true
         type: string
+      check_only:
+        description: Only check the sign-in and the access to the app; submit nothing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,6 +49,10 @@ jobs:
     name: Submit to the Microsoft Store
     runs-on: windows-latest
     timeout-minutes: 60
+    environment: microsoft-store
+    permissions:
+      contents: read
+      id-token: write # the GitHub OIDC token that signs in to Entra ID
     steps:
       # Without the credentials the Store is skipped, not the release failed.
       - name: Check the Partner Center credentials
@@ -55,10 +62,9 @@ jobs:
           TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
           SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
           CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
         run: |
-          if [ -z "$TENANT_ID" ] || [ -z "$SELLER_ID" ] || [ -z "$CLIENT_ID" ] || [ -z "$CLIENT_SECRET" ]; then
-            echo "::warning::MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, MSSTORE_CLIENT_ID and MSSTORE_CLIENT_SECRET are not all set: the release was not submitted to the Microsoft Store."
+          if [ -z "$TENANT_ID" ] || [ -z "$SELLER_ID" ] || [ -z "$CLIENT_ID" ]; then
+            echo "::warning::MSSTORE_TENANT_ID, MSSTORE_SELLER_ID and MSSTORE_CLIENT_ID are not all set: the release was not submitted to the Microsoft Store."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -77,7 +83,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Download the MSIX packages
-        if: steps.credentials.outputs.ready == 'true'
+        if: steps.credentials.outputs.ready == 'true' && !inputs.check_only
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,16 +105,28 @@ jobs:
           TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
           SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
           CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
         run: |
+          . .github/scripts/msstore-token.ps1
+          Update-MSStoreToken
           msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID `
-            --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
+            --clientId $env:CLIENT_ID --clientAssertion
           if ($LASTEXITCODE -ne 0) {
             throw "msstore reconfigure failed with exit code $LASTEXITCODE"
           }
 
+      - name: Check the access to the app
+        if: steps.credentials.outputs.ready == 'true' && inputs.check_only
+        shell: pwsh
+        run: |
+          . .github/scripts/msstore-token.ps1
+          Update-MSStoreToken
+          msstore submission status $env:PRODUCT_ID
+          if ($LASTEXITCODE -ne 0) {
+            throw "msstore submission status failed with exit code $LASTEXITCODE"
+          }
+
       - name: Submit the release
-        if: steps.credentials.outputs.ready == 'true'
+        if: steps.credentials.outputs.ready == 'true' && !inputs.check_only
         shell: pwsh
         env:
           TAG: ${{ inputs.tag }}

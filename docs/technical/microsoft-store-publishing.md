@@ -167,7 +167,7 @@ public, its `msstore` job runs [`.github/workflows/msstore.yml`](../../.github/w
    release and bundles them into `pairee-X.Y.Z.msixbundle` (`msstore publish`
    uploads one file);
 2. installs the Microsoft Store Developer CLI (`microsoft/microsoft-store-apppublisher`),
-   signs in with the `MSSTORE_*` secrets and uploads the bundle to a new draft
+   signs in with the job's GitHub OIDC token (no client secret) and uploads the bundle to a new draft
    submission of product `9PBSDNBTP2JZ`, made from the last published one
    (listings, screenshots, pricing and age ratings carry over);
 3. marks the packages of the previous submission for deletion and sets
@@ -200,14 +200,22 @@ The workflow signs in to Partner Center as a Microsoft Entra ID application.
    **Microsoft Entra ID** → **App registrations** → **New registration**: name
    it (for example `Pairee Store publishing`), single tenant, no redirect URI.
    Note the **Application (client) ID** and the **Directory (tenant) ID**.
-2. **Create a client secret.** In the application: **Certificates & secrets** →
-   **New client secret**. Copy the **Value** at once (it is shown only once) and
-   note its expiry date: renew it and the repository secret before then.
+2. **Trust the workflow.** In the application: **Certificates & secrets** →
+   **Federated credentials** → **Add credential** → **GitHub Actions deploying
+   Azure resources**: organization `FittyAr`, repository `Pairee`, entity type
+   **Environment**, environment `microsoft-store`. The subject must read
+   `repo:FittyAr/Pairee:environment:microsoft-store`. No client secret is
+   needed, so nothing expires.
 3. **Give it access to Partner Center.** [Partner Center](https://partner.microsoft.com/dashboard)
    → ⚙ **Account settings** → **User management** → **Microsoft Entra
    applications** → **Add Microsoft Entra application**: pick the application
-   and give it the **Manager** role. (If the tab asks to associate the
-   tenant first, do it in **Account settings** → **Tenants**.)
+   and give it the **Manager** role. If the tenant is not
+   associated yet, do it first in **Account settings** → **Tenants** →
+   **Associate Microsoft Entra ID**. That page rejects personal Microsoft
+   accounts: sign in as a Global Administrator that belongs to the tenant
+   (`name@<tenant>.onmicrosoft.com`). **Create Microsoft Entra ID** is not
+   needed when the account already has a tenant (a free Azure "Default
+   Directory" works), and it leads to a payment step.
 4. **Find the seller ID.** Partner Center → ⚙ **Account settings** → **Legal
    info** → **Developer** tab → **Seller ID**.
 5. **Add the repository secrets.** GitHub → Settings → Secrets and variables →
@@ -218,7 +226,10 @@ The workflow signs in to Partner Center as a Microsoft Entra ID application.
    | `MSSTORE_TENANT_ID` | Directory (tenant) ID |
    | `MSSTORE_SELLER_ID` | Seller ID |
    | `MSSTORE_CLIENT_ID` | Application (client) ID |
-   | `MSSTORE_CLIENT_SECRET` | Client secret value |
 
-To check the setup without waiting for a release, run the workflow by hand
-with the tag of the current Store version: it submits that version again.
+6. **Create the environment.** GitHub → Settings → Environments →
+   `microsoft-store`, limited to the `master` branch and `v*` tags. It has no
+   reviewers: a release was already approved in `release`.
+
+To check the setup, run the workflow by hand with **check_only** ticked: it
+signs in and reads the status of the app, and submits nothing.

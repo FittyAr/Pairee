@@ -1,6 +1,6 @@
 # Submits a release to the Microsoft Store. Called by
 # .github/workflows/msstore.yml once `msstore reconfigure` has the Partner
-# Center credentials; runs from the repository root at the release tag.
+# Center application; runs from the repository root.
 #
 #   -Version    X.Y.Z
 #   -Dist       folder with pairee-X.Y.Z-x64.msix and pairee-X.Y.Z-arm64.msix
@@ -40,7 +40,10 @@ function Get-WhatsNew([string] $heading) {
     return $text
 }
 
+. (Join-Path $PSScriptRoot 'msstore-token.ps1')
+
 function Invoke-MSStore {
+    Update-MSStoreToken
     & msstore @args
     if ($LASTEXITCODE -ne 0) {
         throw "msstore $($args[0]) $($args[1]) failed with exit code $LASTEXITCODE"
@@ -72,6 +75,7 @@ $bundle = Join-Path $work $bundleName
 Invoke-MSStore publish $bundle --appId $ProductId --noCommit
 
 # ── Packages and "What's new" ───────────────────────────────────────────
+Update-MSStoreToken
 $output = (& msstore submission get $ProductId) -join "`n"
 if ($LASTEXITCODE -ne 0) {
     throw "msstore submission get failed with exit code $LASTEXITCODE"
