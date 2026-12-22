@@ -51,7 +51,7 @@ User-facing help loaded in-app (F1) lives under [`help/`](../help/).
 | [api/lua/README.md](./api/lua/README.md) | Implemented | Lua API semver **1.3.0** |
 | [api/lua/v1.md](./api/lua/v1.md) | Implemented | Stable inventory of v1 |
 | [technical/installer_guide.md](./technical/installer_guide.md) | Implemented | |
-| [technical/microsoft-store-publishing.md](./technical/microsoft-store-publishing.md) | Implemented | 0.15.0 submitted by hand; automatic submission waits for the `MSSTORE_*` secrets |
+| [technical/microsoft-store-publishing.md](./technical/microsoft-store-publishing.md) | Implemented | 0.15.0 and 0.16.0 submitted by hand; automatic submission active from the next release |
 | [technical/store-listing.md](./technical/store-listing.md) | Implemented | Text of the Store page (EN/ES) |
 | [technical/keybindings-presets-plan.md](./technical/keybindings-presets-plan.md) | Historical | Presets, shortcuts dialog and plugin keys (ES) |
 | [technical/mouse-support-plan.md](./technical/mouse-support-plan.md) | Historical | Mouse support plan (ES) |

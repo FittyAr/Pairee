@@ -154,9 +154,9 @@ During ingestion, the Microsoft Store will verify the identity matches your acco
 ## Every release
 
 > [!NOTE]
-> **Not active yet (2026-12-11):** the `MSSTORE_*` secrets are not set, so the
-> job is skipped with a warning. 0.15.0 was submitted by hand in Partner
-> Center. Follow [One-time setup](#one-time-setup) to turn it on.
+> **Active since 2026-12-22**, after 0.16.0: the setup below is done and the
+> sign-in was checked with `check_only`. 0.15.0 and 0.16.0 were submitted by
+> hand in Partner Center, so the next release is the first automatic one.
 
 With the secrets set, the Release workflow submits every published release to the Store by
 itself: after the `release` environment is approved and the release is
@@ -203,13 +203,18 @@ The workflow signs in to Partner Center as a Microsoft Entra ID application.
 2. **Trust the workflow.** In the application: **Certificates & secrets** →
    **Federated credentials** → **Add credential** → **GitHub Actions deploying
    Azure resources**: organization `FittyAr`, repository `Pairee`, entity type
-   **Environment**, environment `microsoft-store`. The subject must read
-   `repo:FittyAr/Pairee:environment:microsoft-store`. No client secret is
+   **Environment**, environment `microsoft-store`, with the numeric owner and
+   repository IDs (`gh api repos/FittyAr/Pairee --jq '.owner.id, .id'`). The
+   subject must read
+   `repo:FittyAr@<owner id>/Pairee@<repository id>:environment:microsoft-store`,
+   the format GitHub sends once `use_immutable_subject` is on
+   (`gh api repos/FittyAr/Pairee/actions/oidc/customization/sub`). No client secret is
    needed, so nothing expires.
 3. **Give it access to Partner Center.** [Partner Center](https://partner.microsoft.com/dashboard)
    → ⚙ **Account settings** → **User management** → **Microsoft Entra
    applications** → **Add Microsoft Entra application**: pick the application
-   and give it the **Manager** role. If the tenant is not
+   and give it the **Developer** role (it can submit
+   apps, but not manage users or see financial data). If the tenant is not
    associated yet, do it first in **Account settings** → **Tenants** →
    **Associate Microsoft Entra ID**. That page rejects personal Microsoft
    accounts: sign in as a Global Administrator that belongs to the tenant
