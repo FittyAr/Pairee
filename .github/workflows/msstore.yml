@@ -64,11 +64,12 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Checkout the release (scripts and Store listing)
+      # The tag in the Release workflow, the chosen branch when run by hand:
+      # "What's new" can still be added or corrected after tagging.
+      - name: Checkout the scripts and the Store listing
         if: steps.credentials.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
           persist-credentials: false
           sparse-checkout: |
             .github/scripts

@@ -44,6 +44,19 @@ Pairee is free and open source (GPL-3.0): https://github.com/FittyAr/Pairee. It 
 
 Fast dual-panel terminal file manager: remote servers, archives, editor, Git and plugins.
 
+### What's new in 0.16.0
+
+• Choose the folder each panel opens at startup; the right one remembers the last folder used.
+• Compress to zip, tar.gz, tar.zst or 7z, with a level and an AES-256 password for zip and 7z. tar.zst archives open as folders.
+• Copy conflicts say when both files are identical and can skip all of those.
+• Find file: type the folder to search, view or edit results, or send them all to a panel.
+• Git log: branch and tag names, an optional graph and the whole commit message.
+• F1 opens the help for the screen you are in; finished actions show a short message instead of a box to close.
+• File information in the passive panel, with permissions and free space.
+• Colors with more contrast that look alike in every terminal, theme preview, and tagged files that stand out.
+• New installations sort numbers naturally and delete to the Recycle Bin.
+• Many fixes in the viewer, menus, panels, transfers and help.
+
 ### What's new in 0.15.0
 
 Everything since 0.11.0:
@@ -121,6 +134,19 @@ Pairee es libre y de código abierto (GPL-3.0): https://github.com/FittyAr/Paire
 ### Descripción breve
 
 Gestor de archivos de doble panel para la terminal: servidores remotos, archivos comprimidos, editor, Git y plugins.
+
+### Novedades de la 0.16.0
+
+• Elija la carpeta que abre cada panel al iniciar; el derecho recuerda la última usada.
+• Comprimir en zip, tar.gz, tar.zst o 7z, con nivel y contraseña AES-256 para zip y 7z. Los tar.zst se abren como carpetas.
+• Los conflictos de copia avisan cuando ambos archivos son idénticos y permiten omitirlos todos.
+• Buscar archivo: escriba la carpeta donde buscar, vea o edite los resultados, o envíelos todos a un panel.
+• Registro de Git: nombres de ramas y etiquetas, gráfico opcional y mensaje completo del commit.
+• F1 abre la ayuda de la pantalla actual; las acciones terminadas muestran un mensaje breve en lugar de un cuadro que cerrar.
+• Información del archivo en el panel pasivo, con permisos y espacio libre.
+• Colores con más contraste e iguales en todas las terminales, vista previa de temas y archivos marcados que se distinguen.
+• Las instalaciones nuevas ordenan los números de forma natural y eliminan a la Papelera de reciclaje.
+• Muchas correcciones en el visor, los menús, los paneles, las transferencias y la ayuda.
 
 ### Novedades de la 0.15.0
 

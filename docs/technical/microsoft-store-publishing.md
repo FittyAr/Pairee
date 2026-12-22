@@ -185,7 +185,9 @@ Without the secrets it is skipped with a warning and the release is not
 affected.
 
 To retry a submission, or to submit an earlier release: Actions → **Publish
-to the Microsoft Store** → **Run workflow** with the tag (`vX.Y.Z`). A retry
+to the Microsoft Store** → **Run workflow** with the tag (`vX.Y.Z`). The
+packages come from that release and "What's new" from the branch it runs on, so
+texts missing from the tag can be added on `master` first. A retry
 replaces the pending draft. Partner Center still shows the submission under
 Pairee → **Submissions**; changes to screenshots, descriptions or features are
 made there by hand (and copied to `store-listing.md`).
