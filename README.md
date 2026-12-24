@@ -47,6 +47,7 @@ Pairee/
 ├── lang/                          # UI translations (en.toml, es.toml)
 ├── keymaps/                       # Keybinding presets
 ├── .agents/                       # AI developer guidelines & skills
+├── CLAUDE.md                      # Loads .agents/AGENTS.md in Claude Code
 └── src/
     ├── main.rs                    # Entry point
     ├── app/                       # Event loop, actions, state

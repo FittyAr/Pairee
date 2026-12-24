@@ -99,12 +99,11 @@ passphrase tests. Against a stock `sshd` add `-- --test-threads=2`
 
 ## Developer Guidelines
 
-Our code architecture values modularity and clean decoupling. All modifications must comply with the guidelines defined in [.agents/AGENTS.md](.agents/AGENTS.md):
-
-- **Single Responsibility Principle (SRP)**: Each source file must do one, well-defined task. No monolithic "god files" are allowed.
-- **Zero Hardcoding**: Do not hardcode strings, key names, default paths, or styles. Use translations in `lang/en.toml` or `lang/es.toml`, settings in TOML, and themes.
-- **Decoupled State**: UI rendering components (`ratatui`) must be decoupled from the core filesystem layer and event loop.
-- **Strict dead-code policy**: Do not use `#[allow(dead_code)]` or `#[allow(unused)]` to bypass compiler warnings. Implement or delete unused code.
+Every change must follow [.agents/AGENTS.md](.agents/AGENTS.md): one task per
+source file, nothing hardcoded, the core apart from the UI, and no silenced
+dead-code warnings. It also has the module map, the libraries to use and the
+patterns for keys, background tasks, paths and texts. `CLAUDE.md` loads the
+same file for Claude Code.
 
 ## Submitting Pull Requests
 

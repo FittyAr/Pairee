@@ -47,6 +47,7 @@ Pairee/
 ├── lang/                          # Traducciones UI
 ├── keymaps/                       # Presets de teclado
 ├── .agents/                       # Directrices y skills para agentes
+├── CLAUDE.md                      # Carga .agents/AGENTS.md en Claude Code
 └── src/
     ├── main.rs                    # Entrada
     ├── app/                       # Bucle, acciones, estado
